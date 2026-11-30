@@ -160,7 +160,7 @@ struct SettingsView: View {
 }
 
 /// Splash, a second engine for some models on an M3 or newer (SplashRuntime): the switch, install and remove.
-private struct SplashSection: View {
+struct SplashSection: View {
     @EnvironmentObject var settings: Settings
     @EnvironmentObject var app: AppState
     @ObservedObject private var runtime = SplashRuntime.shared

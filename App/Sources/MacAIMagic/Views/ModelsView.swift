@@ -35,7 +35,7 @@ struct ModelsView: View {
     }
 }
 
-private struct ModelCard: View {
+struct ModelCard: View {
     let model: ModelInfo
     @EnvironmentObject var app: AppState
     @EnvironmentObject var engine: EngineController
