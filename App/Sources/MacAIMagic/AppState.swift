@@ -112,6 +112,35 @@ final class AppState: ObservableObject {
             return try await self.documentEngines.endpoint(role)
         }
         documents.contextLimit = { [weak self] in self?.chat.contextLimit ?? 32_768 }
+        engine.onSplashFailure = { [weak self] why in self?.splashFailed(why) }
+    }
+
+    /// Why Splash did not run the model this time, shown above the chat until it is closed.
+    @Published var splashNote: String?
+    /// Models whose Splash start failed since the app started: they run on the app's own engine until the next start.
+    private var splashRefused: Set<String> = []
+
+    /// Splash runs the model when this Mac can (M3 or newer, macOS 26.4), it is installed and switched on, the model has
+    /// a Splash draft that is downloaded, the model fits in memory whole (Splash does not stream from the SSD as the own
+    /// engine does), no helpers take part (Splash does not join a cluster), and it did not fail on this model before.
+    nonisolated static func engineKind(splashUsable: Bool, hasSplash: Bool, draftReady: Bool, fitsInMemory: Bool,
+                                       cluster: Bool, refused: Bool) -> EngineController.Kind {
+        splashUsable && hasSplash && draftReady && fitsInMemory && !cluster && !refused ? .splash : .llama
+    }
+
+    func engineKind(for m: ModelInfo, plan: MemoryPlan?) -> EngineController.Kind {
+        Self.engineKind(splashUsable: SplashRuntime.shared.usable, hasSplash: m.splash != nil,
+                        draftReady: models.splashDraftURL(m) != nil, fitsInMemory: plan?.fitsInMemory ?? false,
+                        cluster: cluster.rpcArgument != nil, refused: splashRefused.contains(m.id))
+    }
+
+    /// Splash did not start (or stopped by itself): the own engine takes the model over, and the chat says why.
+    private func splashFailed(_ why: String) {
+        guard let m = engine.model else { return }
+        splashRefused.insert(m.id)
+        splashNote = L("Splash kon \(m.shortName) niet draaien; de eigen engine neemt het over. \(why)")
+        guard m.id == selectedModel?.id else { return }
+        startEngine(forImage: true, helpersChecked: true)
     }
 
     var selectedModel: ModelInfo? { models.catalog.model(selectedModelID) ?? models.catalog.models.first }
@@ -213,9 +242,10 @@ final class AppState: ObservableObject {
         chat.contextLimit = plan.contextSize
         chat.seesImages = useVision(index) && models.visionURL(m) != nil
         let rpc = cluster.rpcArgument
+        let kind = engineKind(for: m, plan: plan)
         engine.start(model: m, shards: models.shardURLs(m), plan: plan,
                      vision: useVision(index) ? models.visionURL(m) : nil, draft: models.draftURL(m),
-                     rpc: rpc)
+                     rpc: rpc, kind: kind, splashDraft: kind == .splash ? models.splashDraftURL(m) : nil)
         if rpc != nil {
             // the model parts go to the helpers while it loads: Cluster shows how far
             let expected = ClusterController.expectedTransfer(modelBytes: m.memory ?? m.totalSize, helperBudgets: cluster.helperBudgets,

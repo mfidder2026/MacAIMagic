@@ -44,4 +44,104 @@ final class SplashTests: XCTestCase {
     func testTheDraftDownloadsUnderAKeyOfItsOwn() {
         XCTAssertEqual(ModelStore.splashKey("qwen3.6-35b-a3b-q4"), "splash:qwen3.6-35b-a3b-q4")
     }
+
+    private func plan(gpuLimit: UInt64 = 100 << 30, context: Int = 65_536) -> MemoryPlan {
+        MemoryPlan(physical: 128 << 30, gpuLimit: gpuLimit, suggestedWiredLimitMB: 0, dense: 2 << 30, experts: 18 << 30,
+                   engram: 0, overhead: 2 << 30, layers: 40, hostExpertLayers: [], gpuExperts: 18 << 30, cpuExperts: 0,
+                   expertCache: 0, tensorSplit: [], threads: 12, contextSize: context, warnings: [])
+    }
+
+    @MainActor func testSplashStartsFromTheFilesOnThisMac() throws {
+        let model = try XCTUnwrap(ModelCatalog.shared.model("qwen3.6-35b-a3b-q4"))
+        let engine = EngineController(port: 8095)
+        let draft = URL(fileURLWithPath: "/m/qwen/dflash2")
+        let args = engine.splashArguments(model: model, shards: [URL(fileURLWithPath: "/m/qwen/q.gguf")], plan: plan(), vision: nil,
+                                          splashDraft: draft, gpuWorkingSet: 96 << 30, keepConversations: false)
+        func value(_ flag: String) -> String? { args.firstIndex(of: flag).map { args[$0 + 1] } }
+        XCTAssertEqual(args.first, "serve")
+        XCTAssertEqual(value("--model"), "local/qwen3.6-35b-a3b-q4")
+        XCTAssertEqual(value("--model-dir"), "/m/qwen/q.gguf")
+        XCTAssertEqual(value("--draft-model"), "/m/qwen/dflash2")
+        XCTAssertEqual(value("--port"), "8095")
+        XCTAssertEqual(value("--max-context"), "65536")
+        // the smaller of the plan's limit and the GPU's working set, less 4 GB for macOS and the second engine
+        XCTAssertEqual(value("--max-memory"), "92G")
+        XCTAssertTrue(args.contains("--offline"))
+        XCTAssertEqual(value("--idle-release"), "off")
+        XCTAssertTrue(args.contains("--language-only"))
+        XCTAssertFalse(args.contains("--persistent-cache"))
+        XCTAssertFalse(args.contains("--mmproj"))
+
+        let seeing = engine.splashArguments(model: model, shards: [URL(fileURLWithPath: "/m/qwen/q.gguf")], plan: plan(gpuLimit: 10 << 30),
+                                            vision: URL(fileURLWithPath: "/m/qwen/mmproj.gguf"), splashDraft: draft,
+                                            gpuWorkingSet: 0, keepConversations: true)
+        XCTAssertEqual(seeing.firstIndex(of: "--mmproj").map { seeing[$0 + 1] }, "/m/qwen/mmproj.gguf")
+        XCTAssertFalse(seeing.contains("--language-only"))
+        XCTAssertTrue(seeing.contains("--persistent-cache"))
+        // never below 8 GB, whatever the Mac reports
+        XCTAssertEqual(seeing.firstIndex(of: "--max-memory").map { seeing[$0 + 1] }, "8G")
+    }
+
+    func testSplashRunsWithItsOwnHomeAndStopsWithTheApp() {
+        let home = URL(fileURLWithPath: "/data/Splash/home")
+        let env = EngineController.splashEnvironment(["HOME": "/Users/x", "PATH": "/usr/bin", "SPLASH_API_KEY": "old"],
+                                                     home: home, appPID: 4242, apiKey: "")
+        XCTAssertEqual(env["HOME"], "/data/Splash/home")
+        XCTAssertEqual(env["SPLASH_APP_PID"], "4242")
+        XCTAssertEqual(env["PYTHONDONTWRITEBYTECODE"], "1")
+        XCTAssertEqual(env["PATH"], "/usr/bin")
+        XCTAssertNil(env["SPLASH_API_KEY"], "no key set in the app: none from the environment either")
+        XCTAssertEqual(EngineController.splashEnvironment([:], home: home, appPID: 1, apiKey: "k")["SPLASH_API_KEY"], "k")
+    }
+
+    func testSplashStopCodesAreNotFailures() {
+        for code: Int32 in [0, 130, 143] { XCTAssertTrue(EngineController.cleanExit(code, kind: .splash), "\(code)") }
+        for code: Int32 in [1, 2, 69, 6] { XCTAssertFalse(EngineController.cleanExit(code, kind: .splash), "\(code)") }
+        for code: Int32 in [0, 2, 15] { XCTAssertTrue(EngineController.cleanExit(code, kind: .llama), "\(code)") }
+        XCTAssertFalse(EngineController.cleanExit(1, kind: .llama))
+    }
+
+    func testWhichEngineRunsTheModel() {
+        func kind(usable: Bool = true, splash: Bool = true, draft: Bool = true, fits: Bool = true, cluster: Bool = false,
+                  refused: Bool = false) -> EngineController.Kind {
+            AppState.engineKind(splashUsable: usable, hasSplash: splash, draftReady: draft, fitsInMemory: fits, cluster: cluster, refused: refused)
+        }
+        XCTAssertEqual(kind(), .splash)
+        XCTAssertEqual(kind(usable: false), .llama, "an M1/M2, not installed, or switched off")
+        XCTAssertEqual(kind(splash: false), .llama, "a model Splash cannot run (GLM, DeepSeek, ...)")
+        XCTAssertEqual(kind(draft: false), .llama, "its draft not downloaded")
+        XCTAssertEqual(kind(fits: false), .llama, "streamed from the SSD: the own engine")
+        XCTAssertEqual(kind(cluster: true), .llama, "Splash does not join a cluster")
+        XCTAssertEqual(kind(refused: true), .llama, "it failed on this model before")
+    }
+
+    @MainActor func testAFailedSplashStartIsHandedToTheApp() throws {
+        let model = try XCTUnwrap(ModelCatalog.shared.model("qwen3.6-35b-a3b-q4"))
+        let engine = EngineController(port: 1)
+        var told: String?
+        var stateWhenTold: EngineController.State?
+        engine.onSplashFailure = { why in told = why; stateWhenTold = engine.state }
+        // no draft: Splash cannot start
+        engine.start(model: model, shards: [URL(fileURLWithPath: "/x.gguf")], plan: plan(), vision: nil, kind: .splash, splashDraft: nil)
+        XCTAssertNotNil(told)
+        // while the app takes over, a chat that waits sees a start, not a failure
+        if case .starting = stateWhenTold {} else { XCTFail("\(String(describing: stateWhenTold))") }
+        // nobody took over here: then it failed
+        if case .failed = engine.state {} else { XCTFail("\(engine.state)") }
+        XCTAssertEqual(engine.kind, .splash)
+    }
+
+    func testBothEnginesGetTheThinkingBudget() {
+        var body: [String: Any] = [:]
+        ChatClient.thinkingBudget(&body, 2048)
+        XCTAssertEqual(body["thinking_budget_tokens"] as? Int, 2048)
+        XCTAssertEqual(body["thinking_token_budget"] as? Int, 2048)
+        var off: [String: Any] = [:]
+        ChatClient.noThinking(&off, family: "qwen")
+        XCTAssertEqual(off["thinking_budget_tokens"] as? Int, 0)
+        XCTAssertEqual(off["thinking_token_budget"] as? Int, 0)
+        var inkling: [String: Any] = [:]
+        ChatClient.noThinking(&inkling, family: "inkling")
+        XCTAssertEqual(inkling["thinking_token_budget"] as? Int, ChatClient.inklingLeastThinking)
+    }
 }

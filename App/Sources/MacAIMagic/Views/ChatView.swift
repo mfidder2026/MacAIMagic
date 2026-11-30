@@ -84,6 +84,7 @@ struct ChatView: View {
                 Text(problem).font(.callout).foregroundStyle(Theme.amber).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8)
             }
             if engine.state.isRunning && metrics.engineBusy && !chat.busy { OtherRequestBanner() }
+            if let note = app.splashNote { SplashNoteBanner(note: note) { app.splashNote = nil } }
             GateBanner(gate: chat.gate, conversationID: conversationID)
             // a finished list goes with the next question (ChatClient.send)
             if let steps = conversation?.steps, !steps.isEmpty {
@@ -144,6 +145,23 @@ private struct OtherRequestBanner: View {
             .padding(.horizontal, 20).padding(.vertical, 6)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.amber.opacity(0.08))
+    }
+}
+
+/// Splash did not run the model: the own engine took it over, and this says why until it is closed.
+private struct SplashNoteBanner: View {
+    let note: String
+    let close: () -> Void
+    var body: some View {
+        HStack(alignment: .top) {
+            Label(note, systemImage: "bolt.slash").lineLimit(3).textSelection(.enabled)
+            Spacer()
+            Button(action: close) { Image(systemName: "xmark") }.buttonStyle(.plain).help(L("Sluiten"))
+        }
+        .font(.callout).foregroundStyle(Theme.amber)
+        .padding(.horizontal, 20).padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.amber.opacity(0.08))
     }
 }
 

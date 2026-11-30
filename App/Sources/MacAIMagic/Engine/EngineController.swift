@@ -10,10 +10,19 @@ final class EngineController: ObservableObject {
         var isRunning: Bool { self == .running }
     }
 
+    /// Which engine runs the model: MacAIMagic's own llama-server, or Splash (a second engine for some models on an M3 or
+    /// newer, see SplashRuntime). Both answer the same OpenAI API on the same port, so the chat, tasks and Telegram do not
+    /// need to know.
+    enum Kind: String { case llama, splash }
+    @Published private(set) var kind: Kind = .llama
+
     @Published private(set) var state: State = .stopped {
         didSet { onStateChange?(state) }
     }
     var onStateChange: ((State) -> Void)?
+    /// Splash did not start, or stopped on its own: the app runs the model on its own engine instead (AppState), told why.
+    /// Until it does, the state stays "starting", so a chat or task that waits for the model goes on waiting.
+    var onSplashFailure: ((String) -> Void)?
     @Published private(set) var logTail: [String] = []
     @Published private(set) var loadProgress: Double = 0
     /// When the current load or unload began and how long it should take (LoadClock): the gauge runs on this.
@@ -162,11 +171,37 @@ final class EngineController: ObservableObject {
         return args
     }
 
-    func start(model: ModelInfo, shards: [URL], plan: MemoryPlan, vision: URL?, draft: URL? = nil, rpc: String? = nil) {
+    /// Splash's command line after `launcher.py`: the model and its draft from the files on this Mac, never the Hub.
+    /// `--max-memory`: Splash plans as if it were alone on the Mac; this leaves room for macOS and the second engine.
+    func splashArguments(model: ModelInfo, shards: [URL], plan: MemoryPlan, vision: URL?, splashDraft: URL, gpuWorkingSet: UInt64,
+                         keepConversations: Bool = Settings.shared.keepEngineMemory) -> [String] {
+        let budget = min(plan.gpuLimit, gpuWorkingSet > 0 ? gpuWorkingSet : plan.gpuLimit)
+        let gib = max(8, Int(Double(budget > 4 << 30 ? budget - (4 << 30) : budget) / Double(1 << 30)))
+        var args = [
+            "serve", "--model", "local/" + model.id, "--model-dir", shards[0].path, "--draft-model", splashDraft.path,
+            "--host", host, "--port", String(port),
+            "--max-context", String(plan.contextSize),
+            "--max-memory", "\(gib)G",
+            "--offline",                     // the files on this Mac, never a question to the Hub
+            "--idle-release", "off",         // the app stops the engine itself
+        ]
+        // conversations kept: Splash keeps their shared start on the SSD across restarts (it has no slots to save)
+        if keepConversations { args.append("--persistent-cache") }
+        if let vision { args += ["--mmproj", vision.path] } else { args.append("--language-only") }
+        return args
+    }
+
+    func start(model: ModelInfo, shards: [URL], plan: MemoryPlan, vision: URL?, draft: URL? = nil, rpc: String? = nil,
+               kind: Kind = .llama, splashDraft: URL? = nil) {
         guard process == nil else {
             writeLog("MacAIMagic: \(model.name) niet gestart: de vorige engine draait nog")
             return
         }
+        if kind == .splash {
+            startSplash(model: model, shards: shards, plan: plan, vision: vision, splashDraft: splashDraft)
+            return
+        }
+        self.kind = .llama
         guard let bin = Paths.engineBinary("llama-server") else {
             state = .failed(L("Engine niet gevonden. Bouw hem met scripts/build_engine.sh."))
             return
@@ -224,7 +259,62 @@ final class EngineController: ObservableObject {
         logTail = ["$ \(bin.lastPathComponent) " + p.arguments!.joined(separator: " ")]
         state = .starting(L("Model laden…"))
         phaseStart = Date()
-        phaseExpected = LoadClock.expected("load:" + model.id, guess: LoadClock.firstLoad(model.memory ?? model.totalSize))
+        phaseExpected = LoadClock.expected(clockKey("load"), guess: LoadClock.firstLoad(model.memory ?? model.totalSize))
+        pollHealth()
+    }
+
+    /// The load and unload clock per engine: Splash prepares and warms up in its own time.
+    private func clockKey(_ phase: String) -> String {
+        guard let id = model?.id else { return phase + ":" }
+        return kind == .splash ? "\(phase):splash:\(id)" : "\(phase):\(id)"
+    }
+
+    private func startSplash(model: ModelInfo, shards: [URL], plan: MemoryPlan, vision: URL?, splashDraft: URL?) {
+        let runtime = SplashRuntime.shared
+        guard let python = runtime.python, let launcher = runtime.launcher, runtime.isInstalled, let splashDraft else {
+            kind = .splash
+            self.model = model
+            splashFailed(L("Splash is niet geïnstalleerd of het gokmodel ontbreekt."))
+            return
+        }
+        kind = .splash
+        self.model = model
+        let p = Process()
+        p.executableURL = python
+        // -B: no bytecode written into the release folder
+        p.arguments = ["-B", "-u", launcher.path] + splashArguments(model: model, shards: shards, plan: plan, vision: vision,
+                                                                   splashDraft: splashDraft, gpuWorkingSet: SystemInfo.current().gpuWorkingSet)
+        try? FileManager.default.createDirectory(at: SplashRuntime.home, withIntermediateDirectories: true)
+        p.environment = Self.splashEnvironment(ProcessInfo.processInfo.environment, home: SplashRuntime.home,
+                                               appPID: ProcessInfo.processInfo.processIdentifier, apiKey: Settings.shared.apiKey)
+        FileManager.default.createFile(atPath: logFile.path, contents: nil)
+        logHandle = try? FileHandle(forWritingTo: logFile)
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = pipe
+        pipe.fileHandleForReading.readabilityHandler = { [weak self] h in
+            let data = h.availableData
+            guard !data.isEmpty else { return }
+            let text = String(decoding: data, as: UTF8.self)
+            Task { @MainActor in self?.consume(text, raw: data) }
+        }
+        p.terminationHandler = { [weak self] proc in
+            Task { @MainActor in self?.terminated(code: proc.terminationStatus) }
+        }
+        do {
+            try p.run()
+        } catch {
+            splashFailed(L("Kon Splash niet starten: \(error.localizedDescription)"))
+            return
+        }
+        process = p
+        preventSleep(true)
+        slots.stopped()        // Splash has no slots: it keeps shared starts itself (memory, SSD, --persistent-cache)
+        loadProgress = 0
+        logTail = ["$ splash " + p.arguments!.dropFirst(3).joined(separator: " ")]
+        state = .starting(L("Splash bereidt het model voor…"))
+        phaseStart = Date()
+        phaseExpected = LoadClock.expected(clockKey("load"), guess: LoadClock.firstLoad(model.memory ?? model.totalSize))
         pollHealth()
     }
 
@@ -246,8 +336,8 @@ final class EngineController: ObservableObject {
     /// Unloading begins: a state of its own until the process is gone, with its own clock.
     private func beginUnloading() {
         guard process != nil, state != .stopping else { return }
-        if let id = model?.id {
-            phaseExpected = LoadClock.expected("unload:" + id, guess: LoadClock.firstUnload(model?.memory ?? model?.totalSize ?? 0))
+        if model != nil {
+            phaseExpected = LoadClock.expected(clockKey("unload"), guess: LoadClock.firstUnload(model?.memory ?? model?.totalSize ?? 0))
         }
         phaseStart = Date()
         state = .stopping
@@ -284,7 +374,9 @@ final class EngineController: ObservableObject {
         healthTask?.cancel()
         process?.interrupt()
         let p = process
-        DispatchQueue.global().asyncAfter(deadline: .now() + 10) { if p?.isRunning == true { p?.terminate() } }
+        // Splash drains its requests and flushes its persistent cache first: up to 45 s at worst
+        let grace: Double = kind == .splash ? 45 : 10
+        DispatchQueue.global().asyncAfter(deadline: .now() + grace) { if p?.isRunning == true { p?.terminate() } }
     }
 
     /// The GGUF metadata dump is noise (hundreds of lines), and carries the file's original names: not in the log either.
@@ -309,6 +401,7 @@ final class EngineController: ObservableObject {
             if line.contains("load_tensors") { state = .starting(L("Gewichten laden…")) }
             if line.contains("warming up") { state = .starting(L("Opwarmen…")); loadProgress = 0.95 }
             if line.contains("lazy read enabled") { state = .starting(L("Engram-tabellen koppelen…")) }
+            if kind == .splash { splashProgress(line) }
         }
         if text.allSatisfy({ $0 == "." || $0 == "\n" }) { loadProgress = min(0.9, loadProgress + 0.002 * Double(text.count)) }
         if logTail.count > 400 { logTail.removeFirst(logTail.count - 400) }
@@ -326,15 +419,17 @@ final class EngineController: ObservableObject {
         // "rsets->data count == 0"), and that is no failure of the model.
         let asked = stopping
         stopping = false
-        if state == .stopping, let start = phaseStart, let id = model?.id {
-            LoadClock.record("unload:" + id, took: Date().timeIntervalSince(start))
+        if state == .stopping, let start = phaseStart, model != nil {
+            LoadClock.record(clockKey("unload"), took: Date().timeIntervalSince(start))
         }
         phaseStart = nil
-        if [0, 2, 15].contains(code) || asked {
+        // Splash: 0 a stop, 130/143 a stop before it served; 1 a failed start, 2 refused arguments, 69 gave up
+        if Self.cleanExit(code, kind: kind) || asked {
             state = .stopped
         } else {
-            let last = logTail.last(where: { $0.contains("error") || $0.contains("failed") }) ?? logTail.last ?? ""
-            state = .failed(L("Engine gestopt (code \(code)): \(last)"))
+            let last = logTail.last(where: { $0.localizedCaseInsensitiveContains("error") || $0.contains("failed") }) ?? logTail.last ?? ""
+            let why = L("Engine gestopt (code \(code)): \(last)")
+            if kind == .splash { splashFailed(why) } else { state = .failed(why) }
         }
     }
 
@@ -350,6 +445,41 @@ final class EngineController: ObservableObject {
         }
     }
 
+    nonisolated static func splashEnvironment(_ base: [String: String], home: URL, appPID: Int32, apiKey: String) -> [String: String] {
+        var env = base
+        env["HOME"] = home.path                         // its data, locks and caches in MacAIMagic's own folder
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env["SPLASH_APP_PID"] = String(appPID)          // it stops itself when the app is gone, also after a crash
+        env["SPLASH_API_KEY"] = apiKey.isEmpty ? nil : apiKey
+        return env
+    }
+
+    private func splashFailed(_ why: String) {
+        writeLog("MacAIMagic: Splash: \(why)")
+        state = .starting(L("Splash startte niet; de eigen engine neemt het over…"))
+        onSplashFailure?(why)
+        // nobody took over (another model chosen meanwhile, or it cannot start): then it failed after all
+        if process == nil, case .starting = state { state = .failed(why) }
+    }
+
+    nonisolated static func cleanExit(_ code: Int32, kind: Kind) -> Bool {
+        kind == .splash ? [0, 130, 143].contains(code) : [0, 2, 15].contains(code)
+    }
+
+    /// Splash's console while it starts: "Loading · …", "Weights loaded in N s.", "Warming up · k of N steps", "Ready · …".
+    /// The first start of a model reads the whole GGUF once (its sha256), which takes a while.
+    private func splashProgress(_ line: Substring) {
+        if line.contains("Loading ·") { state = .starting(L("Splash bereidt het model voor (de eerste keer duurt dit langer)…")) }
+        if line.contains("Weights loaded") { state = .starting(L("Gewichten geladen")); loadProgress = max(loadProgress, 0.5) }
+        if let r = line.range(of: #"Warming up · (\d+) of (\d+)"#, options: .regularExpression) {
+            let nums = line[r].split(whereSeparator: { !$0.isNumber }).compactMap { Double($0) }
+            if nums.count == 2, nums[1] > 0 {
+                state = .starting(L("Opwarmen…"))
+                loadProgress = 0.5 + 0.45 * nums[0] / nums[1]
+            }
+        }
+    }
+
     private func pollHealth() {
         healthTask?.cancel()
         let url = baseURL.appendingPathComponent("health")
@@ -361,8 +491,8 @@ final class EngineController: ObservableObject {
                 req.timeoutInterval = 2
                 if let (_, resp) = try? await URLSession.shared.data(for: req),
                    (resp as? HTTPURLResponse)?.statusCode == 200 {
-                    if let start = self.phaseStart, let id = self.model?.id {
-                        LoadClock.record("load:" + id, took: Date().timeIntervalSince(start))
+                    if let start = self.phaseStart, self.model != nil {
+                        LoadClock.record(self.clockKey("load"), took: Date().timeIntervalSince(start))
                     }
                     self.phaseStart = nil
                     self.state = .running

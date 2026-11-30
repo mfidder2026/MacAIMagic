@@ -58,10 +58,18 @@ final class ChatClient: ObservableObject {
     /// works: some 60 tokens of thinking, then the answer.
     nonisolated static let inklingLeastThinking = 64
 
-    /// What a request without thinking sends: a budget of 0, which stops thinking before it starts; Inkling a small one.
+    /// The thinking budget under both names: the own engine (llama-server) reads `thinking_budget_tokens`, Splash
+    /// `thinking_token_budget`. Each ignores the other's.
+    nonisolated static func thinkingBudget(_ body: inout [String: Any], _ tokens: Int) {
+        body["thinking_budget_tokens"] = tokens
+        body["thinking_token_budget"] = tokens
+    }
+
+    /// What a request without thinking sends: a budget of 0, which stops thinking before it starts; Inkling a small one
+    /// (on Splash Inkling takes no budget: thinking off is its effort 0 there, and it thinks briefly).
     nonisolated static func noThinking(_ body: inout [String: Any], family: String?) {
-        guard family == "inkling" else { body["thinking_budget_tokens"] = 0; return }
-        body["thinking_budget_tokens"] = inklingLeastThinking
+        guard family == "inkling" else { thinkingBudget(&body, 0); return }
+        thinkingBudget(&body, inklingLeastThinking)
         body["reasoning_budget_message"] = "\n\n" + L("Genoeg nagedacht; nu schrijf ik het antwoord.") + "\n"
     }
     private var tasks: [Conversation.ID: Task<Void, Never>] = [:]
@@ -1124,7 +1132,7 @@ final class ChatClient: ObservableObject {
         // off means off: GLM's template ignores enable_thinking and always opens with <think>
         if !s.thinking { Self.noThinking(&body, family: currentModel()?.family) }
         if s.thinking && budget > 0 {
-            body["thinking_budget_tokens"] = budget
+            Self.thinkingBudget(&body, budget)
             body["reasoning_budget_message"] = "\n\n" + L("Genoeg nagedacht; nu schrijf ik het antwoord.") + "\n"
         }
         // Qwen's own settings (model cards of Qwen3.6 and Qwen3.8): with thinking top_p 0.95, top_k 20, min_p 0; without
