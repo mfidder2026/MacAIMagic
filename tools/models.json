@@ -266,7 +266,23 @@
       "mtp": "file",
       "memory": 29036089344,
       "dense": 29036089344,
-      "recommend": false
+      "recommend": false,
+      "splash": {
+        "draft": [
+          {
+            "local": "dflash2/config.json",
+            "size": 1239,
+            "sha256": "873e3556509b0da06e29654ba00d4944888d4b5e8a33afde25f7eb27d321e980",
+            "url": "https://huggingface.co/incoai/Qwen3.8-27B-DFlash2/resolve/015e795645c74b1a0eeef3b570031fb62e769bc5/config.json"
+          },
+          {
+            "local": "dflash2/model.safetensors",
+            "size": 3848817896,
+            "sha256": "67fc76d68dc5a9415511a4f394ef744d67510cd20e93b37cc2cc7d28e4bab65c",
+            "url": "https://huggingface.co/incoai/Qwen3.8-27B-DFlash2/resolve/015e795645c74b1a0eeef3b570031fb62e769bc5/model.safetensors"
+          }
+        ]
+      }
     },
     {
       "id": "qwen3.6-35b-a3b-q4",
@@ -284,7 +300,23 @@
       ],
       "mtp": "builtin",
       "memory": 22652396032,
-      "dense": 2597331456
+      "dense": 2597331456,
+      "splash": {
+        "draft": [
+          {
+            "local": "dflash2/config.json",
+            "size": 1291,
+            "sha256": "86d2e8e57e7c70bb867240708d00c0535ae9ed3c828dbdcb21584471c7bbce59",
+            "url": "https://huggingface.co/incoai/Qwen3.6-35B-A3B-DFlash2/resolve/51ef7b6923ad6c14cb1bb41c37a9041446496ab6/config.json"
+          },
+          {
+            "local": "dflash2/model.safetensors",
+            "size": 1052513456,
+            "sha256": "d1f16c0ff85afbe6166fabfae998af3ec16fa11da87da4391b5e0e0a7c796a4d",
+            "url": "https://huggingface.co/incoai/Qwen3.6-35B-A3B-DFlash2/resolve/51ef7b6923ad6c14cb1bb41c37a9041446496ab6/model.safetensors"
+          }
+        ]
+      }
     },
     {
       "id": "qwen3.6-35b-a3b-heretic-q4",
@@ -303,7 +335,23 @@
       "mtp": "builtin",
       "memory": 21769318912,
       "dense": 1743614464,
-      "recommend": false
+      "recommend": false,
+      "splash": {
+        "draft": [
+          {
+            "local": "dflash2/config.json",
+            "size": 1291,
+            "sha256": "86d2e8e57e7c70bb867240708d00c0535ae9ed3c828dbdcb21584471c7bbce59",
+            "url": "https://huggingface.co/incoai/Qwen3.6-35B-A3B-DFlash2/resolve/51ef7b6923ad6c14cb1bb41c37a9041446496ab6/config.json"
+          },
+          {
+            "local": "dflash2/model.safetensors",
+            "size": 1052513456,
+            "sha256": "d1f16c0ff85afbe6166fabfae998af3ec16fa11da87da4391b5e0e0a7c796a4d",
+            "url": "https://huggingface.co/incoai/Qwen3.6-35B-A3B-DFlash2/resolve/51ef7b6923ad6c14cb1bb41c37a9041446496ab6/model.safetensors"
+          }
+        ]
+      }
     },
     {
       "id": "inkling-2-mini-q4",
@@ -321,7 +369,23 @@
       ],
       "memory": 17617780736,
       "dense": 1819914240,
-      "recommend": false
+      "recommend": false,
+      "splash": {
+        "draft": [
+          {
+            "local": "dflash2/config.json",
+            "size": 1311,
+            "sha256": "d094e435eb939e01fca6297f637c5af35e3da4b552f8e1ab0a181cd278a1cefa",
+            "url": "https://huggingface.co/incoai/Inkling-2-Mini-DFlash2/resolve/4f9088ea66c21f2b99ed657d1941c306b03e84d2/config.json"
+          },
+          {
+            "local": "dflash2/model.safetensors",
+            "size": 989975616,
+            "sha256": "217980ab00d116693fa5946df7bbfd967caf5fac1f529afd541fbd470ddb54ee",
+            "url": "https://huggingface.co/incoai/Inkling-2-Mini-DFlash2/resolve/4f9088ea66c21f2b99ed657d1941c306b03e84d2/model.safetensors"
+          }
+        ]
+      }
     },
     {
       "id": "ministral-3-8b-q4",
@@ -436,6 +500,15 @@
           "url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/resolve/e7b7dc27f91deacad38e78976d1f2b499d76a294/vae/diffusion_pytorch_model.safetensors"
         }
       ]
+    }
+  ],
+  "engines": [
+    {
+      "id": "splash",
+      "version": "1.7.4",
+      "url": "https://github.com/incoai/splash/releases/download/1.7.4/splash-1.7.4-arm64-macos26.tar.gz",
+      "size": 119612260,
+      "sha256": "189dd9fc53897cc891bd27ea521f2c19963bbf1fe967bd0eb53268a3a4511b33"
     }
   ]
 }

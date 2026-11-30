@@ -28,6 +28,8 @@ struct ModelInfo: Codable, Identifiable, Hashable {
     let speedOn32GB: String?
     /// false: never the recommendation (the uncensored Heretic is a choice, not a default).
     let recommend: Bool?
+    /// Splash can run it (a second engine, on an M3 or newer): its DFlash2 draft. Nil: only MacAIMagic's own engine.
+    let splash: SplashInfo?
 
     var totalSize: UInt64 { files.reduce(0) { $0 + $1.size } }
     var isDeepSeek: Bool { family == "deepseek" }
@@ -35,6 +37,22 @@ struct ModelInfo: Codable, Identifiable, Hashable {
     /// No routed experts: every token reads all the weights, so nothing can stay behind on the SSD for long.
     var isPlain: Bool { dense != nil && dense == memory }
     var shortName: String { name.components(separatedBy: " ").first ?? name }
+}
+
+/// What Splash needs beside the model: its trained DFlash2 draft, a folder (`dflash2/` in the model's folder) of files
+/// pinned to one commit of the maker's repository.
+struct SplashInfo: Codable, Hashable {
+    let draft: [ModelFile]
+    var draftSize: UInt64 { draft.reduce(0) { $0 + $1.size } }
+}
+
+/// An engine that is downloaded when the user asks for it, pinned to the version MacAIMagic was tested with.
+struct EngineDownload: Codable, Hashable {
+    let id: String
+    let version: String
+    let url: String
+    let size: UInt64
+    let sha256: String
 }
 
 struct VisionInfo: Codable, Hashable {
@@ -51,12 +69,15 @@ struct ModelCatalog: Codable {
     /// The models that make images, on a page of their own: their files in the order the image engine takes them (the image
     /// model, the text model, the decoder). `models` is what can chat.
     var images: [ModelInfo] = []
+    /// Engines downloaded on request (Splash).
+    var engines: [EngineDownload] = []
     var all: [ModelInfo] { models + images }
 
-    init(models: [ModelInfo], vision: [VisionInfo], images: [ModelInfo] = []) {
+    init(models: [ModelInfo], vision: [VisionInfo], images: [ModelInfo] = [], engines: [EngineDownload] = []) {
         self.models = models
         self.vision = vision
         self.images = images
+        self.engines = engines
     }
 
     init(from decoder: Decoder) throws {
@@ -64,6 +85,7 @@ struct ModelCatalog: Codable {
         models = try c.decode([ModelInfo].self, forKey: .models)
         vision = try c.decode([VisionInfo].self, forKey: .vision)
         images = try c.decodeIfPresent([ModelInfo].self, forKey: .images) ?? []
+        engines = try c.decodeIfPresent([EngineDownload].self, forKey: .engines) ?? []
     }
 
     static let shared: ModelCatalog = {
@@ -76,4 +98,5 @@ struct ModelCatalog: Codable {
 
     func model(_ id: String) -> ModelInfo? { all.first { $0.id == id } }
     func vision(for model: ModelInfo) -> VisionInfo? { vision.first { $0.id == model.vision } }
+    func engine(_ id: String) -> EngineDownload? { engines.first { $0.id == id } }
 }

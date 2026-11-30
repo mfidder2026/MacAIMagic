@@ -26,6 +26,14 @@ struct SystemInfo {
         )
     }
 
+    /// The chip's generation: 3 for "Apple M3 Max", nil when the name has no "Apple M<n>".
+    var chipGeneration: Int? { Self.generation(of: chip) }
+
+    static func generation(of chip: String) -> Int? {
+        guard let r = chip.range(of: #"Apple M(\d+)"#, options: .regularExpression) else { return nil }
+        return Int(chip[r].dropFirst("Apple M".count))
+    }
+
     /// Memory the GPU can wire: the raised limit when set, else Metal's recommendation.
     var effectiveGPULimit: UInt64 {
         wiredLimitMB > 0 ? UInt64(wiredLimitMB) << 20 : gpuWorkingSet

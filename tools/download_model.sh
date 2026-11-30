@@ -1,6 +1,7 @@
 #!/bin/bash
 # Download one model from models.json (all shards in parallel, resumable) plus its vision projector, and verify sha256.
-# Usage: download_model.sh <model-id> [models-folder]
+# Usage: download_model.sh <model-id> [models-folder] [splash]
+#   splash: only the model's DFlash2 draft for Splash (a second engine on an M3 or newer), into <model>/dflash2/
 #   An .ok beside a file holds the sha256 of that file as it is on disk. One that differs from the catalog's means another
 #   version: it is downloaded again. An empty .ok (before 1.9.12) is trusted on the file's size: reading hundreds of GB to
 #   check them made a Mac unusable for minutes.
@@ -9,16 +10,21 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 MANIFEST="$HERE/models.json"
 ID="${1:?usage: download_model.sh <model-id> [models-folder]}"
 ROOT="${2:-$HOME/Library/Application Support/MacAIMagic/models}"
+PART="${3:-}"
 
 # "<folder>\t<local>\t<size>\t<sha256>\t<url>\t<stamp>" per file, from the manifest.
 # JavaScript through osascript, which every Mac has (python3 needs the developer tools on a clean Mac).
-LIST="$(/usr/bin/osascript -l JavaScript - "$MANIFEST" "$ID" <<'JS'
+LIST="$(/usr/bin/osascript -l JavaScript - "$MANIFEST" "$ID" "$PART" <<'JS'
 ObjC.import("Foundation")
 function run(argv) {
   const m = JSON.parse($.NSString.stringWithContentsOfFileEncodingError(argv[0], $.NSUTF8StringEncoding, null).js)
   const all = m.models.concat(m.images || [])
   const model = all.find(x => x.id === argv[1])
   if (!model) throw new Error("unknown model: " + argv[1] + " (known: " + all.map(x => x.id).join(", ") + ")")
+  if (argv[2] === "splash") {
+    if (!model.splash) throw new Error(argv[1] + " has no Splash draft")
+    return model.splash.draft.map(f => [model.id, f.local, f.size, f.sha256, f.url, ""].join("\t")).join("\n")
+  }
   const rows = model.files.map(f => [model.id, f.local, f.size, f.sha256, f.url, (f.stamp || []).join(",")])
   const d = model.draft
   if (d) rows.push([model.id, d.local, d.size, d.sha256, d.url, ""])
@@ -71,7 +77,7 @@ preflight() {  # name size url
 fetch() {
   local dir="$ROOT/$1" name=$2 size=$3 sha=$4 url=$5 stamp=${6:-}
   local f="$dir/$name"
-  mkdir -p "$dir"
+  mkdir -p "$(dirname "$f")"      # a name may hold a folder (Splash's dflash2/)
   if [ -f "$f.ok" ]; then
     ok="$(cat "$f.ok")"
     if [ "$ok" = "$sha" ]; then echo "$name: already verified"; return 0; fi

@@ -25,6 +25,9 @@ final class ModelStore: ObservableObject {
         var files: [FileStatus] = []
         var vision: FileStatus?
         var draft: FileStatus?
+        /// Splash's DFlash2 draft (a second engine on an M3 or newer): not part of the model, downloaded on its own
+        var splashDraft: [FileStatus] = []
+        var splashReady: Bool { !splashDraft.isEmpty && splashDraft.allSatisfy(\.complete) }
         var have: UInt64 { files.reduce(0) { $0 + $1.have } }
         var expected: UInt64 { files.reduce(0) { $0 + $1.expected } }
         var fraction: Double { expected == 0 ? 0 : Double(have) / Double(expected) }
@@ -76,6 +79,7 @@ final class ModelStore: ObservableObject {
             s.files = m.files.map { Self.fileStatus(Paths.modelDir(m.id), $0.local, $0.size, sha: $0.sha256) }
             if let v = catalog.vision(for: m) { s.vision = Self.fileStatus(Paths.visionDir, v.local, v.size, sha: v.sha256) }
             if let d = m.draft { s.draft = Self.fileStatus(Paths.modelDir(m.id), d.local, d.size, sha: d.sha256) }
+            s.splashDraft = m.splash?.draft.map { Self.fileStatus(Paths.modelDir(m.id), $0.local, $0.size, sha: $0.sha256) } ?? []
             next[m.id] = s
         }
         // only a real difference is news: every assignment made the views that look at the models work again
@@ -129,6 +133,15 @@ final class ModelStore: ObservableObject {
         guard let d = model.draft, status(model.id).draft?.complete == true else { return nil }
         return Paths.modelDir(model.id).appendingPathComponent(d.local)
     }
+
+    /// The folder of Splash's draft for this model, when it is all there.
+    func splashDraftURL(_ model: ModelInfo) -> URL? {
+        guard model.splash != nil, status(model.id).splashReady else { return nil }
+        return Paths.modelDir(model.id).appendingPathComponent("dflash2", isDirectory: true)
+    }
+
+    /// The key under which a model's Splash draft downloads (its own progress and errors, apart from the model's).
+    nonisolated static func splashKey(_ id: String) -> String { "splash:" + id }
 
     func visionURL(_ model: ModelInfo) -> URL? {
         guard let v = catalog.vision(for: model), status(model.id).vision?.complete == true else { return nil }
@@ -204,7 +217,9 @@ final class ModelStore: ObservableObject {
                         newRequest request: URLRequest) async -> URLRequest? { nil }
     }
 
-    func startDownload(_ id: String) {
+    /// `splash`: only the model's DFlash2 draft for Splash, tracked under `splashKey(id)`.
+    func startDownload(_ model: String, splash: Bool = false) {
+        let id = splash ? Self.splashKey(model) : model
         guard processes[id] == nil, !downloading.contains(id), let script = Paths.script("download_model.sh") else {
             lastError[id] = L("download_model.sh niet gevonden")
             return
@@ -212,7 +227,7 @@ final class ModelStore: ObservableObject {
         lastError[id] = nil
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/bash")
-        p.arguments = [script.path, id, Paths.modelsRoot.path]
+        p.arguments = [script.path, model, Paths.modelsRoot.path] + (splash ? ["splash"] : [])
         let pipe = Pipe()
         p.standardOutput = pipe
         p.standardError = pipe
