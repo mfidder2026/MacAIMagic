@@ -86,7 +86,7 @@ final class GGUFIndexTests: XCTestCase {
 final class CatalogTests: XCTestCase {
     func testCatalogLoads() throws {
         let c = ModelCatalog.shared
-        XCTAssertEqual(c.models.count, 10)
+        XCTAssertEqual(c.models.count, 11)
         for m in c.models {
             XCTAssertFalse(m.files.isEmpty)
             // Ling-3.0-tiny reads no pictures: its makers publish no vision files
@@ -104,7 +104,7 @@ final class CatalogTests: XCTestCase {
     /// The names the user sees are our own: the model name starts with the base model, files are named after the id.
     func testNamesAreOurOwn() {
         for m in ModelCatalog.shared.models {
-            XCTAssertTrue(["DeepSeek-V4.1-Flash", "GLM-5.3-Flash", "Qwen3.8-Flash-Next", "Qwen3.8-27B", "Qwen3.6-35B-A3B", "Ministral-3-8B", "Ling-3.0-tiny"].contains { m.name.hasPrefix($0) }, m.name)
+            XCTAssertTrue(["DeepSeek-V4.1-Flash", "GLM-5.3-Flash", "Qwen3.8-Flash-Next", "Qwen3.8-27B", "Qwen3.6-35B-A3B", "Inkling-2-Mini", "Ministral-3-8B", "Ling-3.0-tiny"].contains { m.name.hasPrefix($0) }, m.name)
             XCTAssertTrue(m.files.allSatisfy { $0.local.hasPrefix(m.id) })
         }
     }
@@ -400,8 +400,9 @@ final class MachineFitTests: XCTestCase {
     func testFitPerMac() {
         let byID = Dictionary(uniqueKeysWithValues: ModelCatalog.shared.models.map { ($0.id, $0) })
         let small = mac(32).physicalMemory, big = mac(128).physicalMemory
-        // both Qwen3.6 versions (the original and Heretic, without refusals) and Ling-3.0-tiny fit whole on 32 GB
-        let fitOn32 = ["qwen3.6-35b-a3b-q4", "qwen3.6-35b-a3b-heretic-q4", "ling-3.0-tiny-q4"]
+        // both Qwen3.6 versions (the original and Heretic, without refusals), Inkling-2-Mini (17.6 GB) and Ling-3.0-tiny
+        // fit whole on 32 GB
+        let fitOn32 = ["qwen3.6-35b-a3b-q4", "qwen3.6-35b-a3b-heretic-q4", "inkling-2-mini-q4", "ling-3.0-tiny-q4"]
         for id in fitOn32 { XCTAssertEqual(MemoryPlanner.fit(byID[id]!, physical: small), .fits, id) }
         // larger than memory is what the app is for: everything else streams on 32 GB, nothing is too big
         for m in ModelCatalog.shared.models where !fitOn32.contains(m.id) && !m.isPlain {
@@ -441,7 +442,7 @@ final class MachineFitTests: XCTestCase {
         let m1 = mac(32, gpuShare: 0.67)
         var checked = 0
         // the two Qwen3.6 versions fit whole on 32 GB (testFitPerMac), so they are not streaming plans
-        let fitOn32 = ["qwen3.6-35b-a3b-q4", "qwen3.6-35b-a3b-heretic-q4", "ling-3.0-tiny-q4"]
+        let fitOn32 = ["qwen3.6-35b-a3b-q4", "qwen3.6-35b-a3b-heretic-q4", "inkling-2-mini-q4", "ling-3.0-tiny-q4"]
         for m in ModelCatalog.shared.models where !fitOn32.contains(m.id) && !m.isPlain && store.status(m.id).isComplete {
             let index = try GGUFIndex.load(shards: store.shardURLs(m), sizes: m.files.map(\.size))
             XCTAssertFalse(MemoryPlanner.fitsWhole(index: index, system: m1), m.id)

@@ -107,7 +107,14 @@ final class EngineController: ObservableObject {
             "--alias", model.id,
         ]
         if plan.tensorSplit.isEmpty {
-            args += ["--n-cpu-moe", String(plan.cpuMoELayers)]
+            // the first N layers: --n-cpu-moe; any other choice (a looped model keeps its loop on the GPU): the layers by name
+            let firstLayers = plan.hostExpertLayers.enumerated().allSatisfy { $0.offset == $0.element }
+            if firstLayers {
+                args += ["--n-cpu-moe", String(plan.cpuMoELayers)]
+            } else {
+                let layers = plan.hostExpertLayers.map(String.init).joined(separator: "|")
+                args += ["--override-tensor", "blk\\.(\(layers))\\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU"]
+            }
         } else {
             // cluster: llama.cpp puts the helpers first, so the layers kept in this Mac's memory are the last ones
             args += ["--tensor-split", plan.tensorSplit.map(String.init).joined(separator: ",")]

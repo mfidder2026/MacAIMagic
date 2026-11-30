@@ -1162,3 +1162,29 @@ Slower despite 27 GB fewer weights: IQ3_S needs more Metal work per byte than Q4
 
 Not taken for a Mac where Q4 fits. Still open: a 64-96 GB Mac, where Q4 streams from the SSD and IQ3_S's 54.8 GB of
 weights would fit. That was not measured.
+
+## 30. The engine moves to llama.cpp b12828 (2026-11-30)
+
+Taken over from WinAIMagic ac60420, which moved its second engine to release b12828 (commit 2881150, 2026-11-28) for
+Inkling-2-Mini's looped layers (llama.cpp v1.1.0). Windows rebased our patches there: 0001 (DeepSeek's split Engram) with
+both sides' Engram fields; 0002 (expert streaming) from our rebase onto 2cbe0ec (section 16), keeping upstream's own
+lookup (`llama_moe_cache::build_lookup`) and adding only our guessed read-ahead, parallel uploads and warm start, plus a
+MAX_PATH fallback for Windows. Both apply cleanly here, and the Metal build links only macOS libraries.
+
+Measured on the M3 Max with tools/allbench.py (the app's arguments per model, from the app's own planner, without slot
+saves, with --poll 0), old and new engine alternating twice; 3 stories of 200 tokens at temperature 0, a ~1,900-token
+prompt, and one fixed answer to compare the text. NEURO9 (another app with two idle llama-servers) was stopped part-way,
+before the large models. Writing in tok/s (median of 6 stories), prompt reading in tok/s (both runs):
+
+| Model | Writing old → new | Prompt old → new | Same text |
+|---|---|---|---|
+| Qwen3.6-35B-A3B Q4 (MTP + ngram-mod) | 72.8 → 75.6 | 1,388-1,454 → 1,296-1,310 | yes |
+| Ministral-3-8B Q4 | 59.5 → 58.7 | 543-544 → 501-624 | yes |
+| Ling-3.0-tiny Q4 | 132.0 → 134.0 | 2,317-3,220 → 2,849-3,382 | yes |
+| Qwen3.8-Flash-Next Q4 (MTP file + ngram-mod) | 33.3 → 34.5 | 453-506 → 490-510 | yes |
+| Qwen3.8-27B Q8 (MTP file + ngram-mod) | 12.7 → 12.9 | 192-196 → 194-199 | yes |
+| GLM-5.3-Flash Compact (MTP + ngram-mod) | 21.4 → 21.7 | 177-181 → 157-187 | yes |
+| GLM-5.3-Flash Q4 (from the SSD, 85 GB cache) | 5.6 → 5.8 | 67-70 → 68-69 | yes |
+
+No model writes slower; Qwen3.6 reads prompts about 8% slower. Unlike 2cbe0ec (section 16: GLM Compact -5.5%), this pin
+is taken. Not measured: DeepSeek (not on this Mac now), a cluster, a Mac with 32 GB.

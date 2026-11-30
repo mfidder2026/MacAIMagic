@@ -107,6 +107,15 @@ enum MemoryPlanner {
 
     /// Left for macOS, the app and a browser; less than this and the system starts swapping.
     static let osHeadroom: UInt64 = 8_000_000_000
+
+    /// The order in which layers give their experts to the processor's side. A looped model (Inkling-2-Mini) runs its loop
+    /// layers several times per token, so an expert of theirs off the GPU is read that many times: the layers outside the
+    /// loop go first. WinAIMagic measured on an RTX 5060 Ti with 10 layers off the card: layers 0-9 (four in the loop)
+    /// 20.0 tok/s, layers 0-5 and 18-21 (none in it) 26.5 tok/s.
+    static func ramOrder(_ layers: [Int], loop: (start: Int, end: Int, count: Int)?) -> [Int] {
+        guard let loop else { return layers }
+        return layers.filter { $0 < loop.start || $0 >= loop.end } + layers.filter { $0 >= loop.start && $0 < loop.end }
+    }
     /// Larger than memory: page cache for the experts on their way from the SSD to the GPU cache, and macOS's own wired
     /// memory. Measured on a 128 GB M3 Max: 115 GB wired in all ran steadily, 123 GB made macOS swap until writing
     /// dropped from 8 to 0.2 tokens/s. A smaller Mac reads fewer experts at a time, so this scales with its memory.
@@ -174,7 +183,7 @@ enum MemoryPlanner {
         if fits {
             // the fewest layers with their experts in memory whose remainder fits on the GPU
             let budget = Int64(gpuLimit) - Int64(dense) - Int64(overhead)
-            for il in local where Int64(onGPU) > budget && onGPU > 0 {
+            for il in ramOrder(local, loop: index.loop) where Int64(onGPU) > budget && onGPU > 0 {
                 onGPU -= perLayer[il] ?? 0
                 hostLayers.append(il)
             }
@@ -200,6 +209,7 @@ enum MemoryPlanner {
                 warnings.append(L("Verhoog de GPU-limiet naar \((UInt64(suggestedMB) << 20).gb) met de knop hieronder: dan krijgt de expert-cache \((min(room, UInt64(suggestedMB) << 20) - min(room, gpuLimit)).gb) meer."))
             }
         }
+        hostLayers.sort()
         if !index.isPlain && Int64(dense) + Int64(overhead) > Int64(gpuLimit) {
             warnings.append(L("Zelfs de vaste gewichten passen niet onder de GPU-limiet; verhoog de limiet of verklein de context."))
         }

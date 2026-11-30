@@ -52,6 +52,18 @@ final class ChatClient: ObservableObject {
     /// The model that answers (the engine's, else the chosen one): its family decides the sampling and what goes back.
     var currentModel: () -> ModelInfo? = { nil }
     var isQwen: Bool { currentModel()?.family == "qwen" }
+
+    /// Inkling-2-Mini cannot take a thinking budget of 0: with 0 it wrote its template's own tokens instead of an answer,
+    /// and with thinking switched off in its template it still thinks (WinAIMagic ac60420, RTX 5060 Ti). A small budget
+    /// works: some 60 tokens of thinking, then the answer.
+    nonisolated static let inklingLeastThinking = 64
+
+    /// What a request without thinking sends: a budget of 0, which stops thinking before it starts; Inkling a small one.
+    nonisolated static func noThinking(_ body: inout [String: Any], family: String?) {
+        guard family == "inkling" else { body["thinking_budget_tokens"] = 0; return }
+        body["thinking_budget_tokens"] = inklingLeastThinking
+        body["reasoning_budget_message"] = "\n\n" + L("Genoeg nagedacht; nu schrijf ik het antwoord.") + "\n"
+    }
     private var tasks: [Conversation.ID: Task<Void, Never>] = [:]
     /// Web questions need a few rounds; work in a folder (read, write, run, read the log, fix) needs many more.
     private var maxToolRounds: Int { workspaceActive || Settings.shared.systemManagement || !loadedConnectors.isEmpty ? 200 : 20 }
@@ -662,8 +674,8 @@ final class ChatClient: ObservableObject {
             // conversation again after every task (52,232 tokens, 383 s). Thinking is stopped by the budget instead,
             // which does not change the prompt (checked with /apply-template).
             "chat_template_kwargs": Self.templateKwargs(qwen: isQwen),
-            "thinking_budget_tokens": 0,
         ]
+        Self.noThinking(&body, family: currentModel()?.family)
         // the same tools as the conversation, so its start stays the same for the engine; it must only write here
         let tools = currentTools
         if !tools.isEmpty { body["tools"] = tools; body["tool_choice"] = "none" }
@@ -831,7 +843,7 @@ final class ChatClient: ObservableObject {
         var transcript = lines.joined(separator: "\n\n")
         if transcript.count > budget { transcript = "[" + L("begin weggelaten") + "]\n" + String(transcript.suffix(budget)) }
 
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "model": modelName,
             "messages": [
                 ["role": "system", "content": L("Je vat een gesprek samen zodat het verder kan zonder de oorspronkelijke berichten. Houd vast: het doel van de gebruiker, beslissingen, namen en paden van bestanden, commando's die werkten of faalden, de stand van het werk en open vragen of taken. Schrijf beknopt, in het Nederlands, als lijst met kopjes.")],
@@ -841,8 +853,8 @@ final class ChatClient: ObservableObject {
             "temperature": 0.3,
             "max_tokens": 2000,
             "chat_template_kwargs": ["enable_thinking": false],
-            "thinking_budget_tokens": 0,    // GLM's template ignores enable_thinking and always opens with <think>
         ]
+        Self.noThinking(&body, family: currentModel()?.family)   // GLM's template ignores enable_thinking and always opens with <think>
         var req = URLRequest(url: baseURL.appendingPathComponent("v1/chat/completions"))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -1110,7 +1122,7 @@ final class ChatClient: ObservableObject {
         ]
         // without a limit a model can keep doubting on a hard question and never get to its answer
         // off means off: GLM's template ignores enable_thinking and always opens with <think>
-        if !s.thinking { body["thinking_budget_tokens"] = 0 }
+        if !s.thinking { Self.noThinking(&body, family: currentModel()?.family) }
         if s.thinking && budget > 0 {
             body["thinking_budget_tokens"] = budget
             body["reasoning_budget_message"] = "\n\n" + L("Genoeg nagedacht; nu schrijf ik het antwoord.") + "\n"

@@ -204,6 +204,7 @@ enum LocalModel {
         ]
         // the budget too when it is off: GLM's template ignores enable_thinking and always opens with <think>
         body["thinking_budget_tokens"] = thinking
+        if thinking == 0 { ChatClient.noThinking(&body, family: ModelCatalog.shared.model(model)?.family) }
         if thinking > 0 {
             body["reasoning_budget_message"] = "\n\n" + L("Genoeg nagedacht; nu schrijf ik het antwoord.") + "\n"
         }

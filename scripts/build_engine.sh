@@ -14,7 +14,9 @@ if [ ! -d "$SRC/.git" ]; then
 fi
 cd "$SRC"
 if [ "$(git rev-parse HEAD)" != "$COMMIT" ]; then
-  git fetch --depth 200 origin master || true
+  # the old commit's patches are applied in this folder: they go first, or git will not switch
+  git reset -q --hard
+  git fetch -q --depth 1 origin "$COMMIT" || git fetch --depth 200 origin master || true
   git checkout -q "$COMMIT"
 fi
 # apply each patch once (idempotent)

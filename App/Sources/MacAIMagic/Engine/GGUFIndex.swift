@@ -32,6 +32,21 @@ struct GGUFIndex {
         return (expertBytesPerLayer.keys.max() ?? -1) + 1
     }
     var architecture: String { metadata["general.architecture"] as? String ?? "" }
+
+    /// The layers a looped model runs more than once per token: Inkling-2-Mini runs its layers 6 to 17 three times
+    /// (<arch>.loop.start, .loop.end exclusive, .loop.count). Nil for a model without a loop.
+    var loop: (start: Int, end: Int, count: Int)? {
+        func int(_ key: String) -> Int? {
+            switch metadata[architecture + key] {
+            case let n as UInt32: return Int(n)
+            case let n as Int32: return Int(n)
+            case let n as UInt64: return Int(n)
+            default: return nil
+            }
+        }
+        guard let start = int(".loop.start"), let end = int(".loop.end"), end > start else { return nil }
+        return (start, end, int(".loop.count") ?? 1)
+    }
     /// <arch>.context_length: the longest context the model was made for (0 = unknown)
     var contextLength: Int {
         for (k, v) in metadata where k.hasSuffix(".context_length") && !k.contains("original") {
@@ -53,6 +68,9 @@ struct GGUFIndex {
         case "mistral3": return 142_000
         // Ling-3.0-tiny: 18 of its 24 layers have linear attention; 9 KB measured on the Windows version's test PC
         case "bailingmoe3": return 9_000
+        // Inkling-2-Mini: 8 of its 24 layers have full attention, the others a sliding window of 1024 positions with a
+        // fixed cache; WinAIMagic measured 512 MiB for 16K positions in 16 bits (RTX 5060 Ti)
+        case "inkling2_loop": return 32_768
         // Qwen3.6-35B-A3B: 10 of its 40 layers have attention, 20,480 bytes per token in f16, and its MTP layer 2,048
         // more (llama-server log, M3 Max). With 32,000 a Mac with 32 GB got 24K of context once the MTP file came.
         case "qwen35moe": return 22_528

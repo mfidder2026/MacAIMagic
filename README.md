@@ -414,8 +414,8 @@ the settings.
 
 ## How it works
 
-**Engine.** [llama.cpp](https://github.com/ggml-org/llama.cpp), pinned to commit `ddf48f8`, which supports
-`deepseek41`, `glm5-next` and `qwen4exp` (Qwen3.8-Flash-Next) natively, built with Metal. MacAIMagic adds two patches:
+**Engine.** [llama.cpp](https://github.com/ggml-org/llama.cpp), pinned to release `b12828` (commit `2881150`), which supports
+`deepseek41`, `glm5-next`, `qwen4exp` (Qwen3.8-Flash-Next) and `inkling2_loop` (Inkling-2-Mini) natively, built with Metal. MacAIMagic adds two patches:
 
 [`patches/0001-deepseek41-split-engram.patch`](patches/0001-deepseek41-split-engram.patch) lets it load DeepSeek GGUFs that
 store the Engram n-gram tables differently:
