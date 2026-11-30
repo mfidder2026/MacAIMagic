@@ -27,6 +27,7 @@ final class SystemCheck: ObservableObject {
         app.refreshSystem()
         app.models.refresh()
         var list = [appItem(), macItem(app.system), await engineItem(), downloadItem()]
+        if let splash = splashItem() { list.append(splash) }
         list += modelItems(app)
         if let gpu = gpuItem(app) { list.append(gpu) }
         list.append(await developerToolsItem())
@@ -65,6 +66,21 @@ final class SystemCheck: ObservableObject {
         let moved = Bundle.main.bundlePath.contains("/AppTranslocation/")
             ? L("Zet MacAIMagic in de map Programma's en open hem daar opnieuw.") : L("Installeer MacAIMagic opnieuw.")
         return Item(id: "engine", title: title, detail: L("De engine start niet op deze Mac.") + " " + moved, state: .failed)
+    }
+
+    /// Splash, the second engine, when it is installed (SplashRuntime): its version and what it takes on disk.
+    private func splashItem() -> Item? {
+        let runtime = SplashRuntime.shared
+        runtime.refresh()
+        switch runtime.state {
+        case .installed:
+            let on = Settings.shared.splash ? L("aan") : L("uit")
+            return Item(id: "splash", title: "Splash", detail: L("Versie \(runtime.version ?? "") · \(runtime.sizeOnDisk().gbShort) · \(on)"), state: .ok)
+        case .failed(let why):
+            return Item(id: "splash", title: "Splash", detail: why, state: .failed)
+        default:
+            return nil
+        }
     }
 
     private func downloadItem() -> Item {

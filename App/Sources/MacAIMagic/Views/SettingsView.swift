@@ -85,6 +85,7 @@ struct SettingsView: View {
                     Toggle(L("Engine starten bij openen app"), isOn: $settings.autoStart)
                     Toggle(L("Bewegende achtergrond"), isOn: $settings.animatedBackground)
                 }
+                SplashSection()
                 Section(L("Server")) {
                     TextField(L("Adres"), text: $settings.host)
                     TextField(L("Poort"), value: $settings.port, format: .number.grouping(.never))
@@ -155,5 +156,75 @@ struct SettingsView: View {
         Text(L("Toestaan")).tag("allow")
         Text(L("Eerst vragen")).tag("ask")
         Text(L("Weigeren")).tag("deny")
+    }
+}
+
+/// Splash, a second engine for some models on an M3 or newer (SplashRuntime): the switch, install and remove.
+private struct SplashSection: View {
+    @EnvironmentObject var settings: Settings
+    @EnvironmentObject var app: AppState
+    @ObservedObject private var runtime = SplashRuntime.shared
+    @State private var size: UInt64 = 0
+    @State private var askRemove = false
+
+    var body: some View {
+        Section(L("Splash")) {
+            if case .unavailable(let why) = runtime.state {
+                Text(why).font(.caption).foregroundStyle(.secondary)
+            } else {
+                Toggle(L("Splash gebruiken waar het kan"), isOn: $settings.splash)
+                Text(L("Een tweede engine, van incoAI, voor Qwen3.6 (ook de Heretic), Qwen3.8-27B en Inkling-2-Mini. Gemeten op een M3 Max met Qwen3.6: even snel op gewone tekst, 40 tot 100% sneller op code en met nadenken. Een model draait erop als zijn gokmodel gedownload is (bij Modellen) en het helemaal in het geheugen past. Andere modellen, een cluster en een model dat van de SSD leest blijven op de eigen engine. Geldt na het herstarten van de engine."))
+                    .font(.caption).foregroundStyle(.secondary)
+                status
+            }
+            Link(L("Splash op GitHub (open source, Apache-2.0)"), destination: URL(string: "https://github.com/incoai/splash")!)
+                .font(.caption)
+        }
+        .onAppear { runtime.refresh(); measure() }
+        .alert(L("Splash verwijderen?"), isPresented: $askRemove) {
+            Button(L("Verwijder"), role: .destructive) { runtime.remove(); measure() }
+            Button(L("Annuleer"), role: .cancel) {}
+        } message: {
+            Text(L("De engine en wat hij voor je modellen voorbereidde (\(size.gbShort)) gaan van de schijf. De gokmodellen blijven bij hun modellen; de modellen draaien dan weer op de eigen engine."))
+        }
+    }
+
+    @ViewBuilder private var status: some View {
+        switch runtime.state {
+        case .notInstalled:
+            HStack {
+                Text(L("Niet geïnstalleerd")).foregroundStyle(.secondary)
+                Spacer()
+                Button(L("Installeer Splash (\(runtime.download?.size.gbShort ?? ""))")) {
+                    Task { await runtime.install(); measure() }
+                }
+            }
+        case .installing(let step):
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(step).foregroundStyle(.secondary)
+            }
+        case .installed:
+            HStack {
+                Label(L("Splash \(runtime.version ?? "") geïnstalleerd · \(size.gbShort)"), systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(Theme.mint)
+                Spacer()
+                Button(L("Verwijder")) { askRemove = true }
+                    .disabled(splashRuns)
+                    .help(splashRuns ? L("Stop het model eerst.") : L("Verwijder Splash"))
+            }
+        case .failed(let why):
+            Text(why).font(.caption).foregroundStyle(Theme.pink).textSelection(.enabled)
+            Button(L("Opnieuw installeren")) { Task { await runtime.install(); measure() } }
+        case .unavailable:
+            EmptyView()
+        }
+    }
+
+    /// A model runs on Splash now: its files cannot go.
+    private var splashRuns: Bool { app.engine.kind == .splash && app.engine.state != .stopped }
+
+    private func measure() {
+        size = runtime.isInstalled ? runtime.sizeOnDisk() : 0
     }
 }

@@ -126,7 +126,7 @@ private struct BarCard: View {
         GlassCard(title: title, icon: icon, glow: Theme.accent) {
             Chart(results) { r in
                 let family = ModelCatalog.shared.model(r.modelID)?.family ?? "deepseek"
-                BarMark(x: .value(unit, r[keyPath: value]), y: .value("Model", r.modelName))
+                BarMark(x: .value(unit, r[keyPath: value]), y: .value("Model", r.label))
                     .foregroundStyle(Theme.familyGradient(family))
                     .cornerRadius(6)
                     .annotation(position: .trailing) {
@@ -160,7 +160,7 @@ private struct ResultsTable: View {
                 Divider().gridCellUnsizedAxes(.horizontal)
                 ForEach(results) { r in
                     GridRow {
-                        Text(r.modelName).fontWeight(.medium)
+                        Text(r.label).fontWeight(.medium)
                         Text(String(format: "%.1f tok/s", r.decodeTPS))
                         Text(r.makesImage ? "–" : String(format: "%.0f tok/s", r.promptTPS))
                         Text(r.makesImage ? "–" : String(format: "%.0f s", r.loadSeconds))

@@ -1,7 +1,7 @@
 ---
 title: Modellen
 icon: square.stack.3d.up
-keywords: model klein Inkling Ling Ministral downloaden compact Q4 MTP geheugen SSD GPU-limiet update verwijderen snel zwaar afbeeldingen modelmap herhaalde tekst ngram
+keywords: model klein Inkling Ling Ministral downloaden compact Q4 MTP geheugen SSD GPU-limiet update verwijderen snel zwaar afbeeldingen modelmap herhaalde tekst ngram Splash gokmodel M3 tweede engine
 ---
 ## Welk model?
 Elke kaart zegt voor deze Mac of het model **helemaal in het geheugen past**, **van de SSD streamt** (trager) of **te groot** is. **Systeem** raadt het beste model aan dat helemaal past.
@@ -17,6 +17,15 @@ Elke kaart zegt voor deze Mac of het model **helemaal in het geheugen past**, **
 **Inkling-2-Mini** (Thinking Machines) is nieuw: 26B, waarvan per woord ongeveer 5B werkt, en zijn middelste lagen draaien drie keer per woord. Hij leest afbeeldingen, past vanaf een Mac met 32 GB helemaal in het geheugen en denkt altijd even kort na, ook als denken uit staat.
 
 **Voor een Mac met 8 of 16 GB** zijn er twee kleine modellen. **Ministral-3-8B** leest ook afbeeldingen en wordt aangeraden op 16 GB. **Ling-3.0-tiny** gebruikt maar 1B van zijn 8B per woord en is daardoor drie keer zo snel, maar leest geen afbeeldingen. Het wordt aangeraden op 8 GB, waar macOS het grootste deel in het geheugen houdt en de rest van de SSD leest.
+
+## Splash: sneller op een M3 of nieuwer
+Op een Mac met een **M3 of nieuwer** en **macOS 26.4** kan een tweede engine, **Splash** (van incoAI, open source), vier modellen draaien: **Qwen3.6**, de **Heretic** daarvan, **Qwen3.8-27B** en **Inkling-2-Mini**. Gemeten op een M3 Max met Qwen3.6 is hij even snel op gewone tekst en 40 tot 100% sneller op code en met nadenken. De antwoorden komen op dezelfde manier binnen; de chat, taken, Telegram en de API merken het verschil niet.
+
+1. **Instellingen → Engine → Splash → Installeer Splash** (ongeveer 120 MB, wordt gecontroleerd).
+2. Op de kaart van het model: **Sneller met Splash: gokmodel downloaden** (ongeveer 1 GB, voor Qwen3.8-27B 3,85 GB). Het gokmodel raadt de volgende woorden; Splash controleert ze in één keer.
+3. Start het model. Op de kaart staat dan **ACTIEF · SPLASH**. De eerste start leest het hele modelbestand één keer en duurt daarom langer.
+
+Een model blijft op de eigen engine als het niet helemaal in het geheugen past, als er een cluster meedoet, of als **Splash gebruiken waar het kan** uit staat. Start Splash niet, dan neemt de eigen engine het model meteen over, en een melding boven de chat zegt waarom. Op een M1 of M2 zie je alleen waarom het niet kan.
 
 ## Knoppen op een kaart
 - **Download**: gaat verder na een onderbreking, en elk bestand wordt gecontroleerd (sha256).

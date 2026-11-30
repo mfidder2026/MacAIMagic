@@ -23,7 +23,11 @@ struct BenchResult: Codable, Identifiable, Hashable {
     /// draws without end) shares the GPU then, and the speeds come out too low. Nil: not measured (older results,
     /// or the model was already running).
     var otherGPU: Double?
+    /// "splash" when Splash ran the model; nil the own engine (and every result from before 1.14.18).
+    var engine: String? = nil
     var makesImage: Bool { imageSeconds != nil }
+    /// The model's name, and the engine when it was not the own one: both can stand in Compare side by side.
+    var label: String { engine == "splash" ? modelName + " · Splash" : modelName }
     /// Another program kept the GPU busy before the measurement (`otherGPUBusy` percent or more).
     var sharedGPU: Bool { (otherGPU ?? 0) >= BenchmarkRunner.otherGPUBusy }
     var imageSecondsOrZero: Double { imageSeconds ?? 0 }
@@ -43,9 +47,11 @@ final class BenchmarkRunner: ObservableObject {
         }
     }
 
-    /// The latest result per model, in catalog order.
+    /// The latest result per model and engine, in catalog order: a model measured on Splash and on the own engine shows twice.
     var latest: [BenchResult] {
-        ModelCatalog.shared.all.compactMap { m in results.last { $0.modelID == m.id } }
+        ModelCatalog.shared.all.flatMap { m in
+            [nil, "splash"].compactMap { engine in results.last { $0.modelID == m.id && $0.engine == engine } }
+        }
     }
 
     func run(_ ids: [String], app: AppState) async {
@@ -95,7 +101,8 @@ final class BenchmarkRunner: ObservableObject {
                                     promptTPS: p.promptTPS, promptTokens: p.promptTokens,
                                     decodeTPS: d.decodeTPS, decodeTokens: d.decodeTokens,
                                     ssdMBs: ssd, wiredGB: during.map(\.wiredGB).max() ?? 0, cpuMoELayers: plan.cpuMoELayers,
-                                    expertCacheGB: Double(plan.expertCache) / 1e9, otherGPU: otherGPU)
+                                    expertCacheGB: Double(plan.expertCache) / 1e9, otherGPU: otherGPU,
+                                    engine: app.engine.kind == .splash ? "splash" : nil)
                 results.append(r)
                 save()
             } catch {

@@ -43,6 +43,16 @@ private struct ModelCard: View {
     @State private var hover = false
     @State private var askDelete = false
     @State private var deleteProblem: String?
+    @ObservedObject private var splash = SplashRuntime.shared
+    @ObservedObject private var settings = Settings.shared
+
+    /// This Mac can run the model on Splash (M3 or newer, macOS 26.4, a model Splash knows), the switch is on.
+    private var splashOffered: Bool {
+        guard model.splash != nil, !makesImages, settings.splash else { return false }
+        if case .unavailable = splash.state { return false }
+        return true
+    }
+    private var splashKey: String { ModelStore.splashKey(model.id) }
 
     private var status: ModelStore.ModelStatus { models.status(model.id) }
     /// Makes images instead of chatting: chosen apart, for the page Beeld.
@@ -81,7 +91,7 @@ private struct ModelCard: View {
                 }
                 Spacer()
                 if running {
-                    Text(L("ACTIEF")).font(.caption2.weight(.heavy)).padding(.horizontal, 8).padding(.vertical, 3)
+                    Text(engine.kind == .splash ? L("ACTIEF · SPLASH") : L("ACTIEF")).font(.caption2.weight(.heavy)).padding(.horizontal, 8).padding(.vertical, 3)
                         .background(Theme.mint.opacity(0.2), in: Capsule()).foregroundStyle(Theme.mint)
                 }
             }
@@ -101,6 +111,9 @@ private struct ModelCard: View {
                 if makesImages { Badge(text: L("Afbeeldingen"), icon: "photo", color: Theme.violet) }
                 if status.vision?.complete == true { Badge(text: L("Vision"), icon: "eye") }
                 if model.hasMTP { Badge(text: "MTP", icon: "forward.fill", color: Theme.violet) }
+                if splashOffered && status.splashReady && splash.state == .installed {
+                    Badge(text: "Splash", icon: "bolt.circle", color: Theme.mint)
+                }
             }
             if !status.isComplete {
                 ProgressView(value: status.fraction).tint(Theme.family(model.family))
@@ -123,6 +136,7 @@ private struct ModelCard: View {
                 Text(L("Er is een nieuwere versie van dit model. Update downloadt alleen de bestanden die anders zijn (\(status.updateBytes.gbShort)); tot dan werkt de versie die er staat."))
                     .font(.caption).foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
             }
+            if splashOffered && status.isComplete && !status.splashReady { splashDraftRow }
             if let problem = models.lastError[model.id] ?? deleteProblem {
                 Text(problem).font(.caption).foregroundStyle(Theme.pink).fixedSize(horizontal: false, vertical: true)
             }
@@ -198,6 +212,32 @@ private struct ModelCard: View {
         }
     }
 
+    /// Splash needs the model's draft beside it (about 1 GB, 3.85 GB for Qwen3.8-27B): downloaded here on request.
+    @ViewBuilder private var splashDraftRow: some View {
+        let size = model.splash?.draftSize ?? 0
+        if models.downloading.contains(splashKey) {
+            let have = status.splashDraft.reduce(UInt64(0)) { $0 + $1.have }
+            ProgressView(value: size == 0 ? 0 : min(1, Double(have) / Double(size))).tint(Theme.mint)
+            HStack {
+                Text(L("Gokmodel voor Splash: \(have.gbShort) van \(size.gbShort)")).font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button(L("Pauzeer")) { models.stopDownload(splashKey) }.controlSize(.small)
+            }
+        } else if splash.state == .installed {
+            Button { models.startDownload(model.id, splash: true) } label: {
+                Label(L("Sneller met Splash: gokmodel downloaden (\(size.gbShort))"), systemImage: "bolt.circle")
+            }
+            .controlSize(.small)
+            .help(L("Een klein model dat de volgende woorden raadt; Splash controleert ze in één keer. Daarmee schrijft dit model sneller, vooral code en nadenken."))
+        } else {
+            Text(L("Sneller met Splash: installeer het in Instellingen → Engine."))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        if let problem = models.lastError[splashKey] {
+            Text(problem).font(.caption).foregroundStyle(Theme.pink).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private func duration(_ s: Double) -> String {
         s > 3600 ? String(format: "%.0f u %.0f min", (s / 3600).rounded(.down), s.truncatingRemainder(dividingBy: 3600) / 60)
                  : String(format: "%.0f min", s / 60)
@@ -223,6 +263,7 @@ struct Badge: View {
 
 private struct PlanDetails: View {
     @EnvironmentObject var app: AppState
+    @EnvironmentObject var engine: EngineController
     let plan: MemoryPlan
 
     var body: some View {
@@ -249,6 +290,10 @@ private struct PlanDetails: View {
                 GridRow { Text(L("GPU-limiet")).foregroundStyle(.secondary); Text(plan.gpuLimit.gb + (app.system.wiredLimitMB > 0 ? L(" (verhoogd)") : L(" (macOS-standaard)"))) }
             }
             .font(.callout)
+            if engine.kind == .splash && engine.state != .stopped {
+                Label(L("Splash plant het geheugen zelf, binnen de GPU-limiet min 4 GB. Dit plan geldt voor de eigen engine."),
+                      systemImage: "bolt.circle").font(.callout).foregroundStyle(.secondary)
+            }
             ForEach(plan.warnings, id: \.self) { w in
                 Label(w, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Theme.amber)
             }
@@ -272,6 +317,10 @@ private struct EngineCard: View {
                 Text(app.selectedModel?.name ?? "").foregroundStyle(.secondary)
                 Spacer()
                 EngineButton()
+            }
+            if engine.kind == .splash && engine.state != .stopped {
+                Label(L("Draait op Splash \(SplashRuntime.shared.version ?? "")"), systemImage: "bolt.circle")
+                    .font(.callout).foregroundStyle(Theme.mint)
             }
             if case .starting = engine.state { ProgressView(value: engine.loadProgress).tint(Theme.mint) }
             if case .failed(let e) = engine.state { Text(e).font(.callout).foregroundStyle(.red).textSelection(.enabled) }

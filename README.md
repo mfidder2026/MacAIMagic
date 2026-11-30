@@ -45,6 +45,13 @@ cache saved by the previous run).
   versions, both compact versions pick the same next token 84% of the time.
 - **MTP** (multi-token prediction): GLM and Qwen have a small head that guesses the next tokens; the model checks them in
   one pass. The answers stay exactly the same, and writing gets up to 65% faster.
+- **Splash** (on an M3 or newer with macOS 26.4): a second engine, [Splash](https://github.com/incoai/splash) by incoAI,
+  runs Qwen3.6, its Heretic, Qwen3.8-27B and Inkling-2-Mini with a trained draft (DFlash2). Measured on the M3 Max with
+  Qwen3.6, against the own engine with MTP: as fast on a story (78 against 76 tok/s), 40% faster on code (143 against
+  102) and twice as fast with thinking (234 against 107); see [docs/RESEARCH.md](docs/RESEARCH.md) section 32. It is not
+  in the app: **Settings → Engine → Install Splash** fetches the tested version (about 120 MB), and each model's card
+  downloads its draft (about 1 GB, 3.85 GB for Qwen3.8-27B). A model that does not fit whole in memory, a cluster, and
+  a failed start stay on the own engine.
 - **Q4** versions are close to the original weights, but larger than 128 GB. The GPU keeps the experts a conversation
   uses most (~95 GB); the others come from the SSD when a token needs them, with many parallel reads (6 GB/s). The cache
   is saved when the engine stops and loaded back at the next start, so the first answer is fast too. On a cluster of
@@ -493,6 +500,8 @@ MacAIMagic is MIT-licensed (see [LICENSE](LICENSE)). It builds on:
 - [Ministral-3-8B](https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF) (Apache 2.0), by Mistral AI
 - [Ling-3.0-tiny](https://huggingface.co/bartowski/Ling-3.0-tiny-GGUF) (MIT), by inclusionAI, quantized by bartowski
 - [Qwen3.6-35B-A3B Heretic](https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved-GGUF), Qwen3.6-35B-A3B with its refusals removed by llmfan46 (Apache 2.0)
+- [Splash](https://github.com/incoai/splash) (Apache 2.0), by incoAI: the second engine, downloaded on request, with
+  its DFlash2 drafts from [incoai](https://huggingface.co/incoai) on Hugging Face (not bundled)
 - The quantized GGUF files are downloaded from Hugging Face from their publishers; see [`tools/models.json`](tools/models.json)
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
