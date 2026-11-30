@@ -25,6 +25,7 @@ from Claude Code).
 | **Qwen3.8-27B Q8**: 27B, all weights active, 8 bit, close to the original, MTP; a choice for programming³ | 31 GB | fits (29 GB) | **8–11 tok/s, 16–24 with MTP** (75 changing code) | – |
 | **Qwen3.6-35B-A3B Q4**: 35B MoE, 3B active, 4 bit, MTP; the model for a Mac with 32 GB | 23 GB | fits (23 GB) | **64–72 tok/s, 73–97 with MTP** (307 changing code) | ~180 tok/s (short prompt) |
 | **Qwen3.6-35B-A3B Heretic Q4**: the same model without refusals ([Heretic](https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved-GGUF)), 4 bit, MTP | 22 GB | fits (22 GB) | **79–108 tok/s with MTP** (299 changing code)¹ | ~1,180 tok/s¹ |
+| **Inkling-2-Mini Q4**: 26B MoE, about 5B active (layers 6–17 run three times per token), 4 bit, reads images; by Thinking Machines | 18 GB | fits (18 GB) | **33 tok/s**, 50 changing code | – |
 | **Ministral-3-8B Q4**: 8B, 4 bit, reads images; the model for a Mac with 16 GB | 6 GB | fits (5 GB) | **51 tok/s** | ~630 tok/s |
 | **Ling-3.0-tiny Q4**: 8B MoE, 1B active, 4 bit, no images; the model for a Mac with 8 GB | 5 GB | fits (5 GB) | **136 tok/s**² | ~2,960 tok/s² |
 
@@ -488,6 +489,7 @@ MacAIMagic is MIT-licensed (see [LICENSE](LICENSE)). It builds on:
 - [GLM-5.3-Flash](https://huggingface.co/zai-org/GLM-5.3-Flash) (MIT), by Z.ai
 - [Qwen3.8-Flash-Next](https://huggingface.co/Qwen/Qwen3.8-Flash-Next), by Qwen (its own license, see the model page)
 - [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) (Apache 2.0), by Qwen, quantized by unsloth
+- [Inkling-2-Mini](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF) (Apache 2.0), by Thinking Machines, quantized by Unsloth
 - [Ministral-3-8B](https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF) (Apache 2.0), by Mistral AI
 - [Ling-3.0-tiny](https://huggingface.co/bartowski/Ling-3.0-tiny-GGUF) (MIT), by inclusionAI, quantized by bartowski
 - [Qwen3.6-35B-A3B Heretic](https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved-GGUF), Qwen3.6-35B-A3B with its refusals removed by llmfan46 (Apache 2.0)

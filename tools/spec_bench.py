@@ -42,6 +42,8 @@ CONFIGS = {
     # what else the app passes: conversations kept in the engine (slot saves and 4 context checkpoints)
     "keep": ["--slot-save-path", os.path.dirname(os.path.abspath(sys.argv[1])), "--ctx-checkpoints", "4"],
     "ngram+keep": ["--spec-type", "ngram-mod", "--slot-save-path", os.path.dirname(os.path.abspath(sys.argv[1])), "--ctx-checkpoints", "4"],
+    # an MTP head inside the model (GLM): the app's setting
+    "builtin-mtp2+ngram": ["--spec-type", "draft-mtp,ngram-mod", "--spec-draft-n-max", "2"],
     "mtp2": ["--spec-type", "draft-mtp", "--model-draft", MTP, "--spec-draft-n-max", "2"],
     "mtp3": ["--spec-type", "draft-mtp", "--model-draft", MTP, "--spec-draft-n-max", "3"],
     "mtp2+ngram": ["--spec-type", "draft-mtp,ngram-mod", "--model-draft", MTP, "--spec-draft-n-max", "2"],
@@ -56,6 +58,9 @@ for lo, hi in ((2, 6), (2, 8), (3, 12)):
 if DFLASH:
     CONFIGS["dflash4"] = ["--spec-type", "draft-dflash", "--model-draft", DFLASH, "--spec-draft-n-max", "4"]
     CONFIGS["dflash8"] = ["--spec-type", "draft-dflash", "--model-draft", DFLASH, "--spec-draft-n-max", "8"]
+    # DFlash2 drafts (e.g. aminya/Qwen3.6-35B-A3B-DFlash2-GGUF), read since the engine moved to b12828
+    CONFIGS["dflash2"] = ["--spec-type", "draft-dflash2", "--model-draft", DFLASH]
+    CONFIGS["dflash2+ngram"] = ["--spec-type", "draft-dflash2,ngram-mod", "--model-draft", DFLASH]
 # MACAIMAGIC_DSPARK=<draft.gguf>: DeepSeek-V4.1's DSpark drafter (e.g. ggml-org/DeepSeek-V4.1-Flash-1017-GGUF dspark-*.gguf),
 # which has no confidence head, so every step drafts n_max tokens
 DSPARK = os.environ.get("MACAIMAGIC_DSPARK")
@@ -63,6 +68,8 @@ if DSPARK:
     for n in (2, 3, 4, 5):
         CONFIGS[f"dspark{n}"] = ["--spec-type", "draft-dspark", "--model-draft", DSPARK, "--spec-draft-n-max", str(n),
                                  "--spec-draft-p-min", "0"]
+    # the draft's own settings (Inkling-2-Mini's dspark draft has a confidence head, unlike DeepSeek's)
+    CONFIGS["dspark"] = ["--spec-type", "draft-dspark", "--model-draft", DSPARK]
 
 # a piece of real code to give back with one change (the lines of 2026-11-10; any 40 lines with domains(in:) will do)
 source = open(ROOT + "/App/Sources/MacAIMagic/Chat/SystemTools.swift").read().split("\n")[289:330]

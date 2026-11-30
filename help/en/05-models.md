@@ -1,7 +1,7 @@
 ---
 title: Models
 icon: square.stack.3d.up
-keywords: model small Ling Ministral download compact Q4 MTP memory SSD GPU limit update delete fast heavy images model folder repeated text ngram
+keywords: model small Inkling Ling Ministral download compact Q4 MTP memory SSD GPU limit update delete fast heavy images model folder repeated text ngram
 ---
 ## Which model?
 Each card says for this Mac whether the model **fits whole in memory**, **streams from the SSD** (slower) or is **too big**. **System** recommends the best model that fits whole.
@@ -10,9 +10,11 @@ Each card says for this Mac whether the model **fits whole in memory**, **stream
 |---|---|
 | **Compact** | Everything a token needs stays in memory. The fast choice. |
 | **Q4** | Closer to the original weights, but larger than 128 GB: the experts used most stay on the GPU, the rest comes from the SSD. |
-| **MTP** | GLM and Qwen guess the next tokens ahead; the same answers, up to 65% faster writing. On/off under Settings → Engine. Below it, **Write repeated text faster**: changing code goes two to four times as fast with it, also with the models without MTP (DeepSeek, Ministral, Ling), as long as the model fits whole in memory. |
+| **MTP** | GLM and Qwen guess the next tokens ahead; the same answers, up to 65% faster writing. On/off under Settings → Engine. Below it, **Write repeated text faster**: changing code goes two to four times as fast with it, also with the models without MTP (DeepSeek, Inkling, Ministral, Ling), as long as the model fits whole in memory. |
 
 **For programming** there is **Qwen3.8-27B**: a dense 27B model that uses all its weights for every word. It is strong at code and reads images. It comes as **Q8** (29 GB), close to the original, and fits from a Mac with 48 GB. It writes more slowly than Qwen3.6-35B-A3B, which uses only 3B per word, so it is never recommended on its own.
+
+**Inkling-2-Mini** (Thinking Machines) is new: 26B, of which about 5B work per word, and its middle layers run three times per word. It reads images, fits whole in memory from a Mac with 32 GB, and always thinks briefly, even with thinking off.
 
 **For a Mac with 8 or 16 GB** there are two small models. **Ministral-3-8B** also reads images and is recommended on 16 GB. **Ling-3.0-tiny** uses only 1B of its 8B per word, which makes it three times as fast, but it reads no images. It is recommended on 8 GB, where macOS keeps most of it in memory and reads the rest from the SSD.
 

@@ -1172,19 +1172,98 @@ lookup (`llama_moe_cache::build_lookup`) and adding only our guessed read-ahead,
 MAX_PATH fallback for Windows. Both apply cleanly here, and the Metal build links only macOS libraries.
 
 Measured on the M3 Max with tools/allbench.py (the app's arguments per model, from the app's own planner, without slot
-saves, with --poll 0), old and new engine alternating twice; 3 stories of 200 tokens at temperature 0, a ~1,900-token
+saves, with --poll 0; correction: MTP was off in those arguments, because the test process that wrote them had the MTP
+setting off, so every model ran with ngram-mod alone and GLM Q4 with neither), old and new engine alternating twice; 3 stories of 200 tokens at temperature 0, a ~1,900-token
 prompt, and one fixed answer to compare the text. NEURO9 (another app with two idle llama-servers) was stopped part-way,
 before the large models. Writing in tok/s (median of 6 stories), prompt reading in tok/s (both runs):
 
 | Model | Writing old → new | Prompt old → new | Same text |
 |---|---|---|---|
-| Qwen3.6-35B-A3B Q4 (MTP + ngram-mod) | 72.8 → 75.6 | 1,388-1,454 → 1,296-1,310 | yes |
+| Qwen3.6-35B-A3B Q4 | 72.8 → 75.6 | 1,388-1,454 → 1,296-1,310 | yes |
 | Ministral-3-8B Q4 | 59.5 → 58.7 | 543-544 → 501-624 | yes |
 | Ling-3.0-tiny Q4 | 132.0 → 134.0 | 2,317-3,220 → 2,849-3,382 | yes |
-| Qwen3.8-Flash-Next Q4 (MTP file + ngram-mod) | 33.3 → 34.5 | 453-506 → 490-510 | yes |
-| Qwen3.8-27B Q8 (MTP file + ngram-mod) | 12.7 → 12.9 | 192-196 → 194-199 | yes |
-| GLM-5.3-Flash Compact (MTP + ngram-mod) | 21.4 → 21.7 | 177-181 → 157-187 | yes |
+| Qwen3.8-Flash-Next Q4 | 33.3 → 34.5 | 453-506 → 490-510 | yes |
+| Qwen3.8-27B Q8 | 12.7 → 12.9 | 192-196 → 194-199 | yes |
+| GLM-5.3-Flash Compact | 21.4 → 21.7 | 177-181 → 157-187 | yes |
 | GLM-5.3-Flash Q4 (from the SSD, 85 GB cache) | 5.6 → 5.8 | 67-70 → 68-69 | yes |
 
 No model writes slower; Qwen3.6 reads prompts about 8% slower. Unlike 2cbe0ec (section 16: GLM Compact -5.5%), this pin
 is taken. Not measured: DeepSeek (not on this Mac now), a cluster, a Mac with 32 GB.
+
+MTP on the new engine, measured afterwards with tools/spec_bench.py (the app's setting, MTP 2 ahead + ngram-mod,
+temperature 0, tok/s for story / code / changing code / explanation / thinking; the old engine's numbers from sections
+25, 26 and 29 in brackets):
+- Qwen3.8-Flash-Next Q4 (MTP file): 35.4 / 50.5 / 127 / 40.8 / 47.4 (35.0 / 49.6 / 126 / 32.6 / 39.9);
+- Qwen3.8-27B Q8 (MTP file): 18.1 / 22.2 / 72.8 / 19.6 / 24.1 (17.3 / 22.3 / 72.3 / 17.3 / 24.3);
+- Qwen3.6-35B-A3B Q4 (built in): 72.2 / 96.7 / 303 / 77.6 / 102 (73.0 / 96.7 / 307 / 73.9 / 95.8);
+- GLM-5.3-Flash Compact (built in): 22.1 / 25.3 / 43.2 / 22.4 / 26.2; without drafting 22.5 / 21.1 / 20.1 / 19.6 / 20.5.
+
+## 31. Inkling-2-Mini on the Mac (2026-11-30)
+
+unsloth/Inkling-2-Mini-GGUF UD-Q4_K_XL at 8078d14 (17.6 GB, sha256 e6427665…), with mmproj-F16 (0.64 GB), on the b12828
+engine; the app's arguments for a model that fits, 64K context. spec_bench at temperature 0, tok/s:
+
+| | Story | Code | Changing code | Explanation | Thinking |
+|---|---|---|---|---|---|
+| no drafting | 33.1 | 33.0 | 32.3 | 32.3 | 32.9 |
+| ngram-mod (the app's setting) | 33.0 | 32.1 | 50.3 | 32.1 | 32.6 |
+| its own DSpark draft (unsloth dspark-Inkling-2-Mini-Q8_0, 0.5 GB) | 22.4 | 34.2 | 37.4 | 32.8 | 37.2 |
+| DSpark, 3 ahead | 21.6 | 31.1 | 34.2 | 30.4 | 34.8 |
+
+The draft accepts 16% of its tokens on the Dutch story and slows it by a third; ngram-mod is better on changing code.
+The app keeps ngram-mod, as WinAIMagic concluded on its PC.
+
+The six checkable questions of section 26 (thinking on, temperature 0.6, two seeds, ngram-mod): Inkling 12/12 right,
+5,064 tokens, 148 s in all. Qwen3.6-35B-A3B on the same run: 11/12, 60,185 tokens, 690 s; it thought much longer.
+Not measured: pictures, tool use in the app, a Mac with 16 or 32 GB.
+
+## 32. Splash next to MacAIMagic's engine (2026-11-30, the PC's question)
+
+WinAIMagic asked (its docs/PARITY.md, "Questions for the Mac", 2026-11-29) whether MacAIMagic can use Splash
+(github.com/incoai/splash, Apache-2.0, 1.7.4) as an engine or learn from it. Splash is C++ and Metal for M3 or newer on
+macOS 26.4 or later. It pairs each supported model with a trained DFlash2 draft. Its README claims 209 against 66 tok/s
+for llama.cpp on Qwen3.6-35B-A3B on an M3 Max 40-core, and 92 against 17 (20 with MTP) on Qwen3.8-27B; its llama.cpp ran
+without MTP for the 35B.
+
+Measured here: the release tarball (119 MB, sha256 from its SHA256SUMS), `splash serve --model-dir` with the app's own
+Qwen3.6 file (UD-Q4_K_M with the MTP layer), its draft incoai/Qwen3.6-35B-A3B-DFlash2 at 51ef7b6 (1.05 GB), 64K context,
+text only. Splash chose an int8 KV cache and `--verify-rows auto` itself. The same five tasks streamed at temperature 0
+(scratchpad streambench.py, tok/s from the first to the last token), each engine freshly started; the first round counts,
+because the second round of our engine reused the first round's answers through ngram-mod:
+
+| Qwen3.6-35B-A3B | Story | Code | Changing code | Explanation | Thinking |
+|---|---|---|---|---|---|
+| MacAIMagic (b12828, MTP 2 + ngram-mod) | 76.2 | 102.4 | 323 | 81.6 | 107 |
+| Splash 1.7.4 (DFlash2) | 77.6 | 143.1 | 477 | 89.3 | 234 |
+
+The same text start in both, at temperature 0. On Dutch prose Splash is as fast; on code about 40-50% faster, on
+thinking about twice as fast. That is not the README's factor 3, which compared with llama.cpp without MTP.
+
+The same DFlash2 idea in llama.cpp does not do this. aminya/Qwen3.6-35B-A3B-DFlash2-GGUF Q8_0 (0.57 GB, made from
+incoai's) on our engine, spec_bench, tok/s:
+- MTP 2 + ngram-mod: 72.2 / 96.7 / 303 / 77.6 / 102;
+- DFlash2: 44.1 / 81.2 / 130 / 50.2 / 107;
+- DFlash2 + ngram-mod: 44.8 / 81.9 / 298 / 50.6 / 106.
+DFlash2 accepts 10-17% of its drafted tokens on Dutch prose. Splash's gain is its own kernels and its handling of the
+draft, not the draft alone.
+
+What Splash does not cover for MacAIMagic:
+- It runs Qwen3.6, Qwen3.8-27B, Flash-Next (ISTA's 2-bit, or MLX), Inkling-2-Mini, Ornith and Flint. It does not run
+  GLM, DeepSeek, Ministral or Ling.
+- It needs an M3 or newer, which leaves out the owner's M1 and any M1/M2 user.
+- It does not join a cluster.
+- It ships a Python runtime and server (about 120 MB). It downloads each model's draft from the Hub, and keeps its data in
+  ~/Library/Application Support/Splash.
+
+Answer to the owner: Splash could be a second engine for Qwen3.6 and Qwen3.8-27B on an M3 or newer. It would give code
+and thinking 40-100% more speed, with Dutch prose the same. It cannot replace MacAIMagic's engine. Not measured:
+Qwen3.8-27B (its draft is 3.85 GB and was not downloaded), prompt reading, long context, memory use, its SSD cache.
+
+## 33. Speculative drafts on the Mac (2026-11-30, the PC's second question)
+
+WinAIMagic measured on its PC that drafts help only on repeated text and slow Dutch down. Here, on one memory, the same:
+- Qwen3.6 DFlash2: Dutch prose 30-40% slower than MTP (section 32).
+- Inkling-2-Mini DSpark: the Dutch story 32% slower than without drafting, changing code slower than ngram-mod
+  (section 31).
+- DeepSeek DSpark: section 20.
+The app keeps MTP where a model has it, and ngram-mod beside it.

@@ -21,7 +21,18 @@ Commit on `main` and push: the other machine only sees `main`.
 
 ### Taking over from Windows
 
-**Last WinAIMagic commit taken over: `89f9784`** (2026-11-12: WinAIMagic 1.14.13, which takes over the Mac's 889e9b5 … eb08a1f; considered 2026-11-15, nothing to take back). Everything after it has not been considered for the Mac yet.
+**Last WinAIMagic commit taken over: `6ef3e1d`** (2026-11-29: WinAIMagic 1.14.17 and its two notes for the Mac; considered 2026-11-30). Everything after it has not been considered for the Mac yet.
+
+**Taken over from `282af36` … `6ef3e1d` (2026-11-30):**
+- `ac60420`, adapted: the engine moved to llama.cpp b12828 with WinAIMagic's rebased patches (no model writes slower
+  here, RESEARCH §30), and Inkling-2-Mini Q4 (looped layers outside the loop to the processor first, never a thinking
+  budget of 0; measured here, §31).
+- `988a622`, answered: Splash is as fast on Dutch prose and 40-100% faster on code and thinking with Qwen3.6, measured
+  here (§32). It runs only some of our models, needs an M3 or newer and does not join a cluster, so it could be a second
+  engine, not a replacement. The owner decides.
+- `6ef3e1d`, the same conclusion: drafts (DFlash2, DSpark) are slower than MTP and ngram-mod on Dutch here too (§33).
+- Not needed: `282af36` (it takes over the Mac's 1.14.14-1.14.16; its MTP measurement on the PC, +9%, comes from experts
+  in RAM, the Mac measured +10-45%) and `7efd661` (Windows line endings).
 
 **Considered `89f9784` (2026-11-15), nothing taken:** its two suggestions for the Mac do not apply. Typographic quotes and Unicode spaces are ordinary characters to zsh (only PowerShell closes a ' on a ’), so `SystemTools.words` already reads them as zsh does, and it refuses control characters. A command's start time from the file clock is not needed: APFS stamps in nanoseconds, unlike NTFS's ~15 ms steps.
 
