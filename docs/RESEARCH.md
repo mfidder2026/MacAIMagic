@@ -1267,3 +1267,59 @@ WinAIMagic measured on its PC that drafts help only on repeated text and slow Du
   (section 31).
 - DeepSeek DSpark: section 20.
 The app keeps MTP where a model has it, and ngram-mod beside it.
+
+## 34. Splash as a second engine in the app (2026-11-30, version 1.14.18)
+
+The owner chose to add Splash (section 32) as a second engine: downloaded on request, used automatically for the
+models it can run, with a switch to turn it off. Measured on the M3 Max 128 GB with the app's own code: a test
+(`SplashIntegrationTests`) that installs Splash as Settings → Engine does, starts each model through `EngineController`
+on Splash, sends the app's own chat requests through `ChatClient`, and stops it again.
+
+**Install and start.** Download, sha256 check and unpacking took 11 s (119 MB, 378 MB on disk). The first start of a model
+prepares it once in Splash's own folder (Application Support/MacAIMagic/Splash/home), from the app's start to the first
+answer: Qwen3.6 25 s, its Heretic 28 s, Inkling 34 s, Qwen3.8-27B 95 s. After that: 5-8 s, the 27B 22 s. Our engine
+starts the same files in 2-3 s when they are still in memory from the run before. A stop takes 0.5 s and leaves no
+process. When the app is killed, Splash ends 1 s later by itself (it watches SPLASH_APP_PID with kqueue).
+
+**What went wrong first.** Every request of the app got 404 `model_not_found`: the app sent the model's name
+("Qwen3.6-35B-A3B Q4"), and Splash answers only to the names it serves; llama-server ignores the name. The app's
+requests now send no model name (Splash accepts that as "the served model"), and Splash also answers to the model's id
+(`--served-model-name`), which the API card shows to other apps while Splash runs.
+
+**Through the app's chat**, on all four models: an answer without thinking (no reasoning came back, except Inkling's
+short one, which its template always writes), an answer with thinking (`reasoning_content`, the right answer 46), a web
+search (OpenAI tool calls, the answer with its source), and an image (the app's own vision file as `--mmproj`; a red
+square named vlak.jpg, all four answered "rood"). Once, Qwen3.8-27B answered the web question from memory without
+searching; in the run before it searched. A broken draft makes Splash stop with code 1 after 0.5 s ("cannot prepare");
+the app is told and starts its own engine.
+
+**Speed**, the five tasks of spec_bench streamed at temperature 0 (scratchpad streambench.py, tok/s from the first to the
+last token, the first round after each start). Our engine as the app starts it: MTP 2 where the model has it, ngram-mod,
+64K context.
+
+| tok/s | Story | Code | Changing code | Explanation | Thinking |
+|---|---|---|---|---|---|
+| Qwen3.6, own engine | 79.3 | 107 | 326 | 91.0 | 103 |
+| Qwen3.6, Splash | 77.1 | 147 | 476 | 96.5 | 230 |
+| Qwen3.6 Heretic, own engine | 82.9 | 114 | 313 | 94.0 | 113 |
+| Qwen3.6 Heretic, Splash (Qwen3.6's draft) | 88.3 | 142 | 455 | 113 | 261 |
+| Inkling-2-Mini, own engine (ngram-mod, no MTP) | 36.7 | 36.2 | 55.3 | 32.5 | 33.0 |
+| Inkling-2-Mini, Splash | 51.0 | 88.1 | 129 | 87.4 | 98.8 |
+| Qwen3.8-27B Q8, own engine | 18.1 | 23.0 | 75.1 | 19.3 | 25.5 |
+| Qwen3.8-27B Q8, Splash | 17.1 | 38.1 | 123 | 21.7 | 49.1 |
+
+- On Dutch prose Splash is as fast as our engine, within 6% either way.
+- On code it is 25-65% faster, and on thinking two to three times as fast.
+- Inkling gains most: on Splash it is 1.4 to 3 times as fast on every task. It thinks a little before every answer on
+  both engines (its template), so its numbers include thinking.
+- An earlier run of Inkling on Splash gave 63.5 / 98.5 / 132 / 70.3 / 103. Its runs differ by up to a quarter, and the
+  table shows the later run.
+- The Heretic runs well with Qwen3.6's draft.
+
+What decides the engine in the app: Splash when this Mac has an M3 or newer with macOS 26.4, Splash is installed and
+switched on, the model's draft is downloaded, the model fits whole in memory, no cluster helpers take part, and Splash
+did not fail on that model since the app started. Otherwise our engine.
+
+Not measured: prompt reading and long contexts, Splash's memory use next to the second engine (Documents) and the image
+engine, the portable app on a USB drive, a Mac with an M3 and 16 or 32 GB. The new screens (Settings → Engine, the model
+card, Compare) were built into 1.14.18 but not looked at in the running app: the owner's own copy was running.

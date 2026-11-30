@@ -189,8 +189,8 @@ enum LocalModel {
     static func complete(url: URL, model: String, system: String, user: String, thinking: Int = 0, maxTokens: Int = 4096,
                          temperature: Double = 0.3, onText: @MainActor (String) -> Void = { _ in }) async throws -> Result {
         let s = Settings.shared
+        // no model name (see ChatClient): Splash refuses a name it does not know
         var body: [String: Any] = [
-            "model": model,
             "messages": [["role": "system", "content": system], ["role": "user", "content": user]],
             "stream": true,
             "temperature": temperature,

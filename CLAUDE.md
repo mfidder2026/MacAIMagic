@@ -29,7 +29,7 @@ Commit on `main` and push: the other machine only sees `main`.
   budget of 0; measured here, §31).
 - `988a622`, answered: Splash is as fast on Dutch prose and 40-100% faster on code and thinking with Qwen3.6, measured
   here (§32). It runs only some of our models, needs an M3 or newer and does not join a cluster, so it could be a second
-  engine, not a replacement. The owner decides.
+  engine, not a replacement. The owner chose that: Splash is the second engine since 1.14.18 (RESEARCH §34), Mac only.
 - `6ef3e1d`, the same conclusion: drafts (DFlash2, DSpark) are slower than MTP and ngram-mod on Dutch here too (§33).
 - Not needed: `282af36` (it takes over the Mac's 1.14.14-1.14.16; its MTP measurement on the PC, +9%, comes from experts
   in RAM, the Mac measured +10-45%) and `7efd661` (Windows line endings).

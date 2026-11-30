@@ -47,8 +47,9 @@ cache saved by the previous run).
   one pass. The answers stay exactly the same, and writing gets up to 65% faster.
 - **Splash** (on an M3 or newer with macOS 26.4): a second engine, [Splash](https://github.com/incoai/splash) by incoAI,
   runs Qwen3.6, its Heretic, Qwen3.8-27B and Inkling-2-Mini with a trained draft (DFlash2). Measured on the M3 Max with
-  Qwen3.6, against the own engine with MTP: as fast on a story (78 against 76 tok/s), 40% faster on code (143 against
-  102) and twice as fast with thinking (234 against 107); see [docs/RESEARCH.md](docs/RESEARCH.md) section 32. It is not
+  Qwen3.6, against the own engine with MTP: as fast on a story (77 against 79 tok/s), 40% faster on code (147 against
+  107) and twice as fast with thinking (230 against 103); Inkling-2-Mini runs 1.4 to 3 times as fast, Qwen3.8-27B 65% faster
+  on code and twice as fast with thinking; see [docs/RESEARCH.md](docs/RESEARCH.md) section 34. It is not
   in the app: **Settings → Engine → Install Splash** fetches the tested version (about 120 MB), and each model's card
   downloads its draft (about 1 GB, 3.85 GB for Qwen3.8-27B). A model that does not fit whole in memory, a cluster, and
   a failed start stay on the own engine.

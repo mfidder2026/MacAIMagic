@@ -62,6 +62,8 @@ final class SplashTests: XCTestCase {
         XCTAssertEqual(value("--model"), "local/qwen3.6-35b-a3b-q4")
         XCTAssertEqual(value("--model-dir"), "/m/qwen/q.gguf")
         XCTAssertEqual(value("--draft-model"), "/m/qwen/dflash2")
+        // other apps may name the model by its id; the app's own requests send no name
+        XCTAssertEqual(value("--served-model-name"), "qwen3.6-35b-a3b-q4")
         XCTAssertEqual(value("--port"), "8095")
         XCTAssertEqual(value("--max-context"), "65536")
         // the smaller of the plan's limit and the GPU's working set, less 4 GB for macOS and the second engine

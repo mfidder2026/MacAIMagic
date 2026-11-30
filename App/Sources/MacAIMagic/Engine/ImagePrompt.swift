@@ -51,7 +51,7 @@ enum ImagePrompt {
         var sources: [Source] = []
         for round in 0...(maxRounds + 1) {
             var body: [String: Any] = [
-                "model": model, "messages": messages, "stream": false, "temperature": 0.3, "max_tokens": 400,
+                "messages": messages, "stream": false, "temperature": 0.3, "max_tokens": 400,
                 "chat_template_kwargs": ["enable_thinking": false], "thinking_budget_tokens": 0, "thinking_token_budget": 0,
             ]
             // the last round may only answer

@@ -1129,5 +1129,6 @@
  "Versie %@ · %@ · %@": "Version %@ · %@ · %@",
  "Verwijder Splash": "Remove Splash",
  "aan": "on",
- "uit": "off"
+ "uit": "off",
+ "Modelnaam (Splash neemt alleen deze aan, of geen)": "Model name (Splash accepts only this one, or none)"
 }

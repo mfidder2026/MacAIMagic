@@ -350,7 +350,14 @@ private struct APICard: View {
             Text(L("Zolang de engine draait, kunnen andere programma's het model gebruiken via dezelfde poort."))
                 .font(.callout).foregroundStyle(.secondary)
             snippet(L("OpenAI-compatibel"), "\(engine.baseURL.absoluteString)/v1")
-            snippet(L("Anthropic-compatibel (Claude Code)"), "ANTHROPIC_BASE_URL=\(engine.baseURL.absoluteString) claude")
+            if engine.kind == .splash, let id = engine.model?.id {
+                // Splash answers only to its own model names, where the own engine takes any
+                snippet(L("Modelnaam (Splash neemt alleen deze aan, of geen)"), id)
+                snippet(L("Anthropic-compatibel (Claude Code)"),
+                        "ANTHROPIC_BASE_URL=\(engine.baseURL.absoluteString) ANTHROPIC_MODEL=\(id) ANTHROPIC_SMALL_FAST_MODEL=\(id) claude")
+            } else {
+                snippet(L("Anthropic-compatibel (Claude Code)"), "ANTHROPIC_BASE_URL=\(engine.baseURL.absoluteString) claude")
+            }
             snippet("Responses API (Codex)", "\(engine.baseURL.absoluteString)/v1/responses")
         }
     }

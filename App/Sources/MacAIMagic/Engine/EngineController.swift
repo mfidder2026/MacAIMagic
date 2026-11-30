@@ -179,6 +179,8 @@ final class EngineController: ObservableObject {
         let gib = max(8, Int(Double(budget > 4 << 30 ? budget - (4 << 30) : budget) / Double(1 << 30)))
         var args = [
             "serve", "--model", "local/" + model.id, "--model-dir", shards[0].path, "--draft-model", splashDraft.path,
+            // Splash answers only to the names it serves (llama-server to any): the model's id too, for other apps
+            "--served-model-name", model.id,
             "--host", host, "--port", String(port),
             "--max-context", String(plan.contextSize),
             "--max-memory", "\(gib)G",
