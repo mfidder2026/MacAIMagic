@@ -46,11 +46,25 @@ struct ModelCard: View {
     @ObservedObject private var splash = SplashRuntime.shared
     @ObservedObject private var settings = Settings.shared
 
-    /// This Mac can run the model on Splash (M3 or newer, macOS 26.4, a model Splash knows), the switch is on.
+    /// This Mac can run the model on Splash (M3 or newer, macOS 26.4, a model Splash knows, whole in memory: what streams
+    /// from the SSD runs on the own engine), the switch is on: then its draft is offered.
     private var splashOffered: Bool {
-        guard model.splash != nil, !makesImages, settings.splash else { return false }
+        guard model.splash != nil, !makesImages, settings.splash, fitsWhole else { return false }
         if case .unavailable = splash.state { return false }
         return true
+    }
+    /// Splash runs this model when it starts now: the rule of the engine start, so the badge never promises what the start
+    /// does not do (helpers taking part, a model streamed from the SSD, a Splash start that failed on it before).
+    private var runsOnSplash: Bool {
+        !makesImages && AppState.engineKind(splashUsable: splash.usable, hasSplash: model.splash != nil, draftReady: status.splashReady,
+                                            fitsInMemory: fitsWhole, cluster: app.cluster.rpcArgument != nil,
+                                            refused: app.splashRefused.contains(model.id)) == .splash
+    }
+    /// The plan of the chosen model; for the others the card's own estimate (a plan is made only for the chosen model).
+    private var fitsWhole: Bool {
+        if app.selectedModelID == model.id, let plan = app.plan { return plan.fitsInMemory }
+        if case .fits = fit { return true }
+        return false
     }
     private var splashKey: String { ModelStore.splashKey(model.id) }
 
@@ -111,8 +125,9 @@ struct ModelCard: View {
                 if makesImages { Badge(text: L("Afbeeldingen"), icon: "photo", color: Theme.violet) }
                 if status.vision?.complete == true { Badge(text: L("Vision"), icon: "eye") }
                 if model.hasMTP { Badge(text: "MTP", icon: "forward.fill", color: Theme.violet) }
-                if splashOffered && status.splashReady && splash.state == .installed {
+                if runsOnSplash {
                     Badge(text: "Splash", icon: "bolt.circle", color: Theme.mint)
+                        .help(L("Dit model draait op deze Mac op Splash: sneller, vooral in code en nadenken."))
                 }
             }
             if !status.isComplete {
@@ -261,7 +276,7 @@ struct Badge: View {
     }
 }
 
-private struct PlanDetails: View {
+struct PlanDetails: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var engine: EngineController
     let plan: MemoryPlan
@@ -305,7 +320,7 @@ private struct PlanDetails: View {
     }
 }
 
-private struct EngineCard: View {
+struct EngineCard: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var engine: EngineController
     @State private var showLog = false
@@ -322,7 +337,12 @@ private struct EngineCard: View {
                 Label(L("Draait op Splash \(SplashRuntime.shared.version ?? "")"), systemImage: "bolt.circle")
                     .font(.callout).foregroundStyle(Theme.mint)
             }
-            if case .starting = engine.state { ProgressView(value: engine.loadProgress).tint(Theme.mint) }
+            if case .starting = engine.state {
+                // the same clock as the gauge in the pill beside it: Splash reports nothing until its weights are loaded
+                TimelineView(.periodic(from: .now, by: 0.5)) { context in
+                    ProgressView(value: engine.phaseFraction(at: context.date)).tint(Theme.mint)
+                }
+            }
             if case .failed(let e) = engine.state { Text(e).font(.callout).foregroundStyle(.red).textSelection(.enabled) }
             if Paths.engineBinary("llama-server") == nil {
                 Label(L("Engine nog niet gebouwd: voer scripts/build_engine.sh uit."), systemImage: "hammer").font(.callout).foregroundStyle(Theme.amber)
@@ -342,7 +362,7 @@ private struct EngineCard: View {
     }
 }
 
-private struct APICard: View {
+struct APICard: View {
     @EnvironmentObject var engine: EngineController
 
     var body: some View {

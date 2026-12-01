@@ -1323,3 +1323,23 @@ did not fail on that model since the app started. Otherwise our engine.
 Not measured: prompt reading and long contexts, Splash's memory use next to the second engine (Documents) and the image
 engine, the portable app on a USB drive, a Mac with an M3 and 16 or 32 GB. The new screens (Settings → Engine, the model
 card, Compare) were built into 1.14.18 but not looked at in the running app: the owner's own copy was running.
+
+**Afterwards (2026-12-01): the screens and prompt reading.** The screens were drawn offscreen by ScreenSnapshotTests,
+with Splash really running Qwen3.6 (port 8097, an engine and a results file of the test's own): Settings → Engine, the
+Splash badge, the draft row, ACTIEF · SPLASH, the plan, engine and API cards, and Compare with the model on both
+engines. Two things were wrong and are fixed: the badge did not follow the rule above (it stayed with helpers taking
+part, for a model streamed from the SSD, and after a failed start), and the bar under the gauge stood at 0 while Splash
+prepared, because Splash reports nothing until its weights are loaded (it now follows the gauge's clock). Compare
+(BenchmarkRunner: a prompt of ~3,846 tokens, then 300 tokens of a Dutch story; the screen unlocked, the owner's app
+closed):
+
+| Qwen3.6-35B-A3B Q4 | Runs | Prompt reading | Writing | Load |
+|---|---|---|---|---|
+| Splash 1.7.4 | 5 | 1,972-2,007 tok/s | 79.6-83.9 tok/s | 6.2-9.3 s |
+| Our engine, MTP and ngram-mod on (the app's default) | 2 | 1,301-1,326 tok/s | 72.5-82.8 tok/s | 3.1-3.2 s |
+| Our engine, MTP off, ngram-mod on | 3 | 1,457-1,464 tok/s | 81.4-82.2 tok/s | 3.2-10.3 s |
+
+So Splash reads a prompt about 50% faster than the app's default engine here (MTP costs our engine some 10% of its
+reading); writing this short story is about the same on both, as in §32. The first start after a while took 9-10 s on
+both, later ones 6 s on Splash and 3 s on ours. Still not measured: long contexts, memory next to Documents and the image
+engine, the portable app, an M3 with 16 or 32 GB, the badge with real cluster helpers.

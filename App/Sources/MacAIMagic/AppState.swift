@@ -6,12 +6,12 @@ import SwiftUI
 /// Ties the parts together: models, memory plan, engine, live metrics, conversations, chat, benchmarks.
 @MainActor
 final class AppState: ObservableObject {
-    let engine = EngineController()
+    let engine: EngineController
     let models = ModelStore()
     let store = ConversationStore()
     let chat = ChatClient()
     let metrics = LiveMetrics()
-    let bench = BenchmarkRunner()
+    let bench: BenchmarkRunner
     let cluster = ClusterController()
     let check = SystemCheck()
     let documents = DocumentStudio()
@@ -81,7 +81,10 @@ final class AppState: ObservableObject {
     @Published private(set) var index: GGUFIndex?
     @Published private(set) var indexError: String?
 
-    init() {
+    /// The app's own engine and results; a test gives its own, so it leaves the app's log, slots and results alone.
+    init(engine given: EngineController? = nil, bench givenBench: BenchmarkRunner? = nil) {
+        engine = given ?? EngineController()
+        bench = givenBench ?? BenchmarkRunner()
         chat.metrics = metrics
         chat.slots = engine.slots
         chat.taskStore = tasks
@@ -118,7 +121,7 @@ final class AppState: ObservableObject {
     /// Why Splash did not run the model this time, shown above the chat until it is closed.
     @Published var splashNote: String?
     /// Models whose Splash start failed since the app started: they run on the app's own engine until the next start.
-    private var splashRefused: Set<String> = []
+    private(set) var splashRefused: Set<String> = []
 
     /// Splash runs the model when this Mac can (M3 or newer, macOS 26.4), it is installed and switched on, the model has
     /// a Splash draft that is downloaded, the model fits in memory whole (Splash does not stream from the SSD as the own

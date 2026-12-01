@@ -115,7 +115,7 @@ struct CompareView: View {
     }
 }
 
-private struct BarCard: View {
+struct BarCard: View {
     let title: String
     let unit: String
     let icon: String
@@ -140,7 +140,7 @@ private struct BarCard: View {
     }
 }
 
-private struct ResultsTable: View {
+struct ResultsTable: View {
     let results: [BenchResult]
 
     /// Where the experts were: all on the GPU, some layers on the CPU, or mapped from the SSD with a GPU cache.

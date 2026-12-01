@@ -40,8 +40,12 @@ final class BenchmarkRunner: ObservableObject {
     @Published private(set) var running: String?
     @Published private(set) var step = ""
 
-    init() {
-        if let data = try? Data(contentsOf: Paths.benchmarksFile),
+    /// Where the results are kept: the app's own file; a test gives one of its own.
+    private let file: URL
+
+    init(file: URL = Paths.benchmarksFile) {
+        self.file = file
+        if let data = try? Data(contentsOf: file),
            let list = try? JSONDecoder().decode([BenchResult].self, from: data) {
             results = list
         }
@@ -237,6 +241,6 @@ final class BenchmarkRunner: ObservableObject {
 
     private func save() {
         guard let data = try? JSONEncoder().encode(results) else { return }
-        try? data.write(to: Paths.benchmarksFile, options: .atomic)
+        try? data.write(to: file, options: .atomic)
     }
 }
