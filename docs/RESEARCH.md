@@ -1341,5 +1341,37 @@ closed):
 
 So Splash reads a prompt about 50% faster than the app's default engine here (MTP costs our engine some 10% of its
 reading); writing this short story is about the same on both, as in §32. The first start after a while took 9-10 s on
-both, later ones 6 s on Splash and 3 s on ours. Still not measured: long contexts, memory next to Documents and the image
-engine, the portable app, an M3 with 16 or 32 GB, the badge with real cluster helpers.
+both, later ones 6 s on Splash and 3 s on ours.
+
+**Long contexts and memory (2026-12-03).** `SplashMemoryTests` (new, runs only with MACAIMAGIC_SPLASH_MEMORY and
+MACAIMAGIC_SPLASH_TEST) starts Qwen3.6 as the app does, with 64K of context, on Splash and then on our engine (MTP and
+ngram-mod on). It sends three long texts (this repository's documents and code, a code word hidden in the middle), each
+followed by a story of up to 300 tokens, then one text longer than the context, then starts Documents' fast model
+(Ling-3.0-tiny) beside it and makes a 1024 × 1024 image while both run. One run; the owner's app was open without a model.
+
+| Prompt | Splash reads | Ours reads | Splash writes | Ours writes |
+|---|---|---|---|---|
+| 8,993 tokens | 1,860 tok/s | 1,252 | 71 tok/s | 72 |
+| 34,947 tokens | 1,320 | 760 | 56 | 55 |
+| 54,049 tokens | 1,025 | 613 | 52 | 47 |
+
+- Splash reads long texts 49-74% faster: 59 s instead of 94 s for the longest request. Writing is the same within 11%.
+- Both found the code word every time.
+- Both refuse a text longer than the context with an error that names the context, which the chat recognises to shorten
+  and try again. Both went on running after it.
+- Memory, as the free memory the Mac reports: loading took 24 GB on Splash and 28 GB on ours. (The footprint per process
+  does not compare them: llama-server maps the model file, which does not count there.) Splash's own footprint went from
+  25.6 to 26.6 GB over the three texts, with `--max-memory 116G` on this Mac.
+- Next to each other: Splash, Ling and the image engine left at least 67.6 GB free (ours 65.8 GB). Swap did not move, the
+  memory pressure stayed normal, and no engine had to stop. The image took 47.0 s beside Splash and 41.6 s beside ours;
+  one run each.
+- On the SSD: with "Gesprekken in de engine bewaren" on, Splash keeps prompt starts in Splash/home/Library/Caches. Here
+  6.3 GB after three days of tests and use. Its own limit (`--max-cache-disk auto`) is a quarter of the free space beyond
+  10 GB, at most 32 GB. Removing Splash in Settings removes it too.
+
+The first attempt at this measurement hung: `SplashRuntime.run` read a command's output only after it ended, and a
+command that writes more than a pipe holds (64 KB; here `ps`) waits for a reader. It now reads while the command runs.
+The app itself uses it only for `tar` and Splash's device-check, which write little.
+
+Still not measured: many long conversations in a row on Splash, the portable app, an M3 with 16 or 32 GB, the badge with
+real cluster helpers.

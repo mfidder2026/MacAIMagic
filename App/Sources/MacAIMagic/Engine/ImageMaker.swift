@@ -227,8 +227,9 @@ final class ImageMaker: ObservableObject {
     /// The image tokens per second while the model draws, for the live meters; nil when no image is being made.
     var onRate: ((Double?) -> Void)?
 
-    /// Tests: a folder of their own, and a stand-in for the engine.
+    /// Tests: a folder and a log of their own, and a stand-in for the engine.
     var root: URL?
+    var logFile: URL?
     var executableOverride: URL?
 
     private var running: Process?
@@ -337,8 +338,9 @@ final class ImageMaker: ObservableObject {
     private func run(_ exe: URL, _ plan: ImagePlan, _ files: [String], _ prompt: String, _ seed: Int, _ output: URL, appendLog: Bool) async -> (failed: Bool, reason: String?, secondsPerStep: Double?) {
         let tokens = Double(ImagePlanner.tokensPerStep(plan.size))
         let args = ImagePlanner.arguments(plan, files: files, prompt: prompt, seed: seed, output: output.path)
-        if !appendLog { FileManager.default.createFile(atPath: Paths.imageLog.path, contents: nil) }
-        let log = try? FileHandle(forWritingTo: Paths.imageLog)
+        let logURL = logFile ?? Paths.imageLog
+        if !appendLog { FileManager.default.createFile(atPath: logURL.path, contents: nil) }
+        let log = try? FileHandle(forWritingTo: logURL)
         _ = try? log?.seekToEnd()
         log?.write(Data(("$ image-engine " + args.joined(separator: " ") + "\n").utf8))
 

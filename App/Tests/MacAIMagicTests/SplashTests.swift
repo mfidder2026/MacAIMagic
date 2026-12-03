@@ -133,6 +133,21 @@ final class SplashTests: XCTestCase {
         XCTAssertEqual(engine.kind, .splash)
     }
 
+    /// A pipe holds 64 KB: a command that writes more must be read while it runs, or both wait for each other for good.
+    func testACommandThatWritesMuchEnds() async {
+        let done = expectation(description: "the command ended")
+        Task {
+            let r = await SplashRuntime.run("/usr/bin/seq", ["1", "60000"])
+            XCTAssertEqual(r.code, 0)
+            XCTAssertGreaterThan(r.output.utf8.count, 300_000)
+            XCTAssertTrue(r.output.hasSuffix("60000\n"))
+            done.fulfill()
+        }
+        await fulfillment(of: [done], timeout: 20)
+        let missing = await SplashRuntime.run("/nonexistent/tool", [])
+        XCTAssertEqual(missing.code, -1)
+    }
+
     func testBothEnginesGetTheThinkingBudget() {
         var body: [String: Any] = [:]
         ChatClient.thinkingBudget(&body, 2048)

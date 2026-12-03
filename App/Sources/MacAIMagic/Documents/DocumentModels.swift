@@ -26,7 +26,7 @@ enum DocumentModels {
 @MainActor
 final class DocumentEngines: ObservableObject {
     /// The second engine, on the port after the app's own and only reachable from this Mac.
-    let fast = EngineController(port: Settings.shared.port + 1, logFile: Paths.appSupport.appendingPathComponent("engine-fast.log"))
+    let fast: EngineController
     /// Why the fast model did not start. The heavy model does its work then; the user must be able to see that.
     @Published private(set) var fastProblem: String?
     private unowned let app: AppState
@@ -39,7 +39,10 @@ final class DocumentEngines: ObservableObject {
     var launch: ((ModelInfo) async throws -> Void)?
     var heavyEngine: (() async throws -> (url: URL, model: String))?
 
-    init(app: AppState) { self.app = app }
+    init(app: AppState, fast: EngineController? = nil) {
+        self.app = app
+        self.fast = fast ?? EngineController(port: Settings.shared.port + 1, logFile: Paths.appSupport.appendingPathComponent("engine-fast.log"))
+    }
 
     var fastChoice: ModelInfo? {
         if let choose { return choose() }

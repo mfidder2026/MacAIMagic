@@ -1,6 +1,6 @@
-# MacAIMagic 1.14.16 (macOS, Apple Silicon)
+# MacAIMagic 1.14.18 (macOS, Apple Silicon)
 
-`MacAIMagic-1.14.16-macOS-arm64.zip` contains the app with the engine built in (llama.cpp with Metal and the
+`MacAIMagic-1.14.18-macOS-arm64.zip` contains the app with the engine built in (llama.cpp with Metal and the
 MacAIMagic patches). The models are **not** included: see [Installation](../README.md#installation) for how to download them.
 
 1. Unzip the download and move `MacAIMagic.app` to `/Applications`. The build is signed with a Developer ID and notarized by Apple, so it opens without a warning. Or install from Terminal:
@@ -9,9 +9,28 @@ MacAIMagic patches). The models are **not** included: see [Installation](../READ
    ```
 2. Open **Modellen**, download a model (or choose the folder that holds your models under Modelmap → **Kies map…**), then press **Start**.
 
-Check the download: `shasum -a 256 -c MacAIMagic-1.14.16-macOS-arm64.zip.sha256`
+Check the download: `shasum -a 256 -c MacAIMagic-1.14.18-macOS-arm64.zip.sha256`
 
 Runs on every Apple Silicon Mac (M1 and later) with macOS 14 or later. Every model runs: what does not fit in memory streams from the SSD, and the app recommends the one that fits (32 GB: Qwen3.6-35B-A3B, 16 GB: Ministral-3-8B, 8 GB: Ling-3.0-tiny). As a cluster helper any amount of memory helps.
+
+New in 1.14.18:
+- **Splash, a second engine** (on an M3 or newer with macOS 26.4). [Splash](https://github.com/incoai/splash) by incoAI (Apache 2.0) runs Qwen3.6-35B, its Heretic, Qwen3.8-27B and Inkling-2-Mini with a trained draft. It is not in this download: **Settings → Engine → Install Splash** fetches the tested version 1.7.4 (about 120 MB, checked by its sha256), and the model's card downloads its draft (about 1 GB; 3.85 GB for Qwen3.8-27B). From then on those models start on Splash by themselves; a switch turns it off. Measured on the M3 Max, tokens per second, own engine → Splash:
+
+  | Model | Story | Code | Changing code | Explanation | Thinking |
+  |---|---|---|---|---|---|
+  | Qwen3.6-35B | 79 → 77 | 107 → 147 | 326 → 476 | 91 → 97 | 103 → 230 |
+  | Qwen3.6 Heretic | 83 → 88 | 114 → 142 | 313 → 455 | 94 → 113 | 113 → 261 |
+  | Inkling-2-Mini | 37 → 51 | 36 → 88 | 55 → 129 | 33 → 87 | 33 → 99 |
+  | Qwen3.8-27B | 18 → 17 | 23 → 38 | 75 → 123 | 19 → 22 | 26 → 49 |
+
+  Splash also reads long texts 49-74% faster (Qwen3.6, 9,000 to 54,000 tokens). Its first start of a model takes 25-95 s, later ones 5-22 s. A model that does not fit whole in memory, a cluster, and a failed start stay on the own engine; after a failed start a note above the chat says why. With "Gesprekken in de engine bewaren" on, Splash keeps prompt starts on the SSD, at most 32 GB.
+- **Vergelijken shows which engine measured**: a model measured on both stands in the table twice ("· Splash").
+- **The load bar follows the gauge** beside it, instead of standing at 0 while the model is prepared.
+- Not measured: Splash on a Mac with 16 or 32 GB, and in MacAIMagic Portable.
+
+New in 1.14.17 (on the Mac released together with 1.14.18):
+- **New model: Inkling-2-Mini Q4** (18 GB with its vision file, by Thinking Machines, Apache 2.0, reads images). It always thinks briefly. 33 tok/s on the own engine; on six checkable questions, run twice, 12 of 12 right in 5,064 tokens (Qwen3.6: 11 of 12 in 60,185).
+- **The engine moves to llama.cpp b12828.** Six of the seven models measured write 1-4% faster, Ministral 1% slower. Qwen3.6 reads prompts about 8% slower.
 
 New in 1.14.16:
 - **MacAIMagic Portable: from a USB drive.** A second download, `MacAIMagic-Portable-1.14.16-macOS-arm64.zip`, for a computer where nothing may be installed and documents must not leave the machine. Drag its folder to a USB drive (APFS or exFAT, both tested) and open **MacAIMagic Portable**. Everything (models, conversations, the work folder, documents, pictures, settings) goes into `MacAIMagic-data` next to the app; the window says "USB · <drive>". It starts offline: web search, the browser, Telegram and mail are off. After quitting it leaves no settings, caches or window state on the Mac (checked: nothing in ~/Library), and it runs beside an installed MacAIMagic with its own settings and port 8090. Instructions in `LEESMIJ.txt` in the zip.

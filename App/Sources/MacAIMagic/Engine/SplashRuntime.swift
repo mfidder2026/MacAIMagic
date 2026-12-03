@@ -145,24 +145,30 @@ final class SplashRuntime: ObservableObject {
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
+    /// Runs a command and gives its exit code and everything it wrote. Reads while the command runs: a pipe holds 64 KB, and
+    /// a command that writes more waits until somebody reads, so reading after its end would wait forever.
     nonisolated static func run(_ exe: String, _ args: [String], home: URL? = nil) async -> (code: Int32, output: String) {
         await withCheckedContinuation { cont in
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: exe)
-            p.arguments = args
-            if let home {
-                var env = ProcessInfo.processInfo.environment
-                env["HOME"] = home.path
-                p.environment = env
-            }
-            let pipe = Pipe()
-            p.standardOutput = pipe
-            p.standardError = pipe
-            p.terminationHandler = { proc in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let p = Process()
+                p.executableURL = URL(fileURLWithPath: exe)
+                p.arguments = args
+                if let home {
+                    var env = ProcessInfo.processInfo.environment
+                    env["HOME"] = home.path
+                    p.environment = env
+                }
+                let pipe = Pipe()
+                p.standardOutput = pipe
+                p.standardError = pipe
+                do { try p.run() } catch {
+                    cont.resume(returning: (-1, error.localizedDescription))
+                    return
+                }
                 let out = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-                cont.resume(returning: (proc.terminationStatus, out))
+                p.waitUntilExit()
+                cont.resume(returning: (p.terminationStatus, out))
             }
-            do { try p.run() } catch { cont.resume(returning: (-1, error.localizedDescription)) }
         }
     }
 }

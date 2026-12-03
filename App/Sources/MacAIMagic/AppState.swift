@@ -16,7 +16,8 @@ final class AppState: ObservableObject {
     let check = SystemCheck()
     let documents = DocumentStudio()
     let images = ImageMaker()
-    private(set) lazy var documentEngines = DocumentEngines(app: self)
+    private(set) lazy var documentEngines = DocumentEngines(app: self, fast: givenFast)
+    private let givenFast: EngineController?
     /// The app as the model sees it (app_status, app_action).
     private(set) lazy var appControl = AppControl(app: self)
     // Taken: the scheduled tasks and their runs (TaskRunner.swift)
@@ -81,9 +82,10 @@ final class AppState: ObservableObject {
     @Published private(set) var index: GGUFIndex?
     @Published private(set) var indexError: String?
 
-    /// The app's own engine and results; a test gives its own, so it leaves the app's log, slots and results alone.
-    init(engine given: EngineController? = nil, bench givenBench: BenchmarkRunner? = nil) {
+    /// The app's own engines and results; a test gives its own, so it leaves the app's logs, slots and results alone.
+    init(engine given: EngineController? = nil, fast: EngineController? = nil, bench givenBench: BenchmarkRunner? = nil) {
         engine = given ?? EngineController()
+        givenFast = fast
         bench = givenBench ?? BenchmarkRunner()
         chat.metrics = metrics
         chat.slots = engine.slots
