@@ -37,7 +37,7 @@ And on Qwen3.8-Flash-Next Q4, with its separate MTP file (2 ahead):
 
 For reference, MTPLX's own logs show a median of 41 tok/s for Qwen3.8-Flash-Next on this Mac (a different 4-bit file,
 and the user's own chats rather than these prompts), so this is not a strict head-to-head; it does show that llama.cpp
-with MTP is at least as fast on this model.
+with MTP is at least as fast on this model. Section 35 has a head-to-head, on Qwen3.6-35B.
 
 With 3 tokens ahead, too many guesses on creative text are rejected and checking them costs more than it saves. MacAIMagic
 therefore uses MTP with 2 tokens ahead for the models that have an MTP head.
@@ -1375,3 +1375,49 @@ The app itself uses it only for `tar` and Splash's device-check, which write lit
 
 Still not measured: many long conversations in a row on Splash, the portable app, an M3 with 16 or 32 GB, the badge with
 real cluster helpers.
+
+## 35. MTPLX, Splash and our engine side by side (2026-12-03)
+
+The owner asked whether MacAIMagic is now much faster than MTPLX. Section 1 only had MTPLX's own logs, from other files and
+other prompts. `tools/engine_compare.py` (new) measures all three on the same model: Qwen3.6-35B-A3B Heretic (llmfan46's),
+about 4 bit and 22 GB on each side. MTPLX has its own MLX file (hawhyhb's, MTP head in bf16), Splash and our engine the
+app's GGUF. On the M3 Max 128 GB, on mains power, the owner's app open without a model:
+
+- MTPLX 2.12.2, the version installed here (2.13.3 was the newest found and was not tried): `--depth 1`, what its own
+  tuning chose for this model on this Mac; its default profile (sustained); fans by macOS; its SSD cache off.
+- Splash 1.7.4 with Qwen3.6's DFlash2 draft and `--max-memory 116G`, without its persistent cache.
+- Our engine (b12828) as the app starts it: MTP 2 and ngram-mod.
+- All text only, 64K context, the same port, a fresh start per round. The tasks are spec_bench's five, streamed. Two
+  rounds at temperature 0 and two at 0.6 (top-p 0.95, top-k 20), the second half in reverse order: 12 starts.
+
+Writing, tok/s from the first to the last piece of text, the mean of the four rounds (lowest-highest):
+
+| | MTPLX 2.12.2 | Splash 1.7.4 | Our engine |
+|---|---|---|---|
+| Story | 76 (70-80) | 82 (76-88) | 76 (68-80) |
+| Code | 100 (93-104) | **129** (122-140) | 104 (93-108) |
+| Changing code | 352 (305-385) | **446** (395-482) | 317 (289-333) |
+| Explanation | 84 (78-86) | 94 (84-108) | 87 (81-89) |
+| Thinking | 112 (105-117) | **237** (221-260) | 114 (108-117) |
+| The five tasks together, seconds | 23.9 | **16.9** | 24.0 |
+
+A text of about 38,750 tokens with a story after it, temperature 0, two rounds:
+
+| | MTPLX | Splash | Our engine |
+|---|---|---|---|
+| Reading, tok/s (to the first piece of text) | 875-943 | **1,114-1,199** | 659-735 |
+| Writing after it, tok/s | 55-58 | 46-62 | 50-51 |
+| Whole answer, seconds | 46-50 | **36-41** | 58-65 |
+
+- **MacAIMagic with Splash is faster than MTPLX on this model:** the five tasks took 29% less time. Thinking is twice as
+  fast, code and changing code 27-28%, the explanation 12%, a story 8% (within the spread), reading a long text 27%.
+- **MacAIMagic without Splash is as fast as MTPLX,** and slower in two places: changing code 10%, reading a long text 23%.
+  An M1 or M2, or a Mac without Splash installed, has this engine.
+- Writing after a long text is the same on MTPLX and Splash within the spread, and 11% slower on ours.
+- The same engine differed by up to about 30% between rounds on a task (Splash's explanation, 84 and 108), and macOS reported thermal
+  state "fair" once, so differences under about 10% say nothing.
+- All three found the word hidden in the long text. The answers were not compared further: MTPLX's file is quantized
+  differently.
+
+Not measured: MTPLX 2.13.3, its fans at maximum (its maker's published numbers use that and an M5 Max), Qwen3.8-27B (4 bit
+there, 8 bit in the app), Qwen3.8-Flash-Next, Inkling-2-Mini, memory use, several chats at once.
