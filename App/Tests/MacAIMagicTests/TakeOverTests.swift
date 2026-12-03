@@ -276,6 +276,7 @@ final class ImagePlannerTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: exe.path)
         let m = ImageMaker()
         m.root = folder.appendingPathComponent("out")
+        m.logFile = folder.appendingPathComponent("image.log")        // never the owner's own log
         m.executableOverride = exe
         return m
     }
@@ -459,6 +460,7 @@ final class ImagePromptTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: exe.path)
         let m = ImageMaker()
         m.root = folder.appendingPathComponent("out")
+        m.logFile = folder.appendingPathComponent("image.log")        // never the owner's own log
         m.executableOverride = exe
         let system = SystemInfo(chip: "M1", physicalMemory: 32 << 30, performanceCores: 4, gpuWorkingSet: 21 << 30, wiredLimitMB: 0, freeDisk: 1 << 40)
         let made = await m.make(prompt: "een rode vos", size: ImageSize(width: 512, height: 512), system: system, files: ["a", "b", "c"],
@@ -480,6 +482,7 @@ final class ImagePromptTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: exe.path)
         let m = ImageMaker()
         m.root = folder.appendingPathComponent("out")
+        m.logFile = folder.appendingPathComponent("image.log")        // never the owner's own log
         m.executableOverride = exe
         let system = SystemInfo(chip: "M1", physicalMemory: 32 << 30, performanceCores: 4, gpuWorkingSet: 21 << 30, wiredLimitMB: 0, freeDisk: 1 << 40)
         let made = await m.make(prompt: "vos", size: ImageSize(width: 512, height: 512), system: system, files: ["a", "b", "c"],
@@ -589,6 +592,7 @@ final class DescriberTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: exe.path)
         let m = ImageMaker()
         m.root = folder.appendingPathComponent("out")
+        m.logFile = folder.appendingPathComponent("image.log")        // never the owner's own log
         m.executableOverride = exe
         let system = SystemInfo(chip: "M1", physicalMemory: 32 << 30, performanceCores: 4, gpuWorkingSet: 21 << 30, wiredLimitMB: 0, freeDisk: 1 << 40)
         _ = await m.make(prompt: "vos", size: ImageSize(width: 512, height: 512), system: system, files: ["a", "b", "c"], drawer: "FLUX.2",

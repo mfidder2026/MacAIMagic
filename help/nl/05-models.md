@@ -19,10 +19,10 @@ Elke kaart zegt voor deze Mac of het model **helemaal in het geheugen past**, **
 **Voor een Mac met 8 of 16 GB** zijn er twee kleine modellen. **Ministral-3-8B** leest ook afbeeldingen en wordt aangeraden op 16 GB. **Ling-3.0-tiny** gebruikt maar 1B van zijn 8B per woord en is daardoor drie keer zo snel, maar leest geen afbeeldingen. Het wordt aangeraden op 8 GB, waar macOS het grootste deel in het geheugen houdt en de rest van de SSD leest.
 
 ## Splash: sneller op een M3 of nieuwer
-Op een Mac met een **M3 of nieuwer** en **macOS 26.4** kan een tweede engine, **Splash** (van incoAI, open source), vier modellen draaien: **Qwen3.6**, de **Heretic** daarvan, **Qwen3.8-27B** en **Inkling-2-Mini**. Gemeten op een M3 Max met Qwen3.6 is hij even snel op gewone tekst en 40 tot 100% sneller op code en met nadenken. De antwoorden komen op dezelfde manier binnen; de chat, taken, Telegram en de API merken het verschil niet.
+Op een Mac met een **M3 of nieuwer** en **macOS 26.4** kan een tweede engine, **Splash** (van incoAI, open source), vijf modellen draaien: **Qwen3.6**, de **Heretic** daarvan, **Qwen3.8-27B**, **Qwen3.8-Flash-Next** en **Inkling-2-Mini**. Gemeten op een M3 Max met Qwen3.6 is hij even snel op gewone tekst en 40 tot 100% sneller op code en met nadenken. Qwen3.8-Flash-Next is er 45 tot 70% sneller op code, en met nadenken bijna 60%. De antwoorden komen op dezelfde manier binnen; de chat, taken, Telegram en de API merken het verschil niet.
 
 1. **Instellingen → Engine → Splash → Installeer Splash** (ongeveer 120 MB, wordt gecontroleerd).
-2. Op de kaart van het model: **Sneller met Splash: gokmodel downloaden** (ongeveer 1 GB, voor Qwen3.8-27B 3,85 GB). Het gokmodel raadt de volgende woorden; Splash controleert ze in één keer.
+2. Op de kaart van het model: **Sneller met Splash: gokmodel downloaden** (ongeveer 1 GB, voor Qwen3.8-Flash-Next 1,2 GB, voor Qwen3.8-27B 3,85 GB). Het gokmodel raadt de volgende woorden; Splash controleert ze in één keer.
 3. Start het model. Op de kaart staat dan **ACTIEF · SPLASH**. De eerste start leest het hele modelbestand één keer en duurt daarom langer.
 
 Een model blijft op de eigen engine als het niet helemaal in het geheugen past, als er een cluster meedoet, of als **Splash gebruiken waar het kan** uit staat. Start Splash niet, dan neemt de eigen engine het model meteen over, en een melding boven de chat zegt waarom. Op een M1 of M2 zie je alleen waarom het niet kan.

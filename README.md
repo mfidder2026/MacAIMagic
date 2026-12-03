@@ -46,13 +46,14 @@ cache saved by the previous run).
 - **MTP** (multi-token prediction): GLM and Qwen have a small head that guesses the next tokens; the model checks them in
   one pass. The answers stay exactly the same, and writing gets up to 65% faster.
 - **Splash** (on an M3 or newer with macOS 26.4): a second engine, [Splash](https://github.com/incoai/splash) by incoAI,
-  runs Qwen3.6, its Heretic, Qwen3.8-27B and Inkling-2-Mini with a trained draft (DFlash2). Measured on the M3 Max with
-  Qwen3.6, against the own engine with MTP: as fast on a story (77 against 79 tok/s), 40% faster on code (147 against
-  107) and twice as fast with thinking (230 against 103); Inkling-2-Mini runs 1.4 to 3 times as fast, Qwen3.8-27B 65% faster
-  on code and twice as fast with thinking. It reads long texts 49-74% faster (Qwen3.6, 9,000 to 54,000 tokens); see
+  runs Qwen3.6, its Heretic, Qwen3.8-27B, Qwen3.8-Flash-Next and Inkling-2-Mini with a trained draft (DFlash2). Measured on
+  the M3 Max with Qwen3.6, against the own engine with MTP: as fast on a story (77 against 79 tok/s), 40% faster on code
+  (147 against 107) and twice as fast with thinking (230 against 103); Inkling-2-Mini runs 1.4 to 3 times as fast, Qwen3.8-27B 65% faster
+  on code and twice as fast with thinking; Qwen3.8-Flash-Next 46% faster on code, 68% on changing code, 58% with thinking and
+  10% on a story (section 36). It reads long texts 49-74% faster (Qwen3.6, 9,000 to 54,000 tokens); see
   [docs/RESEARCH.md](docs/RESEARCH.md) section 34. It is not in the app: **Settings → Engine → Install Splash** fetches
-  the tested version (about 120 MB), and each model's card downloads its draft (about 1 GB, 3.85 GB for Qwen3.8-27B). A
-  model that does not fit whole in memory, a cluster, and a failed start stay on the own engine.
+  the tested version (about 120 MB), and each model's card downloads its draft (about 1 GB, 1.2 GB for Qwen3.8-Flash-Next,
+  3.85 GB for Qwen3.8-27B). A model that does not fit whole in memory, a cluster, and a failed start stay on the own engine.
 - **Q4** versions are close to the original weights, but larger than 128 GB. The GPU keeps the experts a conversation
   uses most (~95 GB); the others come from the SSD when a token needs them, with many parallel reads (6 GB/s). The cache
   is saved when the engine stops and loaded back at the next start, so the first answer is fast too. On a cluster of

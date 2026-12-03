@@ -227,7 +227,7 @@ struct ModelCard: View {
         }
     }
 
-    /// Splash needs the model's draft beside it (about 1 GB, 3.85 GB for Qwen3.8-27B): downloaded here on request.
+    /// Splash needs the model's draft beside it (about 1 GB, 3.85 GB for Qwen3.8-27B; its size is in the catalog): downloaded here on request.
     @ViewBuilder private var splashDraftRow: some View {
         let size = model.splash?.draftSize ?? 0
         if models.downloading.contains(splashKey) {

@@ -19,10 +19,10 @@ Each card says for this Mac whether the model **fits whole in memory**, **stream
 **For a Mac with 8 or 16 GB** there are two small models. **Ministral-3-8B** also reads images and is recommended on 16 GB. **Ling-3.0-tiny** uses only 1B of its 8B per word, which makes it three times as fast, but it reads no images. It is recommended on 8 GB, where macOS keeps most of it in memory and reads the rest from the SSD.
 
 ## Splash: faster on an M3 or newer
-On a Mac with an **M3 or newer** and **macOS 26.4**, a second engine, **Splash** (by incoAI, open source), can run four models: **Qwen3.6**, its **Heretic**, **Qwen3.8-27B** and **Inkling-2-Mini**. Measured on an M3 Max with Qwen3.6 it is as fast on plain text and 40 to 100% faster on code and with thinking. Answers arrive the same way; the chat, tasks, Telegram and the API do not notice the difference.
+On a Mac with an **M3 or newer** and **macOS 26.4**, a second engine, **Splash** (by incoAI, open source), can run five models: **Qwen3.6**, its **Heretic**, **Qwen3.8-27B**, **Qwen3.8-Flash-Next** and **Inkling-2-Mini**. Measured on an M3 Max with Qwen3.6 it is as fast on plain text and 40 to 100% faster on code and with thinking. Qwen3.8-Flash-Next is 45 to 70% faster on code there, and almost 60% with thinking. Answers arrive the same way; the chat, tasks, Telegram and the API do not notice the difference.
 
 1. **Settings → Engine → Splash → Install Splash** (about 120 MB, checked).
-2. On the model's card: **Faster with Splash: download the draft** (about 1 GB, 3.85 GB for Qwen3.8-27B). The draft guesses the next words; Splash checks them all at once.
+2. On the model's card: **Faster with Splash: download the draft** (about 1 GB, 1.2 GB for Qwen3.8-Flash-Next, 3.85 GB for Qwen3.8-27B). The draft guesses the next words; Splash checks them all at once.
 3. Start the model. The card then says **ACTIVE · SPLASH**. The first start reads the whole model file once, so it takes longer.
 
 A model stays on the app's own engine when it does not fit whole in memory, when a cluster takes part, or when **Use Splash where it can** is off. If Splash does not start, the own engine takes the model over at once, and a note above the chat says why. On an M1 or M2 you only see why it cannot.

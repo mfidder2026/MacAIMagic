@@ -173,7 +173,7 @@ struct SplashSection: View {
                 Text(why).font(.caption).foregroundStyle(.secondary)
             } else {
                 Toggle(L("Splash gebruiken waar het kan"), isOn: $settings.splash)
-                Text(L("Een tweede engine, van incoAI, voor Qwen3.6 (ook de Heretic), Qwen3.8-27B en Inkling-2-Mini. Gemeten op een M3 Max met Qwen3.6: even snel op gewone tekst, 40 tot 100% sneller op code en met nadenken. Een model draait erop als zijn gokmodel gedownload is (bij Modellen) en het helemaal in het geheugen past. Andere modellen, een cluster en een model dat van de SSD leest blijven op de eigen engine. Geldt na het herstarten van de engine."))
+                Text(L("Een tweede engine, van incoAI, voor Qwen3.6 (ook de Heretic), Qwen3.8-27B, Qwen3.8-Flash-Next en Inkling-2-Mini. Gemeten op een M3 Max met Qwen3.6: even snel op gewone tekst, 40 tot 100% sneller op code en met nadenken. Een model draait erop als zijn gokmodel gedownload is (bij Modellen) en het helemaal in het geheugen past. Andere modellen, een cluster en een model dat van de SSD leest blijven op de eigen engine. Geldt na het herstarten van de engine."))
                     .font(.caption).foregroundStyle(.secondary)
                 status
             }

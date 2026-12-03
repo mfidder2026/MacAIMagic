@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""MTPLX, Splash and MacAIMagic's own engine on the same model (Qwen3.6-35B-A3B Heretic), one after the other.
+"""MTPLX, Splash and MacAIMagic's own engine on the same model, one after the other: Qwen3.6-35B-A3B Heretic, or another
+model of the catalog with a Splash draft (MACAIMAGIC_COMPARE_MODEL=qwen3.8-flash-next-q4; MTPLX only runs the Heretic).
 
 Each engine starts freshly for every round, on the same port, text only, 64K context. A round is the five tasks of
 spec_bench.py (story, code, changing code, explanation, thinking), all streamed, and in the temperature-0 round also one
@@ -8,12 +9,14 @@ long text (about 35,000 tokens) with a story after it. What is measured is what 
   first  seconds to the first piece of text (the prompt is read in it);
   total  seconds for the whole answer.
 The second half runs in reverse order, so heat and leftovers in memory cannot favour one engine.
+While an engine runs, the lowest free memory and the highest pressure level are noted; under 9 GB free or at pressure 4 the
+engine this script started is stopped and the run ends.
 
 Usage: tools/engine_compare.py <out.json> [engines, default mtplx,splash,own]
 Needs: the app without a running model, MTPLX with its model in ~/.mtplx/models, Splash installed by the app.
 Results: docs/RESEARCH.md section 35.
 """
-import importlib.util, json, os, re, signal, subprocess, sys, time, urllib.error, urllib.request, uuid
+import importlib.util, json, os, re, signal, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser("~")
@@ -22,7 +25,12 @@ PORT = 8098
 URL = f"http://127.0.0.1:{PORT}"
 OUT = sys.argv[1]
 ENGINES = (sys.argv[2] if len(sys.argv) > 2 else "mtplx,splash,own").split(",")
-MODEL = APP + "/models/qwen3.6-35b-a3b-heretic-q4"
+ID = os.environ.get("MACAIMAGIC_COMPARE_MODEL", "qwen3.6-35b-a3b-heretic-q4")
+MODEL = APP + "/models/" + ID
+INFO = next(m for m in json.load(open(ROOT + "/tools/models.json"))["models"] if m["id"] == ID)
+FIRST = MODEL + "/" + INFO["files"][0]["local"]
+if "mtplx" in ENGINES and ID != "qwen3.6-35b-a3b-heretic-q4":
+    raise SystemExit("MTPLX is only set up for the Heretic: give the engines as splash,own")
 MTPLX_MODEL = HOME + "/.mtplx/models/hawhyhb--Qwen3.6-35B-A3B-Uncensored-Heretic-MTPLX-4bit-FP16"
 MTPLX_DEPTH = os.environ.get("MACAIMAGIC_MTPLX_DEPTH", "1")      # what `mtplx tune` chose for this model on this Mac
 SPLASH = APP + "/Splash/1.7.4"
@@ -45,19 +53,42 @@ def command(engine):
                 "--no-stats-footer"], env
     if engine == "splash":
         env.update(HOME=APP + "/Splash/home", PYTHONDONTWRITEBYTECODE="1", SPLASH_APP_PID=str(os.getpid()))
-        return [SPLASH + "/python/bin/python3", "-B", "-u", SPLASH + "/install/launcher.py", "serve", "--model", "local/qwen3.6-35b-a3b-heretic-q4",
-                "--model-dir", MODEL + "/qwen3.6-35b-a3b-heretic-q4.gguf", "--draft-model", MODEL + "/dflash2", "--host", "127.0.0.1",
-                "--port", str(PORT), "--max-context", "65536", "--max-memory", "116G", "--offline", "--idle-release", "off", "--language-only"], env
-    return [ROOT + "/engine/bin/llama-server", "--model", MODEL + "/qwen3.6-35b-a3b-heretic-q4.gguf", "--host", "127.0.0.1", "--port", str(PORT),
+        return [SPLASH + "/python/bin/python3", "-B", "-u", SPLASH + "/install/launcher.py", "serve", "--model", "local/" + ID,
+                "--model-dir", FIRST, "--draft-model", MODEL + "/dflash2", "--host", "127.0.0.1", "--port", str(PORT),
+                "--max-context", "65536", "--max-memory", "116G", "--offline", "--idle-release", "off", "--language-only"], env
+    return [ROOT + "/engine/bin/llama-server", "--model", FIRST, "--host", "127.0.0.1", "--port", str(PORT),
             "--ctx-size", "65536", "--n-gpu-layers", "999", "--flash-attn", "on", "--ubatch-size", "1024", "--batch-size", "2048", "--fit", "off",
             "--threads", "12", "--poll", "0", "--parallel", "1", "--jinja", "--reasoning-format", "deepseek", "--metrics", "--alias", "q",
-            "--n-cpu-moe", "0", "--spec-type", "draft-mtp,ngram-mod", "--spec-draft-n-max", "2"], env
+            "--n-cpu-moe", "0", "--spec-type", "draft-mtp,ngram-mod", "--spec-draft-n-max", "2",
+            # a model whose MTP head is a file of its own
+            *(["--model-draft", MODEL + "/" + INFO["draft"]["local"]] if INFO.get("mtp") == "file" else [])], env
 
 
 def gpu_busy():
     out = subprocess.run(["ioreg", "-r", "-d", "1", "-c", "IOAccelerator"], capture_output=True, text=True).stdout
     found = re.findall(r'"Device Utilization %"=(\d+)', out)
     return max(map(int, found)) if found else -1
+
+
+def memory():
+    """Free memory as the app counts it (free, inactive, purgeable, speculative; GB) and macOS's pressure level."""
+    out = subprocess.run(["vm_stat"], capture_output=True, text=True).stdout
+    size = int(re.search(r"page size of (\d+)", out).group(1))
+    pages = sum(int(re.search(rf"Pages {k}:\s+(\d+)", out).group(1)) for k in ("free", "inactive", "purgeable", "speculative"))
+    level = subprocess.run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"], capture_output=True, text=True).stdout
+    return pages * size / 1e9, int(level)
+
+
+def guard(p, seen):
+    while p.poll() is None:
+        free, level = memory()
+        seen["free"], seen["pressure"] = min(seen["free"], round(free, 1)), max(seen["pressure"], level)
+        if free < 9 or level >= 4:
+            seen["stopped"] = True
+            print(f"GUARD: {free:.1f} GB free, pressure {level}: the engine is stopped", flush=True)
+            stop(p)
+            return
+        time.sleep(1)
 
 
 def start(engine):
@@ -67,13 +98,15 @@ def start(engine):
     log.flush()
     t = time.time()
     p = subprocess.Popen(cmd, env=env, stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
+    seen = {"free": 1e9, "pressure": 1}
+    threading.Thread(target=guard, args=(p, seen), daemon=True).start()        # loading is watched too
     while time.time() - t < 900:
         if p.poll() is not None:
             raise SystemExit(f"{engine} stopped with code {p.returncode}, see {LOG}")
         try:
             with urllib.request.urlopen(URL + "/health", timeout=3) as r:
                 if r.status == 200:
-                    return p, time.time() - t
+                    return p, time.time() - t, seen
         except (urllib.error.URLError, OSError):
             pass
         time.sleep(0.25)
@@ -147,7 +180,7 @@ for order, engines in (("forward", ENGINES), ("reverse", ENGINES[::-1])):
                 if quiet <= 10:
                     break
                 time.sleep(1)
-            p, load = start(engine)
+            p, load, seen = start(engine)
             try:
                 row = {"order": order, "mode": mode, "engine": engine, "load": round(load, 1), "gpu_before": quiet, "tasks": {}}
                 for key, prompt, think, n in sb.TASKS:
@@ -161,6 +194,8 @@ for order, engines in (("forward", ENGINES), ("reverse", ENGINES[::-1])):
                     row["tasks"]["long"] = r
                     print(f"{order} {mode} {engine:6} long         write {r['write']:6.1f} tok/s  first {r['first']:5.2f} s ({r['prompt_tokens']} tokens, "
                           f"~{r['read']:.0f} tok/s)  word found: {'KORENBLOEM' in r['text'].upper()}", flush=True)
+                row["memory"] = dict(seen)
+                print(f"{order} {mode} {engine:6} loaded in {load:.1f} s, lowest free memory {seen['free']} GB, pressure {seen['pressure']}", flush=True)
                 results.append(row)
                 json.dump(results, open(OUT, "w"), ensure_ascii=False, indent=1)
             finally:

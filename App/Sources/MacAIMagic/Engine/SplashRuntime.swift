@@ -2,7 +2,7 @@ import Foundation
 import CryptoKit
 
 /// Splash (github.com/incoai/splash, Apache-2.0): a second engine for Apple silicon, M3 or newer on macOS 26.4 or later.
-/// It runs some of MacAIMagic's models (Qwen3.6 and its Heretic, Qwen3.8-27B, Inkling-2-Mini) with a trained DFlash2
+/// It runs some of MacAIMagic's models (Qwen3.6 and its Heretic, Qwen3.8-27B, Qwen3.8-Flash-Next, Inkling-2-Mini) with a trained DFlash2
 /// draft and Metal kernels of its own: measured on the M3 Max with Qwen3.6, as fast on Dutch prose and 40-100% faster on
 /// code and thinking than MacAIMagic's own engine (docs/RESEARCH.md section 32). It is not in the app: the user installs
 /// it (about 120 MB, 378 MB unpacked) and the app fetches the version it was tested with, checked by its sha256.

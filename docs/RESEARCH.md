@@ -1248,8 +1248,9 @@ DFlash2 accepts 10-17% of its drafted tokens on Dutch prose. Splash's gain is it
 draft, not the draft alone.
 
 What Splash does not cover for MacAIMagic:
-- It runs Qwen3.6, Qwen3.8-27B, Flash-Next (ISTA's 2-bit, or MLX), Inkling-2-Mini, Ornith and Flint. It does not run
-  GLM, DeepSeek, Ministral or Ling.
+- It runs Qwen3.6, Qwen3.8-27B, Flash-Next, Inkling-2-Mini, Ornith and Flint. It does not run GLM, DeepSeek, Ministral
+  or Ling. (Corrected 2026-12-03: this said Flash-Next only as ISTA's 2-bit or MLX. It also takes Unsloth's GGUF in 1 to 8
+  bit, so the app's own Q4; measured in section 36.)
 - It needs an M3 or newer, which leaves out the owner's M1 and any M1/M2 user.
 - It does not join a cluster.
 - It ships a Python runtime and server (about 120 MB). It downloads each model's draft from the Hub, and keeps its data in
@@ -1420,4 +1421,63 @@ A text of about 38,750 tokens with a story after it, temperature 0, two rounds:
   differently.
 
 Not measured: MTPLX 2.13.3, its fans at maximum (its maker's published numbers use that and an M5 Max), Qwen3.8-27B (4 bit
-there, 8 bit in the app), Qwen3.8-Flash-Next, Inkling-2-Mini, memory use, several chats at once.
+there, 8 bit in the app), Qwen3.8-Flash-Next (Splash and ours: section 36), Inkling-2-Mini, memory use, several chats at once.
+
+## 36. Qwen3.8-Flash-Next Q4 on Splash (2026-12-03)
+
+The owner asked whether Splash also runs Qwen3.8-Flash-Next Q4, and chose to have it downloaded and measured. It does. The
+draft is incoai/Qwen3.8-Flash-Next-DFlash2 at a22a174 (1.2 GB, Apache 2.0), checked against the sha256 in the catalog. The
+model is the app's own (Unsloth UD-Q4_K_XL, four parts, 111 GB), on the M3 Max 128 GB, text only, 64K context,
+`--max-memory 116G` as the app gives it.
+
+**Memory.** The n-gram table (27.5 GB) stays on the SSD with a 237 MiB row cache (Splash's own choice), and the experts
+(73.5 GB) all stay in memory. The lowest free memory in the measurement was 22.2-32.3 GB, 28.3-36.8 GB with our engine;
+macOS's pressure level stayed at 1 and swap did not grow. `tools/engine_compare.py` now notes this per round and stops the
+engine it started when less than 9 GB is free or the pressure level is 4; it never had to.
+
+**Start.** The first start took 87 s from the process to ready; the test below, with the vision file, 71 s. Later starts in
+the comparison took 15-20 s (ours 21-27 s, 3.9 s once the file was still in memory).
+
+**Speed,** `MACAIMAGIC_COMPARE_MODEL=qwen3.8-flash-next-q4 tools/engine_compare.py <out> splash,own`: the same tasks as in
+section 35, a fresh start per round, two rounds at temperature 0 and two at 0.6, the second half in reverse order. Our engine
+as the app starts it: MTP 2 (its own file) and ngram-mod. tok/s, the mean of the four rounds (lowest-highest):
+
+| | Splash 1.7.4 | Our engine | Splash against ours |
+|---|---|---|---|
+| Story | 37.5 (36-39) | 34.2 (32-36) | +10% |
+| Code | **71.5** (64-77) | 49.1 (46-51) | +46% |
+| Changing code | **220** (213-224) | 131 (124-134) | +68% |
+| Explanation | 39.5 (39-40) | 38.1 (36-41) | +4%, within the spread |
+| Thinking | **71.9** (63-85) | 45.4 (41-49) | +58% |
+| The five tasks together, seconds | **38.1** (37-41) | 52.9 (50-57) | 28% less time |
+
+A text of about 39,100 tokens with a story after it, temperature 0, two rounds:
+
+| | Splash | Our engine |
+|---|---|---|
+| Reading, tok/s (to the first piece of text) | **593-626** | 398-401 |
+| Writing after it, tok/s | 34.2-34.6 | 31.4-33.4 |
+| Whole answer, seconds | **71-74** | 106-107 |
+
+- Splash is faster on code, changing code, thinking and reading long texts. On ordinary Dutch text it is a little faster
+  or the same.
+- The code and explanation answers differed in length between rounds and engines (code 214-342 tokens), so their seconds
+  compare less well than their tok/s. Thinking was cut off at 900 tokens on both, except once. At temperature 0 only "changing
+  code" gave the same text on both engines; Splash says its own greedy answers can differ from run to run
+  (`--verify-rows auto`). It chose an 8-bit KV cache; our engine keeps 16 bits.
+- Both found the word hidden in the long text. Answer quality was not compared further.
+
+**Through the app's own chat** (`SplashIntegrationTests`, with the app's vision file as `--mmproj`): an answer without
+thinking (35.9 tok/s), one with thinking (the right answer, 46), a web search (one tool call, "Canberra") and an image (a red
+square, "Rood"). It stopped in 0.5 s and left no process. The lowest free memory there was 22.0 GB.
+
+So `qwen3.8-flash-next-q4` has a `splash` entry in the catalog now. The app decides as in section 34, so it runs on Splash
+only where the whole model fits in memory; on a smaller Mac our engine streams it from the SSD.
+
+**Correction to section 34 and to commit 0df489a:** that message says Splash does not stream from the SSD as our engine does.
+Splash 1.7.4 can: its `--expert-memory auto` (the default) reads a MoE's experts from the SSD where they do not fit, and the
+n-gram table streams by itself. The app only gives Splash models that fit whole, so there the experts all stay in memory.
+Expert streaming was not measured.
+
+Not measured: a Mac with less than 128 GB, context above 64K, several chats at once, Documents or images beside it with this
+model, `--expert-memory`, Splash 1.7.5.
