@@ -1,6 +1,6 @@
-# MacAIMagic 1.14.18 (macOS, Apple Silicon)
+# MacAIMagic 1.14.19 (macOS, Apple Silicon)
 
-`MacAIMagic-1.14.18-macOS-arm64.zip` contains the app with the engine built in (llama.cpp with Metal and the
+`MacAIMagic-1.14.19-macOS-arm64.zip` contains the app with the engine built in (llama.cpp with Metal and the
 MacAIMagic patches). The models are **not** included: see [Installation](../README.md#installation) for how to download them.
 
 1. Unzip the download and move `MacAIMagic.app` to `/Applications`. The build is signed with a Developer ID and notarized by Apple, so it opens without a warning. Or install from Terminal:
@@ -9,9 +9,19 @@ MacAIMagic patches). The models are **not** included: see [Installation](../READ
    ```
 2. Open **Modellen**, download a model (or choose the folder that holds your models under Modelmap → **Kies map…**), then press **Start**.
 
-Check the download: `shasum -a 256 -c MacAIMagic-1.14.18-macOS-arm64.zip.sha256`
+Check the download: `shasum -a 256 -c MacAIMagic-1.14.19-macOS-arm64.zip.sha256`
 
 Runs on every Apple Silicon Mac (M1 and later) with macOS 14 or later. Every model runs: what does not fit in memory streams from the SSD, and the app recommends the one that fits (32 GB: Qwen3.6-35B-A3B, 16 GB: Ministral-3-8B, 8 GB: Ling-3.0-tiny). As a cluster helper any amount of memory helps.
+
+New in 1.14.19:
+- **Qwen3.8-Flash-Next Q4 runs on Splash too** (on an M3 or newer with macOS 26.4). With Splash installed, a button on its card downloads a draft (1.2 GB), and the model then starts on Splash by itself. It stays on the own engine where it does not fit whole in memory. Measured on the M3 Max 128 GB, tokens per second, own engine → Splash, the mean of four rounds:
+
+  | Model | Story | Code | Changing code | Explanation | Thinking |
+  |---|---|---|---|---|---|
+  | Qwen3.8-Flash-Next | 34 → 38 | 49 → 72 | 131 → 220 | 38 → 40 | 45 → 72 |
+
+  It read a text of 39,000 tokens at 593-626 tokens per second (own engine 398-401). The lowest free memory was 22 GB. The first start took about 90 s, later ones 15-20 s. Details: [RESEARCH.md](../docs/RESEARCH.md), section 36.
+- Not measured: a Mac with less than 128 GB, more than 64K context, several chats at once, Documents or images beside this model.
 
 New in 1.14.18:
 - **Splash, a second engine** (on an M3 or newer with macOS 26.4). [Splash](https://github.com/incoai/splash) by incoAI (Apache 2.0) runs Qwen3.6-35B, its Heretic, Qwen3.8-27B and Inkling-2-Mini with a trained draft. It is not in this download: **Settings → Engine → Install Splash** fetches the tested version 1.7.4 (about 120 MB, checked by its sha256), and the model's card downloads its draft (about 1 GB; 3.85 GB for Qwen3.8-27B). From then on those models start on Splash by themselves; a switch turns it off. Measured on the M3 Max, tokens per second, own engine → Splash:
