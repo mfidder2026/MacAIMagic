@@ -1131,5 +1131,7 @@
  "Verwijder Splash": "Remove Splash",
  "aan": "on",
  "uit": "off",
- "Modelnaam (Splash neemt alleen deze aan, of geen)": "Model name (Splash accepts only this one, or none)"
+ "Modelnaam (Splash neemt alleen deze aan, of geen)": "Model name (Splash accepts only this one, or none)",
+ "35B MoE · 3B actief · 4 bit · 25 GB in het geheugen · nieuw, kijkt ook naar afbeeldingen": "35B MoE · 3B active · 4 bit · 25 GB in memory · new, also looks at images",
+ "Eigen engine": "App's own engine"
 }

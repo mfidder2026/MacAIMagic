@@ -52,6 +52,8 @@ final class ChatClient: ObservableObject {
     /// The model that answers (the engine's, else the chosen one): its family decides the sampling and what goes back.
     var currentModel: () -> ModelInfo? = { nil }
     var isQwen: Bool { currentModel()?.family == "qwen" }
+    /// Qwen4 and later: a template of its own, with other thinking efforts than Qwen3.6 and Qwen3.8 (see templateKwargs).
+    var isQwen4: Bool { currentModel().map { $0.family == "qwen" && $0.name.hasPrefix("Qwen4") } ?? false }
 
     /// Inkling-2-Mini cannot take a thinking budget of 0: with 0 it wrote its template's own tokens instead of an answer,
     /// and with thinking switched off in its template it still thinks (WinAIMagic ac60420, RTX 5060 Ti). A small budget
@@ -681,7 +683,7 @@ final class ChatClient: ObservableObject {
             // "Reasoning Effort" from the start of the system prompt and the old thoughts, so the engine read the whole
             // conversation again after every task (52,232 tokens, 383 s). Thinking is stopped by the budget instead,
             // which does not change the prompt (checked with /apply-template).
-            "chat_template_kwargs": Self.templateKwargs(qwen: isQwen),
+            "chat_template_kwargs": Self.templateKwargs(qwen: isQwen, qwen4: isQwen4),
         ]
         Self.noThinking(&body, family: currentModel()?.family)
         // the same tools as the conversation, so its start stays the same for the engine; it must only write here
@@ -1102,14 +1104,18 @@ final class ChatClient: ObservableObject {
     /// What the chat template is rendered with, the same for every request about a conversation (its answers and the
     /// lessons after them): these change the start of the prompt (DeepSeek writes "Reasoning Effort" into the system
     /// part and drops old thoughts without thinking), and then the engine reads the whole conversation again.
-    static func templateKwargs(qwen: Bool = false) -> [String: Any] {
+    static func templateKwargs(qwen: Bool = false, qwen4: Bool = false) -> [String: Any] {
+        let s = Settings.shared
         // Qwen's template knows low, medium, high/xhigh only: "max" (Maximaal) stopped every request with a template error
-        let effort = qwen && Settings.shared.reasoningEffort == "max" ? "high" : Settings.shared.reasoningEffort
-        var kwargs: [String: Any] = ["enable_thinking": Settings.shared.thinking, "reasoning_effort": effort]
+        var effort = qwen && s.reasoningEffort == "max" ? "high" : s.reasoningEffort
+        // Qwen4's knows xhigh, high, low and off only, and stops on any other effort, and on an effort beside thinking off
+        // ("Conflicting thinking settings"). Its own default is high, which Gemiddeld becomes; Maximaal is its xhigh.
+        if qwen4 { effort = !s.thinking ? "off" : ["low": "low", "max": "xhigh"][s.reasoningEffort] ?? "high" }
+        var kwargs: [String: Any] = ["enable_thinking": s.thinking, "reasoning_effort": effort]
         // the thinking of the steps since the last question goes back (reasoning_content), that of earlier questions not:
         // Qwen3.8's template keeps all of it by default, which made a conversation grow three times as fast (measured with
         // Qwen3.8-Flash-Next: 2,217 against 729 tokens after three questions). Qwen's card names this for agents.
-        if qwen { kwargs["preserve_thinking"] = false }
+        if qwen || qwen4 { kwargs["preserve_thinking"] = false }
         return kwargs
     }
 
@@ -1126,7 +1132,7 @@ final class ChatClient: ObservableObject {
             "top_p": 1.0,
             "max_tokens": maxAnswerTokens,
             // enable_thinking is understood by both templates (DeepSeek maps it to thinking_mode)
-            "chat_template_kwargs": Self.templateKwargs(qwen: isQwen),
+            "chat_template_kwargs": Self.templateKwargs(qwen: isQwen, qwen4: isQwen4),
         ]
         // without a limit a model can keep doubting on a hard question and never get to its answer
         // off means off: GLM's template ignores enable_thinking and always opens with <think>

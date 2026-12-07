@@ -5,6 +5,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$ROOT/third_party/llama.cpp"
 COMMIT="$(cat "$ROOT/patches/LLAMA_CPP_COMMIT")"
+# the release number of that commit: the clone is shallow, so the engine would count 1 commit and report "build 1"
+BUILD="$(cat "$ROOT/patches/LLAMA_CPP_BUILD")"
 
 command -v cmake >/dev/null || { echo "cmake ontbreekt: brew install cmake"; exit 1; }
 xcrun --find metal >/dev/null 2>&1 || echo "let op: Metal-compiler niet gevonden; de shaders worden runtime gecompileerd"
@@ -34,7 +36,8 @@ done
 # the engine needs no HTTPS (the app downloads models with curl)
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
   -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DGGML_NATIVE=OFF -DGGML_RPC=ON \
-  -DBUILD_SHARED_LIBS=OFF -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_TESTS=OFF
+  -DBUILD_SHARED_LIBS=OFF -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_TESTS=OFF \
+  -DLLAMA_BUILD_NUMBER="$BUILD" -DLLAMA_BUILD_COMMIT="${COMMIT:0:7}"
 cmake --build build -j "$(sysctl -n hw.ncpu)" --target llama-server llama-bench llama-cli llama-perplexity ggml-rpc-server
 
 # every binary may only use libraries that come with macOS, or it fails on another Mac

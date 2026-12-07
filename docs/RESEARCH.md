@@ -1481,3 +1481,28 @@ Expert streaming was not measured.
 
 Not measured: a Mac with less than 128 GB, context above 64K, several chats at once, Documents or images beside it with this
 model, `--expert-memory`, Splash 1.7.5.
+
+## 37. Patch 0003 (Qwen4) checked on an M4 Max (2026-12-07, WinAIMagic 6afe5fa)
+
+WinAIMagic added `0003-qwen4.patch`: the engine part of upstream `74e7f4465`, which b12828 does not have. It changes the
+pre-tokenizer list, the Qwen3 parser (Qwen4's compact `<think></think>` and its tool role) and `src/models/qwen4exp.cpp`,
+which is also Qwen3.8-Flash-Next's architecture. So two models that were already on this Mac were checked with the new engine
+before taking it over. Machine: MacBook Pro **M4 Max, 128 GB**, macOS 27 (the first measurements on this Mac; the other
+sections are the M3 Max). `llama-server` with `-ngl 99 -c 16384 --jinja`, no MTP, temperature 0.6, one run each:
+
+| | Thinking medium | Thinking high | Thinking off | Tool call |
+|---|---|---|---|---|
+| Qwen3.6-35B-A3B Heretic Q4 | 106.6 tok/s, thinking apart | 107.9 tok/s | 104.3 tok/s, no thinking | `get_weather({"city":"Utrecht"})` |
+| Qwen3.8-Flash-Next Q4 | 42.4 tok/s, thinking apart | 43.2 tok/s | 42.7 tok/s, no thinking | `get_weather({"city":"Utrecht"})` |
+
+Every answer was the right one ("Canberra", in Dutch). The thinking came back in `reasoning_content`, not in the answer. The
+speeds are a short answer each and were not compared with the engine before the patch (that binary was rebuilt), so they
+only show that nothing broke.
+
+Qwen4's own chat template (`tokenizer-compat/chat_template.jinja` of Qwen/Qwen4-35B-A3B) was read here: it accepts the
+efforts xhigh, high and low, and off; it stops on any other effort, on `enable_thinking=true` with off, and on
+`enable_thinking=false` with an effort other than off. Without an effort it takes high, and with thinking off it takes off.
+So the app sends Qwen4: Laag low, Gemiddeld and Hoog high, Maximaal xhigh, thinking off "off"; requests that send only
+`enable_thinking` and no effort (the summary, Documents, images, the benchmark) need nothing.
+
+Not measured: Qwen4-35B-A3B itself on a Mac (a 37 GB download), MTP and Splash with Qwen4.

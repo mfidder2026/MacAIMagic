@@ -86,7 +86,7 @@ final class GGUFIndexTests: XCTestCase {
 final class CatalogTests: XCTestCase {
     func testCatalogLoads() throws {
         let c = ModelCatalog.shared
-        XCTAssertEqual(c.models.count, 11)
+        XCTAssertEqual(c.models.count, 12)
         for m in c.models {
             XCTAssertFalse(m.files.isEmpty)
             // Ling-3.0-tiny reads no pictures: its makers publish no vision files
@@ -104,7 +104,7 @@ final class CatalogTests: XCTestCase {
     /// The names the user sees are our own: the model name starts with the base model, files are named after the id.
     func testNamesAreOurOwn() {
         for m in ModelCatalog.shared.models {
-            XCTAssertTrue(["DeepSeek-V4.1-Flash", "GLM-5.3-Flash", "Qwen3.8-Flash-Next", "Qwen3.8-27B", "Qwen3.6-35B-A3B", "Inkling-2-Mini", "Ministral-3-8B", "Ling-3.0-tiny"].contains { m.name.hasPrefix($0) }, m.name)
+            XCTAssertTrue(["DeepSeek-V4.1-Flash", "GLM-5.3-Flash", "Qwen3.8-Flash-Next", "Qwen3.8-27B", "Qwen4-35B-A3B", "Qwen3.6-35B-A3B", "Inkling-2-Mini", "Ministral-3-8B", "Ling-3.0-tiny"].contains { m.name.hasPrefix($0) }, m.name)
             XCTAssertTrue(m.files.allSatisfy { $0.local.hasPrefix(m.id) })
         }
     }

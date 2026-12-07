@@ -178,11 +178,17 @@ final class SystemCheck: ObservableObject {
             ?? models.filter { MemoryPlanner.fit($0, physical: physical) == .streams }.min { $0.totalSize < $1.totalSize }
     }
 
-    /// "llama.cpp <version>" when the engine runs, nil when it does not start.
+    /// The engine's version when it runs (see versionText), nil when it does not start.
     private static func version(_ bin: URL) async -> String? {
         guard let r = await run(bin.path, ["--version"]), r.status == 0 else { return nil }
-        let line = r.output.split(separator: "\n").first { $0.hasPrefix("version") }.map(String.init) ?? ""
-        return "llama.cpp " + line.replacingOccurrences(of: "version: ", with: "")
+        return versionText(r.output)
+    }
+
+    /// "Eigen engine <version>" from the output of `--version`: the release and commit under the app's own name for the
+    /// engine (beside Splash), since the upstream name stays out of the app.
+    nonisolated static func versionText(_ output: String) -> String {
+        let line = output.split(separator: "\n").first { $0.hasPrefix("version") }.map(String.init) ?? ""
+        return L("Eigen engine") + " " + line.replacingOccurrences(of: "version: ", with: "").trimmingCharacters(in: .whitespaces)
     }
 
     /// Removes the quarantine mark from the app when it has one; true when it did.

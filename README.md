@@ -23,6 +23,7 @@ from Claude Code).
 | **GLM-5.3-Flash Q4**: 4 bit | 201 GB | ~95 GB of experts cached on the GPU, the rest read from the SSD | **5–6 tok/s** | ~70–100 tok/s |
 | **DeepSeek-V4.1-Flash Q4**: 4 bit, close to the original FP4 experts | 460 GB | ~95 GB of experts cached on the GPU, the rest read from the SSD | **7–8.5 tok/s** | ~65–95 tok/s |
 | **Qwen3.8-27B Q8**: 27B, all weights active, 8 bit, close to the original, MTP; a choice for programming³ | 31 GB | fits (29 GB) | **8–11 tok/s, 16–24 with MTP** (75 changing code) | – |
+| **Qwen4-35B-A3B Q4**: 35B MoE, 3B active, 4 bit, an MTP layer of its own, reads images; new, not recommended until it has run on a Mac⁴ | 36 GB | fits from 48 GB (25 GB) | not measured on a Mac yet | – |
 | **Qwen3.6-35B-A3B Q4**: 35B MoE, 3B active, 4 bit, MTP; the model for a Mac with 32 GB | 23 GB | fits (23 GB) | **64–72 tok/s, 73–97 with MTP** (307 changing code) | ~180 tok/s (short prompt) |
 | **Qwen3.6-35B-A3B Heretic Q4**: the same model without refusals ([Heretic](https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved-GGUF)), 4 bit, MTP | 22 GB | fits (22 GB) | **79–108 tok/s with MTP** (299 changing code)¹ | ~1,180 tok/s¹ |
 | **Inkling-2-Mini Q4**: 26B MoE, about 5B active (layers 6–17 run three times per token), 4 bit, reads images; by Thinking Machines | 18 GB | fits (18 GB) | **33 tok/s**, 50 changing code | – |
@@ -34,6 +35,9 @@ from Claude Code).
 8 GB Mac runs it, the M3 Max wrote 39.5 tok/s; a real 8 GB Mac has not been measured.
 ³ Against the Q8 on the same text (llama.cpp docs, 20 × 512 tokens), a 4-bit version (unsloth
 UD-Q4_K_XL, 18 GB, 14–16 tok/s) picked the same next token 96.2% of the time, mean KL divergence 0.010.
+⁴ 11.5 GB of the download are per-layer embeddings that stay on the SSD: the engine reads the few rows a token needs. On a
+32 GB Mac it misses fitting whole by 1.3 GB and streams. WinAIMagic measured it on a PC processor only; none of those
+numbers is a Mac's.
 
 Measured on a MacBook Pro **M3 Max, 128 GB**, macOS 27, with 64K context, vision on, and the default macOS GPU memory
 limit. *Writing* is decode speed. *Prompt reading* is prefill speed on a 2,500-token prompt. The MTP ranges go from
@@ -425,7 +429,7 @@ the settings.
 ## How it works
 
 **Engine.** [llama.cpp](https://github.com/ggml-org/llama.cpp), pinned to release `b12828` (commit `2881150`), which supports
-`deepseek41`, `glm5-next`, `qwen4exp` (Qwen3.8-Flash-Next) and `inkling2_loop` (Inkling-2-Mini) natively, built with Metal. MacAIMagic adds two patches:
+`deepseek41`, `glm5-next`, `qwen4exp` (Qwen3.8-Flash-Next) and `inkling2_loop` (Inkling-2-Mini) natively, built with Metal. MacAIMagic adds three patches:
 
 [`patches/0001-deepseek41-split-engram.patch`](patches/0001-deepseek41-split-engram.patch) lets it load DeepSeek GGUFs that
 store the Engram n-gram tables differently:
@@ -447,6 +451,10 @@ through page faults on one thread, at 0.8 GB/s. The patch:
   guesses that are not cached while the GPU computes (half of the misses are read ahead this way);
 - saves which experts are in the cache when the engine stops, and loads them back at the next start, so the first answer
   is as fast as the later ones.
+
+[`patches/0003-qwen4.patch`](patches/0003-qwen4.patch) (from WinAIMagic) is the engine part of upstream `74e7f4465`
+("model: qwen4"), which `b12828` does not have: Qwen4's pre-tokenizer (without it the engine stops on "qwen4"), its compact
+`<think></think>` and its tool role. Drop it when the engine moves past that commit.
 
 **Memory plan.** The app reads the GGUF headers and decides where each part goes:
 
@@ -498,6 +506,7 @@ MacAIMagic is MIT-licensed (see [LICENSE](LICENSE)). It builds on:
 - [GLM-5.3-Flash](https://huggingface.co/zai-org/GLM-5.3-Flash) (MIT), by Z.ai
 - [Qwen3.8-Flash-Next](https://huggingface.co/Qwen/Qwen3.8-Flash-Next), by Qwen (its own license, see the model page)
 - [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) (Apache 2.0), by Qwen, quantized by unsloth
+- [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) (Apache 2.0), by Qwen, quantized by unsloth
 - [Inkling-2-Mini](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF) (Apache 2.0), by Thinking Machines, quantized by Unsloth
 - [Ministral-3-8B](https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF) (Apache 2.0), by Mistral AI
 - [Ling-3.0-tiny](https://huggingface.co/bartowski/Ling-3.0-tiny-GGUF) (MIT), by inclusionAI, quantized by bartowski
