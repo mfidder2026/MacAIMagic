@@ -13,6 +13,10 @@ Check the download: `shasum -a 256 -c MacAIMagic-1.14.21-macOS-arm64.zip.sha256`
 
 Runs on every Apple Silicon Mac (M1 and later) with macOS 14 or later. Every model runs: what does not fit in memory streams from the SSD, and the app recommends the one that fits (32 GB: Qwen3.6-35B-A3B, 16 GB: Ministral-3-8B, 8 GB: Ling-3.0-tiny). As a cluster helper any amount of memory helps.
 
+Not released yet (on `main` after 1.14.21; the next release takes 1.14.22 or higher):
+- **Typing while the model works**, as in Claude. Enter puts the message above the input field, and it goes to the model by itself as soon as the current step is done (the command or files it works on), or as the next question when the model was only writing its answer. **Nu sturen** stops the model and sends it at once, **✕** puts it back in the input field, and after **Stop** it comes back there too. While you type, Return and Escape no longer answer an approval card: that is now a click on Toestaan or Weigeren.
+- **The chat no longer jumps while the model writes with the files beside it.** The line above the chat (model, folder, context, speed) was too narrow then: the model's name went one letter per line, and the line grew and shrank with every speed it showed. It now stays one line and leaves out the speed graph when there is no room. And an answer longer than 12,000 characters, which shows its start and end, no longer grows and shrinks a line several times a second while it is written.
+
 New in 1.14.21 (the same number as WinAIMagic; there is no 1.14.20 for the Mac):
 - **New model: Qwen4-35B-A3B Q4** (36 GB download, 25 GB in memory, Apache 2.0, by Qwen): a MoE of 35B with 3B active per token, with its own MTP layer, and it reads images. It is a choice in Modellen, not the recommendation. It fits whole in memory from 48 GB; 11.5 GB of the download stay on the SSD and are read a few rows at a time. Measured on an **M4 Max** with 128 GB (not the M3 Max of the earlier notes), tokens per second, without guessing ahead → with MTP and repeated text (the app's setting):
 
@@ -24,8 +28,6 @@ New in 1.14.21 (the same number as WinAIMagic; there is no 1.14.20 for the Mac):
 - **Thinking levels for Qwen4**: its template knows only low, high, xhigh and off, and refused "medium" with an error. Laag sends low, Gemiddeld and Hoog high, Maximaal xhigh, and thinking off sends off.
 - **The engine gets a Qwen4 patch** (from WinAIMagic). Qwen3.6 and Qwen3.8-Flash-Next were checked with it: same answers, thinking kept apart, tool calls.
 - **The system check shows the engine's own release** ("Eigen engine 1.1.0-dev (build 12828, commit 2881150)"); before, it said "build 1".
-- **Typing while the model works**, as in Claude. Enter puts the message above the input field, and it goes to the model by itself as soon as the current step is done (the command or files it works on), or as the next question when the model was only writing its answer. **Nu sturen** stops the model and sends it at once, **✕** puts it back in the input field, and after **Stop** it comes back there too. While you type, Return and Escape no longer answer an approval card: that is now a click on Toestaan or Weigeren.
-- **The chat no longer jumps while the model writes with the files beside it.** The line above the chat (model, folder, context, speed) was too narrow then: the model's name went one letter per line, and the line grew and shrank with every speed it showed. It now stays one line and leaves out the speed graph when there is no room. And an answer longer than 12,000 characters, which shows its start and end, no longer grows and shrinks a line several times a second while it is written.
 - Not measured: Qwen4 on a Mac with less than 128 GB, on Splash (there is no draft for it yet), and beside MTPLX (MTPLX 3, which Qwen4 needs there, is not out).
 
 New in 1.14.19:
