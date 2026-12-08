@@ -24,6 +24,7 @@ New in 1.14.21 (the same number as WinAIMagic; there is no 1.14.20 for the Mac):
 - **Thinking levels for Qwen4**: its template knows only low, high, xhigh and off, and refused "medium" with an error. Laag sends low, Gemiddeld and Hoog high, Maximaal xhigh, and thinking off sends off.
 - **The engine gets a Qwen4 patch** (from WinAIMagic). Qwen3.6 and Qwen3.8-Flash-Next were checked with it: same answers, thinking kept apart, tool calls.
 - **The system check shows the engine's own release** ("Eigen engine 1.1.0-dev (build 12828, commit 2881150)"); before, it said "build 1".
+- **The chat no longer jumps while the model writes with the files beside it.** The line above the chat (model, folder, context, speed) was too narrow then: the model's name went one letter per line, and the line grew and shrank with every speed it showed. It now stays one line and leaves out the speed graph when there is no room. And an answer longer than 12,000 characters, which shows its start and end, no longer grows and shrinks a line several times a second while it is written.
 - Not measured: Qwen4 on a Mac with less than 128 GB, on Splash (there is no draft for it yet), and beside MTPLX (MTPLX 3, which Qwen4 needs there, is not out).
 
 New in 1.14.19:

@@ -50,6 +50,22 @@ final class LongMessageViewTests: XCTestCase {
         XCTAssertLessThanOrEqual(f.head.count + f.tail.count, 8000)
     }
 
+    /// While the model writes a long text, the start of its shown end stays put: it moved a line with every line that
+    /// came in, and the chat jumped several times a second (seen on the M4 Max, 2026-12-08).
+    func testTheEndOfAGrowingTextDoesNotMoveWithEveryLine() throws {
+        var text = (1...600).map { "regel \($0) van het gedicht" }.joined(separator: "\n")
+        var starts: [String] = []
+        for i in 601...640 {
+            text += "\nregel \(i) van het gedicht"
+            let f = try XCTUnwrap(MessageRow.folded(text))
+            starts.append(String(f.tail.prefix { $0 != "\n" }))
+            XCTAssertTrue(f.tail.hasSuffix("regel \(i) van het gedicht"))
+            XCTAssertLessThanOrEqual(f.head.count + f.tail.count, 8000)
+        }
+        // 40 lines of about 27 characters: the end's first line changes once or twice, not 40 times
+        XCTAssertLessThanOrEqual(Set(starts).count, 3)
+    }
+
     func testAnOrdinaryAnswerIsNotFolded() {
         XCTAssertNil(MessageRow.folded(String(repeating: "x", count: 5000)))
     }

@@ -226,7 +226,7 @@ private struct ContextMeter: View {
             HStack(spacing: 6) {
                 if chat.compacting || chat.learning { ProgressView().controlSize(.mini) }
                 Text(chat.compacting ? L("Samenvatten…") : chat.learning ? L("Noteert wat het geleerd heeft…") : "\(Self.short(used)) / \(Self.short(limit))")
-                    .font(.caption.monospacedDigit().weight(.semibold))
+                    .font(.caption.monospacedDigit().weight(.semibold)).lineLimit(1)
                 Capsule().fill(.white.opacity(0.12)).frame(width: 46, height: 5)
                     .overlay(alignment: .leading) { Capsule().fill(color).frame(width: 46 * share, height: 5) }
             }
@@ -350,25 +350,40 @@ private struct LiveStrip: View {
             HStack(spacing: 6) {
                 // the dot says whether the model is loaded, like the status at the top
                 Circle().fill(Theme.status(engine.state)).frame(width: 9, height: 9)
-                Text(m?.name ?? L("Geen model")).font(.callout.weight(.semibold))
+                Text(m?.name ?? L("Geen model")).font(.callout.weight(.semibold)).lineLimit(1).truncationMode(.tail)
             }
             .help(Theme.statusText(engine.state))
             .padding(.horizontal, 10).padding(.vertical, 5)
             .background(Theme.glass, in: Capsule())
             WorkspaceChip()
-            Spacer()
-            ContextMeter()
+            Spacer(minLength: 0)
+            ContextMeter().layoutPriority(2)
             if chat.busy || (metrics.current?.tokensPerSec ?? 0) > 0 {
-                Sparkline(values: metrics.samples.suffix(60).map(\.tokensPerSec))
-                    .frame(width: 160, height: 22)
-                Text(String(format: "%.1f tok/s", metrics.current?.tokensPerSec ?? 0))
-                    .font(.system(.callout, design: .rounded).monospacedDigit().weight(.semibold))
-                    .foregroundStyle(Theme.cool)
-                    .contentTransition(.numericText()).animation(.snappy, value: metrics.current?.tokensPerSec ?? 0)
+                // One line, whatever the width: with the files beside the chat the line was too narrow for the graph,
+                // the model's name went one letter per line, and the line grew and shrank with every speed it showed,
+                // so the chat below it jumped. Now the graph goes first, then the speed, when there is no room.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { sparkline; speed }
+                    speed
+                    Color.clear.frame(width: 0, height: 0)
+                }
+                .layoutPriority(1)
             }
         }
         .padding(.horizontal, 20).padding(.vertical, 8)
         .animation(.easeInOut, value: chat.busy)
+    }
+
+    private var sparkline: some View {
+        Sparkline(values: metrics.samples.suffix(60).map(\.tokensPerSec)).frame(width: 160, height: 22)
+    }
+
+    private var speed: some View {
+        Text(String(format: "%.1f tok/s", metrics.current?.tokensPerSec ?? 0))
+            .font(.system(.callout, design: .rounded).monospacedDigit().weight(.semibold))
+            .foregroundStyle(Theme.cool)
+            .lineLimit(1).fixedSize()
+            .contentTransition(.numericText()).animation(.snappy, value: metrics.current?.tokensPerSec ?? 0)
     }
 }
 
@@ -542,11 +557,15 @@ struct MessageRow: View {
     let streaming: Bool
 
     /// A very long text as its start and its end, cut at line ends; nil when it is short enough to show whole.
-    nonisolated static func folded(_ text: String, above: Int = 12_000, keep: Int = 4000) -> (head: String, hidden: Int, tail: String)? {
+    /// The end starts at a multiple of `step` characters: while the model writes, that start stays put for `step`
+    /// characters. When it moved with every character, a line left the top of the end each time one came at the bottom,
+    /// and the answer grew and shrank a line several times a second, which made the chat jump.
+    nonisolated static func folded(_ text: String, above: Int = 12_000, keep: Int = 4000, step: Int = 1000) -> (head: String, hidden: Int, tail: String)? {
         guard text.count > above else { return nil }
         var head = String(text.prefix(keep))
         if let nl = head.lastIndex(of: "\n") { head = String(head[..<nl]) }
-        var tail = String(text.suffix(keep))
+        let start = (text.count - keep + step - 1) / step * step
+        var tail = String(text.suffix(text.count - start))
         if let nl = tail.firstIndex(of: "\n") { tail = String(tail[tail.index(after: nl)...]) }
         return (head, text.count - head.count - tail.count, tail)
     }
