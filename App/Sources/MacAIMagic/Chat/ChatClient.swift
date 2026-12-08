@@ -150,10 +150,67 @@ final class ChatClient: ObservableObject {
         return text.split(separator: "\n").contains { $0.hasPrefix(result) || $0.hasPrefix(user) }
     }
 
-    /// Stops this conversation's run; the others go on.
+    /// Stops this conversation's run; the others go on. What the user typed meanwhile stays in `queued`: the input
+    /// field takes it back.
     func stop(_ id: Conversation.ID) {
+        sendingNow.remove(id)
         tasks[id]?.cancel()
         if let a = approvals[id] { answer(a, allow: false) }
+    }
+
+    /// A message the user typed while the model was at work.
+    struct Queued: Identifiable {
+        let id = UUID()
+        var text: String
+        var attachments: [Attachment]
+    }
+
+    /// What the user typed while the model worked, as in Claude: it goes to the model with the next step (once the
+    /// command or file it works on now is done), or as the next question when the answer is done.
+    @Published private(set) var queued: [Conversation.ID: [Queued]] = [:]
+    /// Runs stopped by "Nu sturen": what waits goes as soon as they have stopped.
+    private var sendingNow: Set<Conversation.ID> = []
+
+    func queue(text: String, attachments: [Attachment], in id: Conversation.ID) {
+        queued[id, default: []].append(Queued(text: text, attachments: attachments))
+    }
+
+    /// Everything waiting for a conversation, out of the queue.
+    func takeQueued(_ id: Conversation.ID) -> [Queued] { queued.removeValue(forKey: id) ?? [] }
+
+    /// One waiting message out of the queue (back to the input field).
+    func unqueue(_ item: Queued.ID, in id: Conversation.ID) -> Queued? {
+        guard let i = queued[id]?.firstIndex(where: { $0.id == item }) else { return nil }
+        let q = queued[id]?.remove(at: i)
+        if queued[id]?.isEmpty == true { queued[id] = nil }
+        return q
+    }
+
+    /// "Nu sturen": the model stops where it is, and what waits goes at once.
+    func sendNow(_ id: Conversation.ID) {
+        guard running.contains(id), queued[id]?.isEmpty == false else { return }
+        sendingNow.insert(id)
+        tasks[id]?.cancel()
+        if let a = approvals[id] { answer(a, allow: false) }
+    }
+
+    /// Waiting messages as one question of the user (two questions in a row break the chat template of some models).
+    nonisolated static func joined(_ waiting: [Queued]) -> (text: String, attachments: [Attachment]) {
+        (waiting.map(\.text).filter { !$0.isEmpty }.joined(separator: "\n\n"), waiting.flatMap(\.attachments))
+    }
+
+    /// What the user typed meanwhile goes into the conversation as their question. False when nothing waits.
+    @discardableResult private func deliverQueued(_ id: Conversation.ID, store: ConversationStore) -> Bool {
+        let waiting = takeQueued(id)
+        guard !waiting.isEmpty else { return false }
+        let (text, attachments) = Self.joined(waiting)
+        store.update(id) { c in
+            // the app's own nudge just before it gives way: two questions in a row break some chat templates
+            if let last = c.messages.last, last.role == .user, last.automatic == true, last.attachments.isEmpty { c.messages.removeLast() }
+            c.messages.append(ChatMessage(role: .user, text: text, attachments: attachments))
+        }
+        onSend?(id)
+        return true
     }
 
     func stopAll() { for id in Array(running) { stop(id) } }
@@ -177,6 +234,10 @@ final class ChatClient: ObservableObject {
             await WorkspaceTools.$current.withValue(folder) {
                 await Self.$runConversation.withValue(conversation) {
                     await run(conversation, store: store, baseURL: baseURL)
+                    // typed while the last words were written: the next question, in the same run
+                    while !Task.isCancelled, deliverQueued(conversation, store: store) {
+                        await run(conversation, store: store, baseURL: baseURL)
+                    }
                     await learn(conversation, store: store, baseURL: baseURL)
                 }
             }
@@ -190,6 +251,13 @@ final class ChatClient: ObservableObject {
             loaded[conversation] = nil
             store.save()
             onFinished?(conversation)
+            // "Nu sturen": the model has stopped, what the user typed goes now
+            if sendingNow.remove(conversation) != nil {
+                let (text, attachments) = Self.joined(takeQueued(conversation))
+                if !text.isEmpty || !attachments.isEmpty {
+                    send(text: text, attachments: attachments, in: conversation, store: store, baseURL: baseURL)
+                }
+            }
         }
     }
 
@@ -236,6 +304,8 @@ final class ChatClient: ObservableObject {
         // "ga door" on work that is under way: the plan was made, so even the first round only takes the next step
         let goingOn = store.conversations.first(where: { $0.id == id }).map(Self.isGoOn) ?? false
         for turn in 0..<maxToolRounds {
+            // typed by the user during the last step: the model reads it now, with that step's results
+            if turn > 0 { deliverQueued(id, store: store) }
             // the last round is complete here (its results, a picture it looked at): on disk before the next one starts
             store.saveOnTheWay()
             if let used = store.conversations.first(where: { $0.id == id })?.contextTokens,
@@ -300,6 +370,8 @@ final class ChatClient: ObservableObject {
                     }
                     return
                 }
+                // the user said something meanwhile: that goes instead of the app's nudge
+                if deliverQueued(id, store: store) { nudges = 0; continue }
                 guard nudges < Self.maxNudges else {
                     // it keeps stopping: say so, instead of just falling silent
                     store.update(id) { c in

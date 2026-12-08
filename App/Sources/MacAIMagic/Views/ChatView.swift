@@ -90,7 +90,7 @@ struct ChatView: View {
             if let steps = conversation?.steps, !steps.isEmpty {
                 StepsCard(steps: steps, busy: chat.isBusy(conversationID))
             }
-            if let a = chat.approvals[conversationID] { ApprovalCard(approval: a) }
+            if let a = chat.approvals[conversationID] { ApprovalCard(approval: a, typing: !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
             // right above the input field, as wide as it: it is about what happens when you send
             if !engine.state.isRunning { EngineBanner(fast: app.documentEngines.fast) }
             Composer(conversationID: conversationID, text: $draft)
@@ -1121,6 +1121,8 @@ struct ActivityRow: View {
 /// "May the model write this file / run this command?"
 private struct ApprovalCard: View {
     let approval: ChatClient.Approval
+    /// The user types a message below the card.
+    var typing = false
     @EnvironmentObject var chat: ChatClient
     @State private var contentHeight: CGFloat = 0
 
@@ -1193,14 +1195,17 @@ private struct ApprovalCard: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             HStack {
+                // Return and Escape answer the card only while nothing is typed below it: a message typed while the
+                // model waits (it goes with the next step) must not allow or refuse the step with its Return
                 Button(L("Weigeren"), role: .cancel) { chat.answer(approval, allow: false) }
-                    .keyboardShortcut(.escape, modifiers: [])
+                    .keyboardShortcut(typing ? nil : KeyboardShortcut(.escape, modifiers: []))
                 Spacer()
                 if !approval.admin && !approval.everyTime {
                     Button(L("Altijd in dit gesprek")) { chat.answer(approval, allow: true, always: true) }
                 }
                 Button { chat.answer(approval, allow: true) } label: { Label(L("Toestaan"), systemImage: "checkmark") }
-                    .buttonStyle(.borderedProminent).tint(approval.warnings.isEmpty ? Theme.amber : .red).keyboardShortcut(.return, modifiers: [])
+                    .buttonStyle(.borderedProminent).tint(approval.warnings.isEmpty ? Theme.amber : .red)
+                    .keyboardShortcut(typing ? nil : KeyboardShortcut(.return, modifiers: []))
             }
         }
         .padding(14)

@@ -1133,5 +1133,11 @@
  "uit": "désactivé",
  "Modelnaam (Splash neemt alleen deze aan, of geen)": "Nom du modèle (Splash n'accepte que celui-ci, ou aucun)",
  "35B MoE · 3B actief · 4 bit · 25 GB in het geheugen · nieuw, kijkt ook naar afbeeldingen": "35B MoE · 3B actifs · 4 bits · 25 Go en mémoire · nouveau, regarde aussi les images",
- "Eigen engine": "Moteur de l'app"
+ "Eigen engine": "Moteur de l'app",
+ "Gaat naar het model zodra de huidige stap klaar is.": "Part vers le modèle dès que l'étape en cours est terminée.",
+ "Nu sturen": "Envoyer maintenant",
+ "Onderbreek het model en stuur dit meteen": "Interrompre le modèle et envoyer ceci tout de suite",
+ "Stuur een aanvulling of correctie…": "Envoyer un ajout ou une correction…",
+ "Terug naar het invoerveld": "Retour dans le champ de saisie",
+ "Zet klaar: gaat naar het model zodra de huidige stap klaar is": "Mettre en attente : part vers le modèle dès que l'étape en cours est terminée"
 }

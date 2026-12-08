@@ -1133,5 +1133,11 @@
  "uit": "off",
  "Modelnaam (Splash neemt alleen deze aan, of geen)": "Model name (Splash accepts only this one, or none)",
  "35B MoE · 3B actief · 4 bit · 25 GB in het geheugen · nieuw, kijkt ook naar afbeeldingen": "35B MoE · 3B active · 4 bit · 25 GB in memory · new, also looks at images",
- "Eigen engine": "App's own engine"
+ "Eigen engine": "App's own engine",
+ "Gaat naar het model zodra de huidige stap klaar is.": "Goes to the model as soon as the current step is done.",
+ "Nu sturen": "Send now",
+ "Onderbreek het model en stuur dit meteen": "Interrupt the model and send this right away",
+ "Stuur een aanvulling of correctie…": "Send an addition or correction…",
+ "Terug naar het invoerveld": "Back to the input field",
+ "Zet klaar: gaat naar het model zodra de huidige stap klaar is": "Queue: goes to the model as soon as the current step is done"
 }

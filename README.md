@@ -168,6 +168,7 @@ that types and reads the C64 screen) is the kind of skill the app lets you add.
 - **Languages**: English, German, French or Dutch, chosen in Settings and at first taken from macOS; the model gets its instructions in the same language.
 - **Context**: a meter at the top of the chat shows how much of the model's context a conversation takes (64K by default, up to 1M for DeepSeek and GLM, 256K for Qwen). At 80% the start of the conversation is summarized by the model and sent as a summary instead (the messages stay visible, with a marker); there is also a button to do it now.
 - **Images**: button, drag and drop, or paste (⌘V, also while typing: screenshots, copied images, image files from the Finder)
+- **Typing while the model works** (as in Claude): Enter puts the message above the input field, and it goes to the model as soon as the current step is done, or as the next question when the answer is done. **Nu sturen** stops the model and sends it at once; ✕ or Stop puts it back in the input field.
 - **Web search**: the model calls `web_search` and `fetch_url` by itself. The app runs them (DuckDuckGo, or Brave Search
   with your own API key) and shows each step and the sources.
 - Conversations are saved locally, and so is **the engine's place in them**: when another conversation, a task or

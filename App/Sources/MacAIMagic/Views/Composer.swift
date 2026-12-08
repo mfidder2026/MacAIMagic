@@ -24,14 +24,17 @@ struct Composer: View {
     /// Stops listening and sends after a pause in speaking.
     @State private var silence: Task<Void, Never>?
 
+    private var hasInput: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty }
+
+    /// While the model works a message can be sent too: it waits (`ChatClient.queued`) and goes with the next step.
     private var canSend: Bool {
         let modelThere = engine.state.isRunning || app.canStart || { if case .starting = engine.state { return true } else { return false } }()
-        return modelThere && !waitingForModel && !chat.isBusy(conversationID)
-            && (!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty)
+        return (modelThere || chat.isBusy(conversationID)) && !waitingForModel && hasInput
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            waiting
             if !attachments.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
@@ -51,7 +54,8 @@ struct Composer: View {
                     }
                 }
             }
-            TextField(L("Vraag \(engine.model?.shortName ?? app.selectedModel?.shortName ?? "DeepSeek") iets…"), text: $text, axis: .vertical)
+            TextField(chat.isBusy(conversationID) ? L("Stuur een aanvulling of correctie…")
+                      : L("Vraag \(engine.model?.shortName ?? app.selectedModel?.shortName ?? "DeepSeek") iets…"), text: $text, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.body)
                 .lineLimit(1...10)
@@ -113,6 +117,11 @@ struct Composer: View {
                     Text(L("Model laden, je vraag gaat daarna vanzelf")).font(.caption).foregroundStyle(.secondary)
                 }
                 if chat.isBusy(conversationID) {
+                    if hasInput {
+                        Button(action: send) { Image(systemName: "arrow.up.circle.fill").font(.title2) }
+                            .buttonStyle(.plain).foregroundStyle(Theme.accent).keyboardShortcut(.return, modifiers: .command)
+                            .help(L("Zet klaar: gaat naar het model zodra de huidige stap klaar is"))
+                    }
                     Button { chat.stop(conversationID) } label: { Image(systemName: "stop.circle.fill").font(.title2) }
                         .buttonStyle(.plain).help(L("Stop"))
                 } else {
@@ -151,13 +160,65 @@ struct Composer: View {
                 if let a = ImageAttachment.make(from: url) { attachments.append(a) }
             }
         }
-        .onAppear { focused = true }
+        .onAppear { focused = true; reclaimQueued() }
+        .onChange(of: chat.isBusy(conversationID)) { _, _ in reclaimQueued() }
+        .onChange(of: conversationID) { _, _ in reclaimQueued() }
+    }
+
+    /// What the user typed while the model works: it waits here until the model takes it, unless they send it now or
+    /// take it back.
+    @ViewBuilder private var waiting: some View {
+        let queued = chat.queued[conversationID] ?? []
+        if !queued.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(queued) { q in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "clock").foregroundStyle(.secondary)
+                        Text(q.text.isEmpty ? L("Afbeelding") : q.text).lineLimit(3).truncationMode(.tail)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if !q.attachments.isEmpty { Image(systemName: "photo").foregroundStyle(.secondary) }
+                        Button {
+                            if let back = chat.unqueue(q.id, in: conversationID) { putBack(back.text, back.attachments) }
+                        } label: { Image(systemName: "xmark") }
+                            .buttonStyle(.plain).foregroundStyle(.secondary).help(L("Terug naar het invoerveld"))
+                    }
+                    .font(.callout)
+                }
+                HStack {
+                    Text(L("Gaat naar het model zodra de huidige stap klaar is.")).font(.caption).foregroundStyle(.tertiary)
+                    Spacer(minLength: 8)
+                    Button(L("Nu sturen")) { chat.sendNow(conversationID) }
+                        .controlSize(.small).help(L("Onderbreek het model en stuur dit meteen"))
+                }
+            }
+            .padding(10)
+            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+        }
+    }
+
+    /// The model stopped without taking what waited (Stop, an error): it goes back into the field, as in Claude.
+    private func reclaimQueued() {
+        guard !chat.isBusy(conversationID) else { return }
+        let back = ChatClient.joined(chat.takeQueued(conversationID))
+        putBack(back.text, back.attachments)
+    }
+
+    private func putBack(_ back: String, _ images: [Attachment]) {
+        text = [back, text].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        attachments = images + attachments
     }
 
     private func send() {
         if voice.listening { voice.stopListening() }
         silence?.cancel()
         guard canSend else { return }
+        if chat.isBusy(conversationID) {
+            // the model is at work: this waits, and goes with its next step
+            chat.queue(text: text.trimmingCharacters(in: .whitespacesAndNewlines), attachments: attachments, in: conversationID)
+            text = ""
+            attachments = []
+            return
+        }
         guard engine.state.isRunning else {
             // load the model first; the question waits in the field and goes as soon as the model is there
             waitingForModel = true

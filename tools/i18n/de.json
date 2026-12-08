@@ -1133,5 +1133,11 @@
  "uit": "aus",
  "Modelnaam (Splash neemt alleen deze aan, of geen)": "Modellname (Splash nimmt nur diesen an, oder keinen)",
  "35B MoE · 3B actief · 4 bit · 25 GB in het geheugen · nieuw, kijkt ook naar afbeeldingen": "35B MoE · 3B aktiv · 4 Bit · 25 GB im Speicher · neu, sieht auch Bilder",
- "Eigen engine": "Eigene Engine"
+ "Eigen engine": "Eigene Engine",
+ "Gaat naar het model zodra de huidige stap klaar is.": "Geht an das Modell, sobald der aktuelle Schritt fertig ist.",
+ "Nu sturen": "Jetzt senden",
+ "Onderbreek het model en stuur dit meteen": "Das Modell unterbrechen und dies sofort senden",
+ "Stuur een aanvulling of correctie…": "Ergänzung oder Korrektur senden…",
+ "Terug naar het invoerveld": "Zurück ins Eingabefeld",
+ "Zet klaar: gaat naar het model zodra de huidige stap klaar is": "Vormerken: geht an das Modell, sobald der aktuelle Schritt fertig ist"
 }
