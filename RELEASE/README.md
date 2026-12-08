@@ -1,6 +1,6 @@
-# MacAIMagic 1.14.19 (macOS, Apple Silicon)
+# MacAIMagic 1.14.21 (macOS, Apple Silicon)
 
-`MacAIMagic-1.14.19-macOS-arm64.zip` contains the app with the engine built in (llama.cpp with Metal and the
+`MacAIMagic-1.14.21-macOS-arm64.zip` contains the app with the engine built in (llama.cpp with Metal and the
 MacAIMagic patches). The models are **not** included: see [Installation](../README.md#installation) for how to download them.
 
 1. Unzip the download and move `MacAIMagic.app` to `/Applications`. The build is signed with a Developer ID and notarized by Apple, so it opens without a warning. Or install from Terminal:
@@ -9,9 +9,22 @@ MacAIMagic patches). The models are **not** included: see [Installation](../READ
    ```
 2. Open **Modellen**, download a model (or choose the folder that holds your models under Modelmap → **Kies map…**), then press **Start**.
 
-Check the download: `shasum -a 256 -c MacAIMagic-1.14.19-macOS-arm64.zip.sha256`
+Check the download: `shasum -a 256 -c MacAIMagic-1.14.21-macOS-arm64.zip.sha256`
 
 Runs on every Apple Silicon Mac (M1 and later) with macOS 14 or later. Every model runs: what does not fit in memory streams from the SSD, and the app recommends the one that fits (32 GB: Qwen3.6-35B-A3B, 16 GB: Ministral-3-8B, 8 GB: Ling-3.0-tiny). As a cluster helper any amount of memory helps.
+
+New in 1.14.21 (the same number as WinAIMagic; there is no 1.14.20 for the Mac):
+- **New model: Qwen4-35B-A3B Q4** (36 GB download, 25 GB in memory, Apache 2.0, by Qwen): a MoE of 35B with 3B active per token, with its own MTP layer, and it reads images. It is a choice in Modellen, not the recommendation. It fits whole in memory from 48 GB; 11.5 GB of the download stay on the SSD and are read a few rows at a time. Measured on an **M4 Max** with 128 GB (not the M3 Max of the earlier notes), tokens per second, without guessing ahead → with MTP and repeated text (the app's setting):
+
+  | Model | Story | Code | Changing code | Explanation | Thinking |
+  |---|---|---|---|---|---|
+  | Qwen4-35B-A3B | 74 → 68 | 73 → 89 | 73 → 279 | 72 → 79 | 72 → 97 |
+
+  In the app's own benchmark on that Mac it wrote 65 tok/s and read prompts at 1,087 tok/s; Qwen3.6-35B-A3B Heretic wrote 89 and read 1,363 there. Thinking, tools, images and English answers were checked. Details: [RESEARCH.md](../docs/RESEARCH.md), section 38.
+- **Thinking levels for Qwen4**: its template knows only low, high, xhigh and off, and refused "medium" with an error. Laag sends low, Gemiddeld and Hoog high, Maximaal xhigh, and thinking off sends off.
+- **The engine gets a Qwen4 patch** (from WinAIMagic). Qwen3.6 and Qwen3.8-Flash-Next were checked with it: same answers, thinking kept apart, tool calls.
+- **The system check shows the engine's own release** ("Eigen engine 1.1.0-dev (build 12828, commit 2881150)"); before, it said "build 1".
+- Not measured: Qwen4 on a Mac with less than 128 GB, on Splash (there is no draft for it yet), and beside MTPLX (MTPLX 3, which Qwen4 needs there, is not out).
 
 New in 1.14.19:
 - **Qwen3.8-Flash-Next Q4 runs on Splash too** (on an M3 or newer with macOS 26.4). With Splash installed, a button on its card downloads a draft (1.2 GB), and the model then starts on Splash by itself. It stays on the own engine where it does not fit whole in memory. Measured on the M3 Max 128 GB, tokens per second, own engine → Splash, the mean of four rounds:
