@@ -44,6 +44,7 @@ CONFIGS = {
     "ngram+keep": ["--spec-type", "ngram-mod", "--slot-save-path", os.path.dirname(os.path.abspath(sys.argv[1])), "--ctx-checkpoints", "4"],
     # an MTP head inside the model (GLM): the app's setting
     "builtin-mtp2+ngram": ["--spec-type", "draft-mtp,ngram-mod", "--spec-draft-n-max", "2"],
+    "builtin-mtp2": ["--spec-type", "draft-mtp", "--spec-draft-n-max", "2"],
     "mtp2": ["--spec-type", "draft-mtp", "--model-draft", MTP, "--spec-draft-n-max", "2"],
     "mtp3": ["--spec-type", "draft-mtp", "--model-draft", MTP, "--spec-draft-n-max", "3"],
     "mtp2+ngram": ["--spec-type", "draft-mtp,ngram-mod", "--model-draft", MTP, "--spec-draft-n-max", "2"],

@@ -1505,4 +1505,60 @@ efforts xhigh, high and low, and off; it stops on any other effort, on `enable_t
 So the app sends Qwen4: Laag low, Gemiddeld and Hoog high, Maximaal xhigh, thinking off "off"; requests that send only
 `enable_thinking` and no effort (the summary, Documents, images, the benchmark) need nothing.
 
-Not measured: Qwen4-35B-A3B itself on a Mac (a 37 GB download), MTP and Splash with Qwen4.
+Qwen4-35B-A3B itself: section 38.
+
+## 38. Qwen4-35B-A3B Q4 on an M4 Max (2026-12-08)
+
+The owner asked to measure Qwen4 on this Mac after taking over WinAIMagic 6afe5fa. The catalog's files (unsloth UD-Q4_K_XL,
+two parts, 36.2 GB, and mmproj-F16, 0.9 GB) were downloaded with `tools/download_model.sh`; all three sha256 matched.
+Machine: MacBook Pro **M4 Max, 128 GB**, macOS 27, on mains power, the app not running. Engine: b12828 with patches
+0001-0003, started with the app's arguments (64K context, MTP 2 and ngram-mod, vision on) unless said otherwise.
+
+**The app's own benchmark** (`BenchmarkIntegrationTests`: a 2,500-token prompt, then a Dutch story of 300 tokens at
+temperature 0.7), with Qwen3.6-35B-A3B Heretic in the same run for comparison:
+
+| | Load | Prompt reading | Writing | GPU memory (wired) |
+|---|---|---|---|---|
+| Qwen4-35B-A3B Q4 | 3 s | 1,087 tok/s | **65.4 tok/s** | 32 GB |
+| Qwen3.6-35B-A3B Heretic Q4 | 6 s | 1,363 tok/s | **89.3 tok/s** | 28 GB |
+
+The load times are from a warm cache (the files had just been downloaded and checked); a cold load from the SSD was not
+measured.
+
+**Guessing ahead** (`tools/spec_bench.py`, the five tasks at temperature 0, one run each; `builtin-mtp2` is new in that
+tool: the model's own MTP layer without ngram-mod), tok/s:
+
+| | No guessing | ngram-mod | MTP 2 | MTP 2 + ngram-mod (the app) |
+|---|---|---|---|---|
+| Story | 73.6 | 73.1 | 66.6 | 67.9 |
+| Code | 73.4 | 73.5 | 86.9 | **89.0** |
+| Changing code | 73.2 | 271.1 | 103.6 | **279.4** |
+| Explanation | 72.0 | 74.7 | 76.8 | **78.6** |
+| Thinking | 72.2 | 73.6 | 91.6 | **97.1** |
+
+- MTP accepted 31% of its guesses on the Dutch story (154 of 489), and made it 8% slower; on code 58% (+21%), thinking 69%
+  (+35%), the explanation 47% (+9%). WinAIMagic saw the same on a PC processor (Dutch prose slower with MTP, 36% accepted).
+  The app's setting (MTP with ngram-mod) is the fastest on four of the five tasks.
+- The texts with MTP matched those without on changing code, the explanation and thinking; the story and the code took
+  another near-tie token at some point.
+- The thinking task got the right answer (10:51). The Dutch story has odd words in every configuration, also without
+  guessing ("honderdqtwee treeën", "simple"): that is the model's Dutch at temperature 0, not MTP.
+
+**Through the engine with the app's requests** (`ChatClient.templateKwargs` for Qwen4, Qwen's sampling):
+
+- Thinking low, Gemiddeld and Hoog (high), Maximaal (xhigh) and off all answered "Canberra" in Dutch; thinking took 59, 101,
+  101 and 126 characters, none with off.
+- What the app sent before this take-over, "medium" with thinking on and with thinking off, both gave HTTP 500 ("Unexpected
+  reasoning effort") on this Mac too.
+- A tool call (`get_weather({"city":"Utrecht"})`) and its result used in the answer; the picture's text "ZEPPELIN 4821" and
+  its green triangle read right; an English answer right.
+
+So Qwen4 runs on the Mac. It stays a choice (`recommend: false`): on this Mac it writes about 27% slower than Qwen3.6-35B-A3B
+in the same benchmark, needs 48 GB to fit whole where Qwen3.6 fits on 32 GB, and the answers of the two were not compared
+for quality.
+
+Not measured: a Mac with less than 128 GB, a cold load, contexts above 64K, the KV cache per token (the planner keeps
+36,000 bytes for qwen4exp; WinAIMagic measured 25,600), Splash with Qwen4 (no DFlash2 draft for it; Splash 1.7.4 predates
+it), MTPLX with Qwen4. The owner has an MTPLX build of Qwen4 (`Youssofal/Qwen4-35B-A3B-MTPLX-Optimized-Speed`, MLX 4 bit),
+but MTPLX 2.13.3 on this Mac cannot load it ("Model type qwen4_moe not supported", its mlx_lm 0.31.3 has no Qwen4), and
+our engine reads GGUF only.

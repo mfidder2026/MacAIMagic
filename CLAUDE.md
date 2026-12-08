@@ -27,7 +27,8 @@ Commit on `main` and push: the other machine only sees `main`.
 - `6afe5fa`, adapted: Qwen4-35B-A3B Q4 in the catalog (same files and hashes, vision `qwen4`, not recommended), patch
   `0003-qwen4.patch`, and Qwen4's thinking efforts (low, high, xhigh, off). Its template was read here: it refuses any
   other effort, and one beside thinking off. With the patch, Qwen3.6 Heretic and Qwen3.8-Flash-Next still answer, think
-  apart and call tools on this Mac. Qwen4 itself was not downloaded or run on a Mac (37 GB).
+  apart and call tools on this Mac. Qwen4 itself measured on the M4 Max on 2026-12-08 (RESEARCH §38): 65 tok/s in the
+  app's benchmark, Qwen3.6 Heretic 89; it stays a choice, not the recommendation.
 - `64431fd`, adapted: the system check says "Eigen engine" instead of the upstream name. The Mac's engine said
   "build 1" (a shallow clone), so `patches/LLAMA_CPP_BUILD` gives the release number to the build, as on Windows.
 - `b8caac6`, not needed: `tools/i18n.py` already skips strings inside `\( )`; it finds no missing key.

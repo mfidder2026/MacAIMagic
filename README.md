@@ -23,7 +23,7 @@ from Claude Code).
 | **GLM-5.3-Flash Q4**: 4 bit | 201 GB | ~95 GB of experts cached on the GPU, the rest read from the SSD | **5–6 tok/s** | ~70–100 tok/s |
 | **DeepSeek-V4.1-Flash Q4**: 4 bit, close to the original FP4 experts | 460 GB | ~95 GB of experts cached on the GPU, the rest read from the SSD | **7–8.5 tok/s** | ~65–95 tok/s |
 | **Qwen3.8-27B Q8**: 27B, all weights active, 8 bit, close to the original, MTP; a choice for programming³ | 31 GB | fits (29 GB) | **8–11 tok/s, 16–24 with MTP** (75 changing code) | – |
-| **Qwen4-35B-A3B Q4**: 35B MoE, 3B active, 4 bit, an MTP layer of its own, reads images; new, not recommended until it has run on a Mac⁴ | 36 GB | fits from 48 GB (25 GB) | not measured on a Mac yet | – |
+| **Qwen4-35B-A3B Q4**: 35B MoE, 3B active, 4 bit, an MTP layer of its own, reads images; new, a choice, not the recommendation⁴ | 36 GB | fits from 48 GB (25 GB) | **65 tok/s with MTP**, 73 without (279 changing code)⁴ | ~1,090 tok/s⁴ |
 | **Qwen3.6-35B-A3B Q4**: 35B MoE, 3B active, 4 bit, MTP; the model for a Mac with 32 GB | 23 GB | fits (23 GB) | **64–72 tok/s, 73–97 with MTP** (307 changing code) | ~180 tok/s (short prompt) |
 | **Qwen3.6-35B-A3B Heretic Q4**: the same model without refusals ([Heretic](https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved-GGUF)), 4 bit, MTP | 22 GB | fits (22 GB) | **79–108 tok/s with MTP** (299 changing code)¹ | ~1,180 tok/s¹ |
 | **Inkling-2-Mini Q4**: 26B MoE, about 5B active (layers 6–17 run three times per token), 4 bit, reads images; by Thinking Machines | 18 GB | fits (18 GB) | **33 tok/s**, 50 changing code | – |
@@ -35,9 +35,10 @@ from Claude Code).
 8 GB Mac runs it, the M3 Max wrote 39.5 tok/s; a real 8 GB Mac has not been measured.
 ³ Against the Q8 on the same text (llama.cpp docs, 20 × 512 tokens), a 4-bit version (unsloth
 UD-Q4_K_XL, 18 GB, 14–16 tok/s) picked the same next token 96.2% of the time, mean KL divergence 0.010.
-⁴ 11.5 GB of the download are per-layer embeddings that stay on the SSD: the engine reads the few rows a token needs. On a
-32 GB Mac it misses fitting whole by 1.3 GB and streams. WinAIMagic measured it on a PC processor only; none of those
-numbers is a Mac's.
+⁴ Measured on an **M4 Max** with 128 GB, not the M3 Max of the other rows, with the app's own benchmark (docs/RESEARCH.md
+section 38). On the same Mac and benchmark Qwen3.6-35B-A3B Heretic wrote 89 tok/s and read 1,363 tok/s. MTP makes Qwen4's
+Dutch prose about 8% slower and its code and thinking 21-35% faster. 11.5 GB of the download are per-layer embeddings that
+stay on the SSD: the engine reads the few rows a token needs. On a 32 GB Mac it misses fitting whole by 1.3 GB and streams.
 
 Measured on a MacBook Pro **M3 Max, 128 GB**, macOS 27, with 64K context, vision on, and the default macOS GPU memory
 limit. *Writing* is decode speed. *Prompt reading* is prefill speed on a 2,500-token prompt. The MTP ranges go from
