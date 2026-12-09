@@ -1,6 +1,6 @@
-# MacAIMagic 1.14.21 (macOS, Apple Silicon)
+# MacAIMagic 1.14.22 (macOS, Apple Silicon)
 
-`MacAIMagic-1.14.21-macOS-arm64.zip` contains the app with the engine built in (llama.cpp with Metal and the
+`MacAIMagic-1.14.22-macOS-arm64.zip` contains the app with the engine built in (llama.cpp with Metal and the
 MacAIMagic patches). The models are **not** included: see [Installation](../README.md#installation) for how to download them.
 
 1. Unzip the download and move `MacAIMagic.app` to `/Applications`. The build is signed with a Developer ID and notarized by Apple, so it opens without a warning. Or install from Terminal:
@@ -9,11 +9,11 @@ MacAIMagic patches). The models are **not** included: see [Installation](../READ
    ```
 2. Open **Modellen**, download a model (or choose the folder that holds your models under Modelmap → **Kies map…**), then press **Start**.
 
-Check the download: `shasum -a 256 -c MacAIMagic-1.14.21-macOS-arm64.zip.sha256`
+Check the download: `shasum -a 256 -c MacAIMagic-1.14.22-macOS-arm64.zip.sha256`
 
 Runs on every Apple Silicon Mac (M1 and later) with macOS 14 or later. Every model runs: what does not fit in memory streams from the SSD, and the app recommends the one that fits (32 GB: Qwen3.6-35B-A3B, 16 GB: Ministral-3-8B, 8 GB: Ling-3.0-tiny). As a cluster helper any amount of memory helps.
 
-Not released yet (on `main` after 1.14.21; the next release takes 1.14.22 or higher):
+New in 1.14.22 (WinAIMagic is at 1.14.21; it takes this number when it takes these changes over):
 - **Typing while the model works**, as in Claude. Enter puts the message above the input field, and it goes to the model by itself as soon as the current step is done (the command or files it works on), or as the next question when the model was only writing its answer. **Nu sturen** stops the model and sends it at once, **✕** puts it back in the input field, and after **Stop** it comes back there too. While you type, Return and Escape no longer answer an approval card: that is now a click on Toestaan or Weigeren.
 - **The chat no longer jumps while the model writes with the files beside it.** The line above the chat (model, folder, context, speed) was too narrow then: the model's name went one letter per line, and the line grew and shrank with every speed it showed. It now stays one line and leaves out the speed graph when there is no room. And an answer longer than 12,000 characters, which shows its start and end, no longer grows and shrinks a line several times a second while it is written.
 
