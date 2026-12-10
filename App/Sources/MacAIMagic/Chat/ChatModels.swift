@@ -97,6 +97,13 @@ struct Conversation: Codable, Identifiable, Hashable {
     /// trained). nil: a conversation of a version up to 1.14.13, which sent empty thinking; it stays so, or the first
     /// question after the update would make the engine read the whole conversation again.
     var thinkingKept: Bool? = true
+    /// The Studio: the role this conversation plays ("regisseur" for the director), and for an agent the director's
+    /// conversation and the agent's name (programmeur-1).
+    var studioRole: String? = nil
+    var studioLead: UUID? = nil
+    var studioAgent: String? = nil
+    /// What the director let this agent write (patterns in the project folder); nil: its role's own list.
+    var studioWrites: [String]? = nil
 
     /// A conversation of an older version keeps sending its older looks as text, as that version last did: otherwise
     /// the first question after the update would read the whole conversation again (Qwen3.6, 149K tokens: 11 minutes).

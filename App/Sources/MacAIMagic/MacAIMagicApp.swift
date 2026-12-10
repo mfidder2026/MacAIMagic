@@ -84,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             app?.store.save()
             app?.engine.stopForQuit()
             app?.documentEngines.fast.stop()
+            app?.studio.reviewEngine.stop()
             app?.cluster.stopHelper()
             app?.documents.save()
             MCPManager.shared.stopAll()

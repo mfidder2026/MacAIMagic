@@ -28,6 +28,15 @@ enum WorkspaceNotes {
         return String(text.prefix(maxPromptCharacters / 2)) + "\n…\n" + String(text.suffix(maxPromptCharacters / 2))
     }
 
+    /// What the user wrote, above the lessons: a change there reaches a conversation that is already going.
+    static func userPart(_ text: String) -> String {
+        // the lessons start at the marker, or at their heading when someone wrote them without it
+        let end = text.range(of: marker)?.lowerBound ?? text.range(of: "\n## " + L("Geleerd"))?.lowerBound ?? text.endIndex
+        var part = String(text[..<end]).trimmingCharacters(in: .whitespacesAndNewlines)
+        if part.hasSuffix("## " + L("Geleerd")) { part = String(part.dropLast(("## " + L("Geleerd")).count)) }
+        return part.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     static func modified(in folder: URL) -> Date? {
         (try? FileManager.default.attributesOfItem(atPath: url(in: folder).path))?[.modificationDate] as? Date
     }

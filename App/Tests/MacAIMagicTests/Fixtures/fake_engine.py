@@ -107,6 +107,12 @@ class Handler(BaseHTTPRequestHandler):
             out.append(chunk({"tool_calls": [{"index": 0, "id": f"call_h{builds}", "type": "function",
                                               "function": {"name": "write_file", "arguments": args}}]}))
             out.append(chunk({}, "tool_calls"))
+        elif "STUDIO" in text and builds < 2:
+            # the Studio's director: hands work to an agent, then waits for its report
+            name, args = ("start_agent", {"role": "programmeur", "task": "SCHRIJF"}) if builds == 0 else ("wait_for_agents", {})
+            out.append(chunk({"tool_calls": [{"index": 0, "id": f"call_s{builds}", "type": "function",
+                                              "function": {"name": name, "arguments": json.dumps(args)}}]}))
+            out.append(chunk({}, "tool_calls"))
         elif "DRIE" in text and not after_tool:
             calls = [{"index": i, "id": f"call_d{i}", "type": "function",
                       "function": {"name": "write_file", "arguments": json.dumps({"path": f"d{i}.txt", "content": "x"})}} for i in range(3)]

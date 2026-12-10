@@ -30,8 +30,27 @@ final class ChatClient: ObservableObject {
     /// system prompt would make the engine read the whole conversation again. An edit by the user counts at once.
     /// The store of the conversations that run, for their notes as they were when they began.
     private weak var runStore: ConversationStore?
+    /// The engine a run writes with when it is not the app's own: a Studio agent on the second model. Carried through
+    /// every await of that run, like `runConversation`.
+    struct RunEngine {
+        var model: ModelInfo
+        var seesImages: Bool
+        var contextLimit: Int
+        var gate: ModelGate
+    }
+    @TaskLocal static var runEngine: RunEngine?
+    /// The Studio role a run plays (the director or an agent), carried like `runEngine`.
+    @TaskLocal static var runStudio: StudioRun?
+    /// Starts and waits for the Studio's agents (start_agent, wait_for_agents).
+    weak var studio: StudioHandling?
     /// The engine's context in tokens (set when it starts).
-    var contextLimit = 65_536
+    var contextLimit: Int {
+        get { Self.runEngine?.contextLimit ?? mainContextLimit }
+        set { mainContextLimit = newValue }
+    }
+    private var mainContextLimit = 65_536
+    /// The model gate of the engine this run writes with.
+    var activeGate: ModelGate { Self.runEngine?.gate ?? gate }
     /// At this share of the context the conversation is summarized before the next request.
     static let compactAt = 0.8
     /// One answer may take at most this share of the context: a model that plans aloud for 50,000 tokens fills the
@@ -42,7 +61,11 @@ final class ChatClient: ObservableObject {
     /// a whole 71 KB skill from about 88K.
     var skillLimit: Int { Int(Double(contextLimit) * 0.8) }
     /// The engine runs with vision: the model can look at an image file (view_image).
-    var seesImages = false
+    var seesImages: Bool {
+        get { Self.runEngine?.seesImages ?? mainSeesImages }
+        set { mainSeesImages = newValue }
+    }
+    private var mainSeesImages = false
     /// Gets a token count per streamed delta, for the live speed chart.
     weak var metrics: LiveMetrics?
     /// The engine's keeper of conversation states: whoever gets the model, gets its own place back.
@@ -51,9 +74,11 @@ final class ChatClient: ObservableObject {
     var modelName = "DeepSeek-V4.1-Flash"
     /// The model that answers (the engine's, else the chosen one): its family decides the sampling and what goes back.
     var currentModel: () -> ModelInfo? = { nil }
-    var isQwen: Bool { currentModel()?.family == "qwen" }
+    /// The model this run writes with: a Studio agent's own, else the engine's.
+    var activeModel: ModelInfo? { Self.runEngine?.model ?? currentModel() }
+    var isQwen: Bool { activeModel?.family == "qwen" }
     /// Qwen4 and later: a template of its own, with other thinking efforts than Qwen3.6 and Qwen3.8 (see templateKwargs).
-    var isQwen4: Bool { currentModel().map { $0.family == "qwen" && $0.name.hasPrefix("Qwen4") } ?? false }
+    var isQwen4: Bool { activeModel.map { $0.family == "qwen" && $0.name.hasPrefix("Qwen4") } ?? false }
 
     /// Inkling-2-Mini cannot take a thinking budget of 0: with 0 it wrote its template's own tokens instead of an answer,
     /// and with thinking switched off in its template it still thinks (WinAIMagic ac60420, RTX 5060 Ti). A small budget
@@ -120,6 +145,9 @@ final class ChatClient: ObservableObject {
     private var continuations: [UUID: CheckedContinuation<Bool, Never>] = [:]
     /// Conversations where the user chose "always allow".
     private var trusted: Set<Conversation.ID> = []
+    /// "Altijd in dit gesprek" without a card: the Studio's agents when the user let them work on their own.
+    func trust(_ id: Conversation.ID) { trusted.insert(id) }
+    func isTrusted(_ id: Conversation.ID) -> Bool { trusted.contains(id) }
 
     func answer(_ approval: Approval, allow: Bool, always: Bool = false) {
         if always { trusted.insert(approval.conversation) }
@@ -215,7 +243,8 @@ final class ChatClient: ObservableObject {
 
     func stopAll() { for id in Array(running) { stop(id) } }
 
-    func send(text: String, attachments: [Attachment], in conversation: Conversation.ID, store: ConversationStore, baseURL: URL) {
+    func send(text: String, attachments: [Attachment], in conversation: Conversation.ID, store: ConversationStore, baseURL: URL,
+              engine: RunEngine? = nil, studio: StudioRun? = nil) {
         guard !running.contains(conversation) else { return }
         store.update(conversation) { c in
             c.messages.append(ChatMessage(role: .user, text: text, attachments: attachments))
@@ -232,13 +261,17 @@ final class ChatClient: ObservableObject {
         let folder = store.conversations.first { $0.id == conversation }?.workspace ?? ""
         tasks[conversation] = Task {
             await WorkspaceTools.$current.withValue(folder) {
-                await Self.$runConversation.withValue(conversation) {
-                    await run(conversation, store: store, baseURL: baseURL)
-                    // typed while the last words were written: the next question, in the same run
-                    while !Task.isCancelled, deliverQueued(conversation, store: store) {
-                        await run(conversation, store: store, baseURL: baseURL)
+                await Self.$runEngine.withValue(engine) {
+                    await Self.$runStudio.withValue(studio) {
+                        await Self.$runConversation.withValue(conversation) {
+                            await run(conversation, store: store, baseURL: baseURL)
+                            // typed while the last words were written: the next question, in the same run
+                            while !Task.isCancelled, deliverQueued(conversation, store: store) {
+                                await run(conversation, store: store, baseURL: baseURL)
+                            }
+                            await learn(conversation, store: store, baseURL: baseURL)
+                        }
                     }
-                    await learn(conversation, store: store, baseURL: baseURL)
                 }
             }
             // the answer is done: its place in the engine goes to the SSD now, not only when another conversation
@@ -255,7 +288,7 @@ final class ChatClient: ObservableObject {
             if sendingNow.remove(conversation) != nil {
                 let (text, attachments) = Self.joined(takeQueued(conversation))
                 if !text.isEmpty || !attachments.isEmpty {
-                    send(text: text, attachments: attachments, in: conversation, store: store, baseURL: baseURL)
+                    send(text: text, attachments: attachments, in: conversation, store: store, baseURL: baseURL, engine: engine, studio: studio)
                 }
             }
         }
@@ -412,11 +445,12 @@ final class ChatClient: ObservableObject {
                 let isSkill = call.name == Skills.toolName
                 let isSteps = call.name == WorkSteps.toolName
                 let isSchedule = call.name == TaskTool.toolName
+                let isStudio = StudioTools.names.contains(call.name) && Self.runStudio?.isLead == true
                 let isApp = AppTools.names.contains(call.name)
                 let isLoadConnector = call.name == MCPManager.loadTool
                 let connectorTool = MCPManager.shared.route(call.name)
                 let agent = AgentTools.set(for: call.name)
-                let label = agent != nil ? agent!.label(for: call) : isWorkspace ? WorkspaceTools.label(for: call) : isSystem ? SystemTools.label(for: call)
+                let label = isStudio ? StudioTools.label(for: call) : agent != nil ? agent!.label(for: call) : isWorkspace ? WorkspaceTools.label(for: call) : isSystem ? SystemTools.label(for: call)
                     : isSkill ? Skills.label(for: call)
                     : isSteps ? WorkSteps.label(WorkSteps.parse(WorkspaceTools.args(call)))
                     : isApp ? AppTools.label(for: call)
@@ -430,7 +464,12 @@ final class ChatClient: ObservableObject {
                 var text: String
                 // the pictures the step makes (an emulator screenshot): small, beside the step, so the user watches along
                 var shots: [Attachment] = []
-                if let agent {
+                if isStudio {
+                    text = await studio?.handle(call, lead: id) ?? "The Studio is not available."
+                } else if isWorkspace, let studio = Self.runStudio, let refusal = studio.refusal(for: call) {
+                    text = refusal
+                    activities[activities.count - 1].denied = true
+                } else if let agent {
                     switch await agent.check(call) {
                     case .refuse(let why):
                         text = why
@@ -757,7 +796,7 @@ final class ChatClient: ObservableObject {
             // which does not change the prompt (checked with /apply-template).
             "chat_template_kwargs": Self.templateKwargs(qwen: isQwen, qwen4: isQwen4),
         ]
-        Self.noThinking(&body, family: currentModel()?.family)
+        Self.noThinking(&body, family: activeModel?.family)
         // the same tools as the conversation, so its start stays the same for the engine; it must only write here
         let tools = currentTools
         if !tools.isEmpty { body["tools"] = tools; body["tool_choice"] = "none" }
@@ -767,10 +806,11 @@ final class ChatClient: ObservableObject {
         if !Settings.shared.apiKey.isEmpty { req.setValue("Bearer \(Settings.shared.apiKey)", forHTTPHeaderField: "Authorization") }
         req.httpBody = try? JSONSerialization.data(withJSONObject: body, options: .sortedKeys)
         req.timeoutInterval = 900
+        let gate = activeGate
         guard await gate.acquire(id) else { return }
-        await slots?.enter(id)
+        if Self.runEngine == nil { await slots?.enter(id) }
         let reply = try? await URLSession.shared.data(for: req)
-        gate.release()
+        gate.release(id)
         guard let (data, resp) = reply, (resp as? HTTPURLResponse)?.statusCode == 200,
               !Task.isCancelled,
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -787,10 +827,17 @@ final class ChatClient: ObservableObject {
     /// Notes as this conversation first saw them (Conversation.notes). The model and the app write lessons into
     /// MACAIMAGIC.md while a conversation goes on; reading the file anew each time changed the start of the prompt, and
     /// the engine read the whole conversation again (seen with DeepSeek: 50,353 tokens, 357 s, after a restore).
-    private func frozenNotes(_ key: String, read: () -> String?) -> String? {
+    /// `changed`: a change that must reach the conversation anyway (the user's own notes, not the lessons): an agent of
+    /// the Studio works for hours in one conversation, and the notes are how the user steers it.
+    private func frozenNotes(_ key: String, changed: ((String, String) -> Bool)? = nil, read: () -> String?) -> String? {
         guard let id = Self.runConversation, let store = runStore, let c = store.conversations.first(where: { $0.id == id }) else { return read() }
-        if let kept = c.notes?[key] { return kept.isEmpty ? nil : kept }
-        let now = read()
+        let now: String?
+        if let kept = c.notes?[key] {
+            guard let changed, let fresh = read(), changed(kept, fresh) else { return kept.isEmpty ? nil : kept }
+            now = fresh
+        } else {
+            now = read()
+        }
         store.update(id) { c in c.notes = (c.notes ?? [:]).merging([key: now ?? ""]) { $1 } }
         return now
     }
@@ -936,7 +983,7 @@ final class ChatClient: ObservableObject {
             "max_tokens": 2000,
             "chat_template_kwargs": ["enable_thinking": false],
         ]
-        Self.noThinking(&body, family: currentModel()?.family)   // GLM's template ignores enable_thinking and always opens with <think>
+        Self.noThinking(&body, family: activeModel?.family)   // GLM's template ignores enable_thinking and always opens with <think>
         var req = URLRequest(url: baseURL.appendingPathComponent("v1/chat/completions"))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -944,10 +991,11 @@ final class ChatClient: ObservableObject {
         req.httpBody = try? JSONSerialization.data(withJSONObject: body, options: .sortedKeys)
         req.timeoutInterval = 1800
         func complete() async -> String? {
+            let gate = activeGate
             guard await gate.acquire(id) else { return nil }
-            await slots?.enter(id)
+            if Self.runEngine == nil { await slots?.enter(id) }
             let reply = try? await URLSession.shared.data(for: req)
-            gate.release()
+            gate.release(id)
             guard let (data, resp) = reply, (resp as? HTTPURLResponse)?.statusCode == 200,
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let message = (json["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any] else { return nil }
@@ -981,8 +1029,14 @@ final class ChatClient: ObservableObject {
         if s.systemManagement { tools += SystemTools.definitions }
         if offersSteps { tools.append(WorkSteps.definition) }
         if taskStore != nil { tools.append(TaskTool.definition) }
-        for set in AgentTools.all where set.isOn { tools += set.definitions }
-        if s.appTools, let control = appControl { tools += AppTools.definitions(skills: s.skills, settings: control.settingNames) }
+        // a Studio agent does its own part in the project folder: no mail, browser, other apps, the app or planned tasks
+        let agentOfStudio = Self.runStudio.map { !$0.isLead } ?? false
+        if agentOfStudio { tools.removeAll { ($0["function"] as? [String: Any])?["name"] as? String == TaskTool.toolName } }
+        if !agentOfStudio {
+            for set in AgentTools.all where set.isOn { tools += set.definitions }
+            if s.appTools, let control = appControl { tools += AppTools.definitions(skills: s.skills, settings: control.settingNames) }
+        }
+        if Self.runStudio?.isLead == true { tools += StudioTools.definitions }
         // connectors: only when one is switched on, and then the tools of those this conversation loaded
         let mcp = MCPManager.shared
         if !mcp.enabled.isEmpty {
@@ -1004,7 +1058,7 @@ final class ChatClient: ObservableObject {
         let df = DateFormatter()
         df.locale = Locale(identifier: AppLanguage.current.rawValue)
         df.dateStyle = .full
-        var system = L("Je bent \(modelName), lokaal draaiend op de Mac van de gebruiker via MacAIMagic. Vandaag is het \(df.string(from: Date())).")
+        var system = L("Je bent \(Self.runEngine?.model.name ?? modelName), lokaal draaiend op de Mac van de gebruiker via MacAIMagic. Vandaag is het \(df.string(from: Date())).")
         if s.webSearch {
             system += " " + L("Je kunt het web doorzoeken met web_search en pagina's lezen met fetch_url. Doe dat voor actuele informatie en noem je bronnen met hun URL.")
         }
@@ -1020,7 +1074,7 @@ final class ChatClient: ObservableObject {
             system += "\n\n" + L("Je werkt in de map \(ws.path) op deze Mac. Je hebt gereedschap om daar echt te werken: list_dir, read_file (ook het einde van logbestanden met tail), write_file (ook binaire bestanden via base64, bijvoorbeeld een C64 .prg), edit_file en run_command (zsh in die map: scripts starten, code bouwen of testen, programma's openen met open). Zeg dus nooit dat je geen bestanden kunt maken of uitvoeren: doe het. Werk in stappen: bekijk eerst wat er is, maak of wijzig bestanden, voer ze uit, lees de uitvoer of het log, en verbeter tot het werkt. Een programma met een venster (een emulator, een app) start je los van run_command, met open of met & aan het eind: run_command wacht anders tot het programma stopt en breekt het af na de time-out. Afhankelijk van de rechten die de gebruiker heeft ingesteld vraagt de app soms eerst toestemming; leg kort uit wat je doet.")
             system += " " + L("Buiten deze map werken list_dir en read_file niet, maar met run_command kun je wel overal op deze Mac zoeken en lezen (ls, mdfind, cat) en geïnstalleerde programma's starten, bijvoorbeeld uit /Applications. Zeg dus niet dat je niet op deze Mac kunt zoeken: doe het met run_command. Schrijf buiten de werkmap alleen als de gebruiker daarom vraagt.")
             // the user's own notes for this folder and what was learned here, like CLAUDE.md for Claude Code
-            if let text = frozenNotes("folder:" + ws.path, read: { WorkspaceNotes.forPrompt(in: ws) }) {
+            if let text = frozenNotes("folder:" + ws.path, changed: { WorkspaceNotes.userPart($0) != WorkspaceNotes.userPart($1) }, read: { WorkspaceNotes.forPrompt(in: ws) }) {
                 system += "\n\n" + L("Notities van de gebruiker voor deze werkmap (MACAIMAGIC.md), volg ze op:") + "\n" + text
             }
         }
@@ -1040,6 +1094,7 @@ final class ChatClient: ObservableObject {
         let connectors = MCPManager.shared.promptSection()
         if !connectors.isEmpty { system += "\n\n" + connectors }
         if !s.systemPrompt.isEmpty { system += "\n\n" + s.systemPrompt }
+        if let studio = Self.runStudio { system += "\n\n" + studio.promptSection }
         if let summary {
             system += "\n\n" + L("Samenvatting van het begin van dit gesprek (die berichten zijn weggelaten om ruimte te maken in je context):") + "\n" + summary
         }
@@ -1208,7 +1263,7 @@ final class ChatClient: ObservableObject {
         ]
         // without a limit a model can keep doubting on a hard question and never get to its answer
         // off means off: GLM's template ignores enable_thinking and always opens with <think>
-        if !s.thinking { Self.noThinking(&body, family: currentModel()?.family) }
+        if !s.thinking { Self.noThinking(&body, family: activeModel?.family) }
         if s.thinking && budget > 0 {
             Self.thinkingBudget(&body, budget)
             body["reasoning_budget_message"] = "\n\n" + L("Genoeg nagedacht; nu schrijf ik het antwoord.") + "\n"
@@ -1233,9 +1288,10 @@ final class ChatClient: ObservableObject {
 
         // the model writes for one conversation at a time; the others wait here (and a stop while waiting is a stop)
         let owner = Self.runConversation ?? UUID()
+        let gate = activeGate
         guard await gate.acquire(owner) else { throw CancellationError() }
-        defer { gate.release() }
-        await slots?.enter(owner)
+        defer { gate.release(owner) }
+        if Self.runEngine == nil { await slots?.enter(owner) }
         let (bytes, resp) = try await URLSession.shared.bytes(for: req)
         if let http = resp as? HTTPURLResponse, http.statusCode != 200 {
             var msg = ""

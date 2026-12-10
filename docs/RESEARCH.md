@@ -1562,3 +1562,94 @@ Not measured: a Mac with less than 128 GB, a cold load, contexts above 64K, the 
 it), MTPLX with Qwen4. The owner has an MTPLX build of Qwen4 (`Youssofal/Qwen4-35B-A3B-MTPLX-Optimized-Speed`, MLX 4 bit),
 but MTPLX 2.13.3 on this Mac cannot load it ("Model type qwen4_moe not supported", its mlx_lm 0.31.3 has no Qwen4), and
 our engine reads GGUF only.
+
+## 39. The Studio: several agents and two models at once (2026-12-09/10, M4 Max)
+
+The owner asked for Altai-like work in the app: several agents and several models at the same time, to make Commodore 64
+games at the highest quality. Machine: MacBook Pro **M4 Max, 128 GB**, macOS 27, engine b12828 with 0001-0003.
+
+**One model, several answers at once** (`--parallel N --kv-unified`, Qwen4-35B-A3B Q4, a KickAssembler task, 500 tokens
+per answer, temperature 0), tok/s:
+
+| At once | Together, MTP 2 + ngram-mod | Each | Together, no guessing | Each |
+|---|---|---|---|---|
+| 1 | 112 | 112 | 74 | 74 |
+| 2 | 123 | 65-72 | 108 | 56 |
+| 4 | 146 | 39-44 | **162** | 41-42 |
+
+Four agents on one engine write twice as much together as one. With four at once MTP no longer helps (the GPU is busy
+anyway). The app keeps MTP; with four slots that costs about 10%.
+
+**The same model in more engines** (Qwen4, four agents): 2 engines of 2 slots 146 tok/s together, 4 engines of 1 slot
+94 tok/s. More copies of one model only cost memory.
+
+**Two different models side by side**, each in its own engine (MTP 2 + ngram-mod, thinking off): Qwen4 alone 109 tok/s,
+Qwen3.6 Heretic alone 170; together 86 and 134, 220 in all. A second model costs each about 20% and gives a second
+opinion, which is what the Studio uses it for (the designer and the reviewer).
+
+**So the Studio** runs the team (director, programmer, graphics, tester) on the chosen model in the app's engine with one
+slot per agent (`EngineController.parallel`, `ModelGate.capacity`), and the designer and the reviewer on a second model
+in an engine of its own (port + 2). Slot state is not saved with more than one slot (`--slot-save-path` needs one).
+
+**C64 quality, Qwen4 against Qwen3.8-27B Q8** (`tools/c64_bench.py`: four small KickAssembler tasks, built with the
+skill's build.sh and checked in VICE through the monitor; up to three rounds, each with the build errors or what VICE
+showed fed back). Qwen4, run 1:
+
+| Task | Round 1 | Round 2 | Round 3 |
+|---|---|---|---|
+| Sprite (title and a moving multicolor sprite) | build failed: ACME syntax (`zp {`, `naam = $fb`) | build failed: still `!byte` (the new checker named it) | builds, title right; the sprite stays at x 0 |
+| Raster split (black border, blue top, red bottom at line 150) | builds; border black, top cyan, bottom light blue | border black, all light blue | idem |
+| Scroll text | no code (16,700 tokens, all thinking) | stopped here | |
+
+Qwen4 wrote ACME's `!byte`, `naam = $fb` and `zp {` in every first attempt. The skill's checker said nothing about it
+(0 errors on `!byte`); it now reports each with the Kick Assembler form (`'!byte' is ACME, geen Kick Assembler:
+schrijf .byte`), and the skill has hard rule 17. Checked against the old checker on 356 `.asm` files on this Mac: no
+new error on any Kick Assembler file; only a Wizard of Wor source in ACME is now reported. The comparison was stopped
+after these three tasks to give the GPU to the Studio; Qwen3.8-27B was not run yet, and the remaining tasks run later.
+
+**Multicolor sprites, which model draws them best** (`tools/sprite_bench.py`: a squire, a slime, a bat and a stone
+golem, twice per model, drawn as a 12 x 21 grid of `. a b c` with three C64 colours, rendered as the VIC-II shows it):
+
+| Model | Valid (12 x 21) | Seconds per sprite | Judged by eye |
+|---|---|---|---|
+| Qwen3.8-27B Q8 | 6 of 8 | 852 (shared GPU) | the best: outline, eyes, shading; the golem and the squire stand out |
+| Qwen4-35B-A3B Q4 | 4 of 8 | 484 | two good ones (slime, golem); lines of 13 characters |
+| Qwen4 with FLUX's picture to copy | 6 of 8 | 290 | better shapes, but twice the background green for the figure |
+| FLUX.2 Klein + c64beeld.py | 4 of 4 | ~20 | lovely pictures, silhouettes without outline at 12 x 21 |
+| Qwen3.6 Heretic | 2 of 8 | 219 | blobs |
+| Ministral-3-8B, Ling-3.0-tiny | 0 of 8 | 12, 287 | nothing usable |
+
+The skill got `mcsprite.py` for this way of drawing: grid in, Kick Assembler data and a picture out, with the faults per
+line. The golem of Qwen3.8-27B shown in VICE was pixel for pixel the picture of `mcsprite.py`. Qwen3.8-Flash-Next was
+not tried (109 GB does not fit beside the Studio's two models).
+
+**The first end-to-end runs of the Studio** (`StudioIntegrationTests`, team Qwen4 with four slots, review Qwen3.8-27B):
+- The director first spent 25 minutes looking through other projects on the Mac for KickAssembler and VICE. The roles
+  now give every tool's path and say not to look outside the project folder; in the next run it copied the starting
+  point, built it and committed round 0 in its first minutes.
+- The tester could not steer a game: VICE takes no joystick from its monitor. `c64run.py` now has `--joy`, which writes a
+  test hook at `$02a7` that every game reads beside `$dc00`, plus `--mem`, `--poke` and `--screen`. Tested: `--joy
+  right` moved a sprite, `--joy fire` changed the border.
+- For a Zelda-like game the skill pointed at c64red, a turn-based RPG like Pokémon. The owner wants a new engine for
+  that genre. The skill now has a tested skeleton in `actie/` (rooms of tiles, joystick, collision, neighbouring rooms,
+  an assembler check that every exit is open on both sides), and c64red is only for turn-based RPGs.
+- The designer (Qwen3.8-27B, sharing the GPU with three other jobs) took almost two hours over DESIGN.md, checking its
+  maps with scripts again and again; a note in the project's MACAIMAGIC.md (which every agent reads with every message)
+  made it finish. Its design had a colour 17 and a check that walked into the wrong room; the designer's role now says
+  to work out each check on its own map.
+- The programmer of round 1 (Qwen4) went round in circles for over an hour. It took the way `c64run.py --mem` printed
+  memory (only at the end, also when given between steps) for a game that did not react, and then searched memory
+  byte by byte. The test hook worked: measured by hand at 03:55 with its own main.asm, `--joy right` took the player
+  from x 144 to 290. Notes for it in MACAIMAGIC.md did not reach it: a conversation kept the notes it began with (for
+  the engine's prompt cache). Fixed: `--mem` now prints after every step; a change in the user's part of MACAIMAGIC.md
+  reaches a conversation that is already going (the lessons the app adds there still do not); `wait_for_agents`
+  returns after 20 minutes with what a busy agent is doing, and the director has `stop_agent`; the programmer's role
+  says to stop and report after three attempts. The run was stopped at 05:00 (two commits: round 0 and the design) and
+  started again with these changes, from the design.
+- So the night's game was not made by the team. Claude wrote it on the team's design and with the sprites of this
+  comparison, on the skill's skeleton: *Het Zwaard van Valkenhorst* (`~/Development/C64Studio/ZwaardVanValkenhorst`,
+  about 2,800 lines, 13 rooms, slimes, bats, a sword, hearts, a key, gates, a chest, signs, the Stone Warden as
+  end boss, sound and title music). It was played through in VICE with `c64run.py --joy` and `--poke`: the start,
+  walking, rooms, a sword hit, the key, the gate, the dungeon, the chest, the boss, the sword, the end screen, game over
+  and going on. It has not yet been played to the end by a person with a joystick. Its lessons are in the skill
+  (`delen/18-actie-avontuur.md`).

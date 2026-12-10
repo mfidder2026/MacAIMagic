@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum Pane: Hashable { case live, models, documents, images, compare, cluster, system, tasks, help, chat(Conversation.ID) }
+enum Pane: Hashable { case live, models, documents, images, compare, cluster, system, tasks, studio, help, chat(Conversation.ID) }
 
 struct RootView: View {
     @EnvironmentObject var app: AppState
@@ -26,6 +26,7 @@ struct RootView: View {
                     case .cluster?: ClusterView()
                     case .system?: SystemView { pane = $0 }
                     case .tasks?: TasksView { pane = $0 }
+                    case .studio?: StudioView(open: { pane = $0 }, studio: app.studio)
                     case .help?: HelpView()
                     case .chat(let id)?: ChatView(conversationID: id).id(id)
                     }
@@ -128,6 +129,7 @@ struct Sidebar: View {
                 Label(L("Documenten"), systemImage: "doc.richtext").tag(Pane.documents)
                 Label(L("Beeld"), systemImage: "photo").tag(Pane.images)
                 Label(L("Taken"), systemImage: "clock.badge.checkmark").tag(Pane.tasks)
+                Label(L("Studio"), systemImage: "person.3.sequence").tag(Pane.studio)
                 Label(L("Cluster"), systemImage: "point.3.connected.trianglepath.dotted").tag(Pane.cluster)
                 Label(L("Vergelijken"), systemImage: "chart.bar.xaxis").tag(Pane.compare)
                 Label(L("Systeem"), systemImage: "checkmark.shield").tag(Pane.system)

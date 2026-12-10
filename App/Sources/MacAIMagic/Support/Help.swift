@@ -99,6 +99,7 @@ final class HelpCenter: ObservableObject {
         case .cluster?: "cluster"
         case .system?: "system"
         case .tasks?: "tasks"
+        case .studio?: "studio"
         case .help?: "start"
         case .chat?: "chat"
         }

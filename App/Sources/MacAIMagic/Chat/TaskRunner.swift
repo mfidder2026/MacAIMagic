@@ -10,6 +10,7 @@ extension AppState {
         chat.onFinished = { [weak self] id in
             self?.runFinished(id)
             self?.speakIfWanted(id)
+            self?.studio.finished()
         }
         chat.onSend = { [weak self] id in
             // the user used the model: it is theirs now, a task must not stop it

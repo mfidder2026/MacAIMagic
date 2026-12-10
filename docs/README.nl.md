@@ -162,6 +162,27 @@ token). Een connector op internet die om inloggen vraagt, opent je browser; het 
 laadt een connector pas als het hem nodig heeft. Per connector kies je Toestaan, Eerst vragen of Weigeren; tools die
 alleen lezen mogen standaard.
 
+## Studio: een team van agents
+
+**Studio** in de zijbalk geeft één project aan een klein team, zoals in Altai. Een regisseur verdeelt het werk over een
+ontwerper, een programmeur, graphics, een tester en een reviewer. Ze werken tegelijk in de projectmap, en elk schrijft
+alleen de eigen bestanden. De Studio is gemaakt voor Commodore 64-spellen in Kick Assembler, met de C64-skills. De
+rollen zijn tekstbestanden die je kunt aanpassen (**Rollen…**).
+
+- **Twee modellen.** Het team draait op het model dat je startte, met een plek per agent in dezelfde engine. De
+  ontwerper en de reviewer kunnen op een tweede model draaien, in een eigen engine, voor een tweede blik. Op een M4 Max
+  met 128 GB schreven vier agents op Qwen4-35B-A3B samen 146-162 tok/s, zo'n 40 per agent. Een tweede model ernaast
+  kost elk zo'n 20%.
+- **Zelfstandig:** staat dat aan, dan schrijft en bouwt het team in de projectmap zonder te vragen. Wat je onder
+  Instellingen → Rechten verbiedt, blijft verboden. De `MACAIMAGIC.md` van het project komt bij elke volgende stap bij
+  elke agent, ook bij een agent die al bezig is. Zo stuur je het team bij.
+- **Vastgelopen agents:** na 20 minuten hoort de regisseur hoe ver een agent is. Hij kan hem stoppen met `stop_agent`
+  en een kleinere taak aan een nieuwe agent geven.
+- **Getest** op 9 en 10 december 2026, met het team op Qwen4 en review op Qwen3.8-27B. Het team kopieerde het skelet
+  uit de skill, schreef een volledig ontwerp en begon aan ronde 1. Daarna liep een programmeur ruim een uur in rondjes.
+  De lessen daarvan staan nu in de rollen en de skill ([RESEARCH.md](RESEARCH.md), sectie 39). Het spel van die nacht,
+  *Het Zwaard van Valkenhorst*, heeft Claude afgemaakt op het ontwerp van het team.
+
 ## Taken en heartbeat
 
 Het model werkt ook als je er niet naast zit (**Taken** in de zijbalk, Instellingen → **Taken**):

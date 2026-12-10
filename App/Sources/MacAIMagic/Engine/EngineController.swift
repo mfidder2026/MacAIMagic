@@ -91,6 +91,12 @@ final class EngineController: ObservableObject {
     /// The model the engine runs (or last ran).
     @Published private(set) var model: ModelInfo?
 
+    /// Answers the engine writes at once: 1, or one per Studio agent. Measured on the M4 Max with Qwen4-35B-A3B Q4
+    /// (code, 500 tokens): one at a time 112 tok/s with MTP; four at once 146 tok/s together with MTP, 162 without, about
+    /// 40 each (RESEARCH section 39). With more than one the context is shared by all (--kv-unified), and conversations
+    /// are not kept in the engine: a saved place is per slot, and an agent gets whichever slot is free.
+    var parallel = 1
+
     func arguments(model: ModelInfo, shards: [URL], plan: MemoryPlan, vision: URL?, draft: URL? = nil, rpc: String? = nil) -> [String] {
         let s = Settings.shared
         var args = [
@@ -109,7 +115,8 @@ final class EngineController: ObservableObject {
             // the CPU threads wait without spinning (llama.cpp issue #29858): Qwen3.6-35B wrote at the same 75 tok/s
             // with 12% CPU instead of 220-320%; GLM-5.3-Flash Q4 from the SSD at the same 5 tok/s (M3 Max)
             "--poll", "0",
-            "--parallel", "1",            // one conversation at a time keeps the whole KV and compute budget for it
+            // one conversation at a time keeps the whole KV and compute budget for it; the Studio's agents share them
+            "--parallel", String(max(1, parallel)),
             "--jinja",
             "--reasoning-format", "deepseek",   // thinking goes to reasoning_content, for both DeepSeek and GLM
             "--metrics",
@@ -142,7 +149,8 @@ final class EngineController: ObservableObject {
         // context checkpoints: a hybrid model adds a few every turn and a saved state carries them all. With the engine's
         // default of 32, Qwen3.8-Flash-Next (3 per turn, ~112 MB each) saved 1.9 GB after six turns on the M3 Max
         // (WinAIMagic saw the same with Qwen3.6). The last ones are what the next turn needs.
-        if s.keepEngineMemory && rpc == nil { args += ["--slot-save-path", slots.folder.path, "--ctx-checkpoints", Self.keptCheckpoints] }
+        if parallel > 1 { args.append("--kv-unified") }
+        if s.keepEngineMemory && rpc == nil && parallel <= 1 { args += ["--slot-save-path", slots.folder.path, "--ctx-checkpoints", Self.keptCheckpoints] }
         // cluster: the helpers' GPUs join as RPC devices
         if let rpc { args += ["--rpc", rpc] }
         // multi-token prediction: a small head guesses the next tokens, the model checks them in one pass
@@ -251,7 +259,7 @@ final class EngineController: ObservableObject {
         }
         process = p
         preventSleep(true)
-        if Settings.shared.keepEngineMemory && rpc == nil {
+        if Settings.shared.keepEngineMemory && rpc == nil && parallel <= 1 {
             let speculative = p.arguments!.contains("--spec-type")
             slots.started(baseURL: baseURL, key: Self.slotKey(model: model, plan: plan, vision: vision, speculative: speculative))
         } else {

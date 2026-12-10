@@ -1,22 +1,28 @@
 import Foundation
 
-/// The model writes one answer at a time (the engine runs with one slot). Conversations take turns here, first come
-/// first served, and only while the model writes: a conversation that waits for the user's approval, or runs a
-/// command, leaves the model to the others.
+/// The model writes as many answers at once as the engine has slots: one, unless the Studio runs agents side by side
+/// (`capacity`). Conversations take turns here, first come first served, and only while the model writes: a conversation
+/// that waits for the user's approval, or runs a command, leaves the model to the others.
 @MainActor
 final class ModelGate: ObservableObject {
-    /// The conversation the model is writing for now.
-    @Published private(set) var holder: UUID?
+    /// The conversations the model is writing for now.
+    @Published private(set) var holders: [UUID] = []
+    /// The first of them (the only one with one slot).
+    var holder: UUID? { holders.first }
     /// The conversations waiting their turn, in order.
     @Published private(set) var waiting: [UUID] = []
+    /// How many answers the engine writes at once (its --parallel).
+    var capacity = 1 {
+        didSet { admit() }
+    }
     private var queue: [(ticket: UUID, owner: UUID, go: CheckedContinuation<Bool, Never>)] = []
 
     /// Waits for the model. True: it is yours, call `release` when the answer is written. False: the task was
     /// cancelled while waiting.
     func acquire(_ owner: UUID) async -> Bool {
         if Task.isCancelled { return false }
-        if holder == nil {
-            holder = owner
+        if holders.count < max(1, capacity) {
+            holders.append(owner)
             return true
         }
         let ticket = UUID()
@@ -31,13 +37,22 @@ final class ModelGate: ObservableObject {
         return got
     }
 
-    func release() {
-        if queue.isEmpty {
-            holder = nil
-        } else {
+    /// The answer of `owner` is written (without an owner: the oldest holder's, as with one slot).
+    func release(_ owner: UUID? = nil) {
+        if let owner, let i = holders.firstIndex(of: owner) {
+            holders.remove(at: i)
+        } else if !holders.isEmpty {
+            holders.removeFirst()
+        }
+        admit()
+    }
+
+    /// Lets waiting conversations in while there is a free slot.
+    private func admit() {
+        while holders.count < max(1, capacity), !queue.isEmpty {
             let next = queue.removeFirst()
             waiting = queue.map(\.owner)
-            holder = next.owner
+            holders.append(next.owner)
             next.go.resume(returning: true)
         }
     }

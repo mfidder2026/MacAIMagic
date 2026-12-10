@@ -234,6 +234,26 @@ Tested with Qwen3.8-Flash-Next on the M3 Max: the model loaded Files, listed a f
 wrote a file after the card (`ConnectorIntegrationTests`); OAuth was tested end to end against a local server, not yet
 against a real service.
 
+## Studio: a team of agents
+
+**Studio** in the sidebar gives one project to a small team, as in Altai: a director hands out the work to a
+designer, a programmer, graphics, a tester and a reviewer, who work at the same time in the project folder and each
+write only their own files. Made for Commodore 64 games in Kick Assembler, with the C64 skills; the roles are text
+files you can change (**Rollen…**).
+
+- **Two models.** The team runs on the model you started, with one slot per agent in the same engine; the designer and
+  the reviewer can run on a second model in an engine of their own, for a second opinion. On an M4 Max with 128 GB, four
+  agents on Qwen4-35B-A3B wrote 146-162 tok/s together, about 40 each; a second model next to it costs each about 20%.
+- **On its own:** with **Zelfstandig** on, the team writes and builds in the project folder without asking (what you
+  forbid under Settings → Rights stays forbidden). The project's `MACAIMAGIC.md` reaches every agent with its next
+  step, also one that is already working, so you can steer the team from there.
+- **Stuck agents:** the director hears after 20 minutes how far a working agent is, and can stop it with
+  `stop_agent` and give a smaller task to a new one.
+- **Tested** on 9-10 December 2026, with team Qwen4 and review Qwen3.8-27B: the team copied the skill's skeleton,
+  wrote a full design and started round 1, but a programmer then went round in circles for over an hour. The lessons
+  are in the roles and the skill now ([RESEARCH.md](docs/RESEARCH.md), section 39). The night's game, *Het Zwaard van
+  Valkenhorst*, was finished by Claude on the team's design.
+
 ## Tasks, heartbeat and the menu bar
 
 The model also works while you are not watching (**Taken** in the sidebar, Settings → **Tasks**).

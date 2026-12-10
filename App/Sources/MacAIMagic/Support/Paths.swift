@@ -5,6 +5,12 @@ enum Paths {
     static let appSupport: URL = {
         // the portable build: everything on the drive, next to the app
         if let root = Portable.dataRoot { return root }
+        // a run beside the installed app (the Studio's end-to-end test): a data folder of its own
+        if let own = ProcessInfo.processInfo.environment["MACAIMAGIC_DATA"], !own.isEmpty {
+            let dir = URL(fileURLWithPath: own, isDirectory: true)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            return dir
+        }
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         // a portable app whose drive cannot be written keeps to a folder of its own, never an installed MacAIMagic's
         let dir = base.appendingPathComponent(Portable.isActive ? "MacAIMagic Portable" : "MacAIMagic", isDirectory: true)

@@ -20,6 +20,8 @@ final class AppState: ObservableObject {
     private let givenFast: EngineController?
     /// The app as the model sees it (app_status, app_action).
     private(set) lazy var appControl = AppControl(app: self)
+    /// The Studio: a director and agents that work side by side (StudioController.swift).
+    private(set) lazy var studio = StudioController(app: self)
     // Taken: the scheduled tasks and their runs (TaskRunner.swift)
     let tasks = TaskStore()
     /// The conversations of task runs that are going on, with their task.
@@ -65,6 +67,7 @@ final class AppState: ObservableObject {
         if Settings.shared.stopModelOnClose && !chat.busy && taskRuns.isEmpty {
             engine.stop()
             documentEngines.fast.stop()
+            studio.reviewEngine.stop()
         }
     }
 
@@ -91,6 +94,7 @@ final class AppState: ObservableObject {
         chat.slots = engine.slots
         chat.taskStore = tasks
         chat.appControl = appControl
+        chat.studio = studio
         chat.currentModel = { [weak self] in self?.engine.model ?? self?.selectedModel }
         // the menu bar item depends on the tasks
         tasksChanged = tasks.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
@@ -159,7 +163,9 @@ final class AppState: ObservableObject {
     /// The chosen context, at most what the model was made for, and on a Mac with little memory at most what leaves
     /// the model its room in memory (a cluster gives this Mac room, so there the setting decides).
     func contextSize(_ index: GGUFIndex) -> Int {
-        let chosen = index.contextLength > 0 ? min(Settings.shared.contextSize, index.contextLength) : Settings.shared.contextSize
+        let one = index.contextLength > 0 ? min(Settings.shared.contextSize, index.contextLength) : Settings.shared.contextSize
+        // the Studio's agents share one context in the engine: each gets the chosen size
+        let chosen = one * max(1, studioSlots)
         guard cluster.helperBudgets.isEmpty,
               let room = MemoryPlanner.contextRoom(index: index, system: system, vision: useVision(index)) else { return chosen }
         return min(chosen, room)
@@ -174,6 +180,10 @@ final class AppState: ObservableObject {
     }
 
     var canStart: Bool { !images.busy && chatModelReady }
+
+    /// Answers the chat engine writes at once: 1, or one per agent while the Studio works (`StudioController`).
+    /// A change takes effect at the engine's next start.
+    @Published var studioSlots = 1
 
     /// The chosen chat model can start: downloaded, planned, and the engine is there.
     private var chatModelReady: Bool {
@@ -244,10 +254,14 @@ final class AppState: ObservableObject {
                                       helpers: cluster.helperBudgets,
                                       inUse: system.physicalMemory - min(system.physicalMemory, SystemInfo.availableMemory()))
         }
-        chat.contextLimit = plan.contextSize
+        let slots = max(1, studioSlots)
+        chat.contextLimit = plan.contextSize / slots
         chat.seesImages = useVision(index) && models.visionURL(m) != nil
         let rpc = cluster.rpcArgument
-        let kind = engineKind(for: m, plan: plan)
+        // Splash writes one answer at a time: the Studio's agents run on the own engine
+        let kind = slots > 1 ? .llama : engineKind(for: m, plan: plan)
+        engine.parallel = kind == .llama ? slots : 1
+        chat.gate.capacity = engine.parallel
         engine.start(model: m, shards: models.shardURLs(m), plan: plan,
                      vision: useVision(index) ? models.visionURL(m) : nil, draft: models.draftURL(m),
                      rpc: rpc, kind: kind, splashDraft: kind == .splash ? models.splashDraftURL(m) : nil)

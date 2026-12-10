@@ -551,6 +551,23 @@ final class WorkspaceNotesTests: XCTestCase {
         XCTAssertTrue(text.contains("- iets geleerd"))
     }
 
+    /// A conversation keeps the notes it first saw, but a change in the user's own part must reach it (the Studio's
+    /// agents work for hours in one conversation); a new lesson must not.
+    func testOnlyTheUsersPartCountsAsAChange() throws {
+        let f = try folder()
+        try "# Notities\n\nBouw met build.sh.\n".write(to: f.appendingPathComponent("MACAIMAGIC.md"), atomically: true, encoding: .utf8)
+        let before = try XCTUnwrap(WorkspaceNotes.forPrompt(in: f))
+        WorkspaceNotes.add(lessons: ["- VICE staat in /Applications"], in: f)
+        let lesson = try XCTUnwrap(WorkspaceNotes.forPrompt(in: f))
+        XCTAssertNotEqual(before, lesson)
+        XCTAssertEqual(WorkspaceNotes.userPart(before), WorkspaceNotes.userPart(lesson), "a lesson is no change of the user's")
+        let text = try String(contentsOf: f.appendingPathComponent("MACAIMAGIC.md"), encoding: .utf8)
+        try text.replacingOccurrences(of: "Bouw met build.sh.", with: "Bouw met build.sh. Rond nu af.")
+            .write(to: f.appendingPathComponent("MACAIMAGIC.md"), atomically: true, encoding: .utf8)
+        let edited = try XCTUnwrap(WorkspaceNotes.forPrompt(in: f))
+        XCTAssertNotEqual(WorkspaceNotes.userPart(lesson), WorkspaceNotes.userPart(edited))
+    }
+
     func testOldestLessonsGoFirst() throws {
         let f = try folder()
         for i in 1...(WorkspaceNotes.maxLessons + 5) { WorkspaceNotes.add(lessons: ["- les nummer \(i) van de reeks"], in: f) }
