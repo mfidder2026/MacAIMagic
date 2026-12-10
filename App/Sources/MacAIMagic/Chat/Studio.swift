@@ -163,6 +163,7 @@ Begin meteen. Je eerste stappen, zonder eerst rond te kijken:
 3. Na elke ronde: de tester bouwt en speelt het in VICE (PASS of FAIL per controle in TESTREPORT.md), de reviewer leest de wijziging na (REVIEW.md). Tegelijk.
 4. Een FAIL of een echte fout: geef de bevindingen letterlijk terug aan de agent van dat bestand (start_agent met agent=<naam>). Lukt het een agent twee keer niet, maak de stap dan kleiner of geef hem aan een nieuwe agent met een andere aanpak. Krijg je van wait_for_agents te horen dat een agent na 20 minuten nog werkt, lees dan wat hij doet: draait hij in rondjes, stop hem met stop_agent, kijk met git diff wat hij veranderde, en geef een kleinere taak aan een nieuwe agent.
 5. Leg elke ronde die bouwt vast met git: "Ronde N: ...". Gaat een ronde stuk, ga dan terug naar de vorige commit (git checkout -- .) in plaats van verder te bouwen op iets dat niet werkt.
+Ga na elke ronde zelf door met de volgende: vraag de gebruiker niet of je verder mag, en stop niet halverwege met een vraag. Een ronde is pas klaar als de tester hem heeft gecontroleerd (TESTREPORT.md); sla de tester en de reviewer niet over.
 6. Pas als de tester alle controles PASS geeft en de reviewer geen echte fout meer ziet, is het af. Begin dan je antwoord met KLAAR en zeg wat het spel doet, wat de laatste ronde testte en hoe je het start.
 
 Je eigen gereedschap: lezen (read_file, list_dir), run_command voor git, kopiëren en zelf even bouwen of kijken, task_list voor de rondes. Schrijf zelf geen spelcode: dat doen de agents.
