@@ -326,6 +326,41 @@
       "recommend": false
     },
     {
+      "id": "qwen3-coder-next-q4",
+      "name": "Qwen3-Coder-Next Q4",
+      "family": "qwen",
+      "summary": "80B MoE · 3B actief · 4 bit · 48 GB in het geheugen · gemaakt voor programmeren met tools, denkt niet",
+      "files": [
+        {
+          "local": "qwen3-coder-next-q4-00001-of-00004.gguf",
+          "size": 15524827040,
+          "sha256": "6bcfc9f9c37901eeb92172e2ab871224dab36a453d263bcb2547f737409534da",
+          "url": "https://huggingface.co/Qwen/Qwen3-Coder-Next-GGUF/resolve/b82fb7382639d97b38fa7672e526c760c2fb358e/Qwen3-Coder-Next-Q4_K_M/Qwen3-Coder-Next-Q4_K_M-00001-of-00004.gguf"
+        },
+        {
+          "local": "qwen3-coder-next-q4-00002-of-00004.gguf",
+          "size": 14872168352,
+          "sha256": "817def0691ee9d08bf3dc4444be7aed29c9e52091e8fa9d97901ce7e7f6f01d3",
+          "url": "https://huggingface.co/Qwen/Qwen3-Coder-Next-GGUF/resolve/b82fb7382639d97b38fa7672e526c760c2fb358e/Qwen3-Coder-Next-Q4_K_M/Qwen3-Coder-Next-Q4_K_M-00002-of-00004.gguf"
+        },
+        {
+          "local": "qwen3-coder-next-q4-00003-of-00004.gguf",
+          "size": 14503294496,
+          "sha256": "23aa634d47dca9b4ca3ea249384e6f01951b24c83cdc076f37f6f43d6c99883f",
+          "url": "https://huggingface.co/Qwen/Qwen3-Coder-Next-GGUF/resolve/b82fb7382639d97b38fa7672e526c760c2fb358e/Qwen3-Coder-Next-Q4_K_M/Qwen3-Coder-Next-Q4_K_M-00003-of-00004.gguf"
+        },
+        {
+          "local": "qwen3-coder-next-q4-00004-of-00004.gguf",
+          "size": 3510702144,
+          "sha256": "249c768cc5f130dc731567d6edcbdacc48e14dec9e02c5dbe2b2185d2c5bdb2b",
+          "url": "https://huggingface.co/Qwen/Qwen3-Coder-Next-GGUF/resolve/b82fb7382639d97b38fa7672e526c760c2fb358e/Qwen3-Coder-Next-Q4_K_M/Qwen3-Coder-Next-Q4_K_M-00004-of-00004.gguf"
+        }
+      ],
+      "memory": 48405005312,
+      "dense": 1596572672,
+      "recommend": false
+    },
+    {
       "id": "qwen3.6-35b-a3b-q4",
       "name": "Qwen3.6-35B-A3B Q4",
       "family": "qwen",

@@ -1662,3 +1662,15 @@ not tried (109 GB does not fit beside the Studio's two models).
   The third run stopped at its limit of 2.5 hours during round 2 (the 3 x 3 world). So, on this Mac, a dense 27B is too
   slow as the second model next to four agents; a second MoE model (Qwen3.6 Heretic) or none is the better choice. That
   was not measured in a run.
+- **Fourth run, Qwen3.6 Heretic as the second model** (2026-12-10, 08:55-11:55, team Qwen4): round 2 (the 3 x 3
+  world) was finished, tested (8 PASS; the one FAIL was the title screen of a later round) and committed (`fb0efe9`),
+  and round 3 had started when the 3 hours ran out. A review of round 2 on Heretic took about 6 minutes, against 35-50
+  minutes for a review of round 1 on Qwen3.8-27B: the second model is no longer what holds the team back. The tester
+  (Qwen4) now was: it walked the player across rooms with --joy steps that last about 2 seconds, overshot, and went on
+  to test parts of later rounds, for over an hour. A note in MACAIMAGIC.md ended that within 6 minutes. Its role now
+  says to test only the round at hand, to put the player near a door with --poke, and to move on after three tries; the
+  director stops an agent that still works after 40 minutes. Not yet seen in a run.
+- Qwen3-Coder-Next Q4 (80B MoE, 3B active, 48.4 GB, from Qwen's own repository) is in the catalog, not recommended:
+  online guides name it the best local coding model for a Mac with 64 GB or more (SWE-bench Verified 70.6% as reported
+  by Qwen); no one has measured local models on 6502 code. Loaded once here next to a Studio run: it calls tools, 42
+  tok/s while sharing the GPU, and its first border-flash routine mixed in ACME syntax. Its C64 comparison is running.
