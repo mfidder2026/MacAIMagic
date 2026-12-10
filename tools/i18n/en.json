@@ -1188,5 +1188,12 @@
  "beeld, figuren, kaarten, teksten, muziek en geluid": "images, figures, maps, texts, music and sound",
  "bouwt, draait het, PASS of FAIL per controle": "builds, runs it, PASS or FAIL per check",
  "het ontwerp, de rondes en de controles voor 'klaar'": "the design, the rounds and the checks for 'done'",
- "schrijft de code, bouwt tot er 0 fouten zijn": "writes the code, builds until there are 0 errors"
+ "schrijft de code, bouwt tot er 0 fouten zijn": "writes the code, builds until there are 0 errors",
+ "Logboek": "Logs",
+ "Logbestanden": "Log files",
+ "Volg het einde": "Follow the end",
+ "Gekopieerd": "Copied",
+ "Bewaar alle logs…": "Save all logs…",
+ "Bewaard": "Saved",
+ "Bewaren mislukt": "Saving failed"
 }

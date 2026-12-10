@@ -17,7 +17,10 @@ final class EngineController: ObservableObject {
     @Published private(set) var kind: Kind = .llama
 
     @Published private(set) var state: State = .stopped {
-        didSet { onStateChange?(state) }
+        didSet {
+            if case .failed(let why) = state, state != oldValue { AppLog.error(logFile.deletingPathExtension().lastPathComponent, why) }
+            onStateChange?(state)
+        }
     }
     var onStateChange: ((State) -> Void)?
     /// Splash did not start, or stopped on its own: the app runs the model on its own engine instead (AppState), told why.
@@ -59,6 +62,15 @@ final class EngineController: ObservableObject {
         self.logFile = logFile
         self.slots = slots ?? SlotKeeper()
         self.slots.note = { [weak self] line in self?.writeLog(line) }
+    }
+
+    /// The log of the run before, as <name>-previous.log, so a failure is still there after a new start.
+    nonisolated static func keepPrevious(_ log: URL) {
+        let fm = FileManager.default
+        guard (try? log.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0 > 0 else { return }
+        let previous = log.deletingPathExtension().appendingPathExtension("previous").appendingPathExtension("log")
+        try? fm.removeItem(at: previous)
+        try? fm.moveItem(at: log, to: previous)
     }
 
     /// A line of the app's own in the engine's log (and the log view).
@@ -237,6 +249,7 @@ final class EngineController: ObservableObject {
         }
         p.environment = env
 
+        Self.keepPrevious(logFile)
         FileManager.default.createFile(atPath: logFile.path, contents: nil)
         logHandle = try? FileHandle(forWritingTo: logFile)
         let pipe = Pipe()
@@ -297,6 +310,7 @@ final class EngineController: ObservableObject {
         try? FileManager.default.createDirectory(at: SplashRuntime.home, withIntermediateDirectories: true)
         p.environment = Self.splashEnvironment(ProcessInfo.processInfo.environment, home: SplashRuntime.home,
                                                appPID: ProcessInfo.processInfo.processIdentifier, apiKey: Settings.shared.apiKey)
+        Self.keepPrevious(logFile)
         FileManager.default.createFile(atPath: logFile.path, contents: nil)
         logHandle = try? FileHandle(forWritingTo: logFile)
         let pipe = Pipe()

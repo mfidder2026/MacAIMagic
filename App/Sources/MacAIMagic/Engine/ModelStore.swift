@@ -46,7 +46,9 @@ final class ModelStore: ObservableObject {
     @Published private(set) var speed: Double = 0          // bytes per second, all downloads together
     @Published private(set) var lastMessage: [String: String] = [:]
     /// Why a download stopped, for the model card.
-    @Published private(set) var lastError: [String: String] = [:]
+    @Published private(set) var lastError: [String: String] = [:] {
+        didSet { for (id, why) in lastError where oldValue[id] != why { AppLog.error("Download \(id)", why) } }
+    }
 
     let catalog = ModelCatalog.shared
     private var processes: [String: Process] = [:]

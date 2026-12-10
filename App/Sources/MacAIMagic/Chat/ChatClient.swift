@@ -375,6 +375,7 @@ final class ChatClient: ObservableObject {
                     retried = true
                     await compact(id, store: store, baseURL: baseURL, excluding: reply.id)
                 } catch {
+                    AppLog.error("Gesprek", "\(error.localizedDescription) (\(error))")
                     store.update(id) { c in
                         if let i = c.messages.lastIndex(where: { $0.id == reply.id }) { c.messages[i].error = error.localizedDescription }
                     }

@@ -1188,5 +1188,12 @@
  "beeld, figuren, kaarten, teksten, muziek en geluid": "Bilder, Figuren, Karten, Texte, Musik und Ton",
  "bouwt, draait het, PASS of FAIL per controle": "baut, führt es aus, PASS oder FAIL je Prüfung",
  "het ontwerp, de rondes en de controles voor 'klaar'": "der Entwurf, die Runden und die Prüfungen für 'fertig'",
- "schrijft de code, bouwt tot er 0 fouten zijn": "schreibt den Code, baut bis 0 Fehler"
+ "schrijft de code, bouwt tot er 0 fouten zijn": "schreibt den Code, baut bis 0 Fehler",
+ "Logboek": "Protokoll",
+ "Logbestanden": "Protokolldateien",
+ "Volg het einde": "Ende folgen",
+ "Gekopieerd": "Kopiert",
+ "Bewaar alle logs…": "Alle Protokolle sichern…",
+ "Bewaard": "Gesichert",
+ "Bewaren mislukt": "Sichern fehlgeschlagen"
 }

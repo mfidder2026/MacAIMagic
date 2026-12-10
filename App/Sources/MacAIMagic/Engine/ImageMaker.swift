@@ -216,7 +216,9 @@ final class ImageMaker: ObservableObject {
     @Published private(set) var busy = false
     @Published private(set) var status = ""
     @Published private(set) var fraction = 0.0
-    @Published private(set) var error: String?
+    @Published private(set) var error: String? {
+        didSet { if let error, error != oldValue { AppLog.error("Afbeeldingen", error) } }
+    }
     /// Something the user should know about the image that came out.
     @Published private(set) var note: String?
     @Published private(set) var last: ImageResult?
@@ -339,7 +341,7 @@ final class ImageMaker: ObservableObject {
         let tokens = Double(ImagePlanner.tokensPerStep(plan.size))
         let args = ImagePlanner.arguments(plan, files: files, prompt: prompt, seed: seed, output: output.path)
         let logURL = logFile ?? Paths.imageLog
-        if !appendLog { FileManager.default.createFile(atPath: logURL.path, contents: nil) }
+        if !appendLog { EngineController.keepPrevious(logURL); FileManager.default.createFile(atPath: logURL.path, contents: nil) }
         let log = try? FileHandle(forWritingTo: logURL)
         _ = try? log?.seekToEnd()
         log?.write(Data(("$ image-engine " + args.joined(separator: " ") + "\n").utf8))

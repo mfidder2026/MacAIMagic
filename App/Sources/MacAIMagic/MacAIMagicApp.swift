@@ -44,9 +44,17 @@ struct MacAIMagicApp: App {
             CommandGroup(replacing: .help) {
                 Button(L("MacAIMagic-hulp")) { HelpCenter.shared.open("start") }.keyboardShortcut("?", modifiers: .command)
                 Button(L("Problemen oplossen")) { HelpCenter.shared.open("troubleshooting") }
+                LogsMenuButton()
                 Button(L("Sneltoetsen")) { HelpCenter.shared.open("shortcuts") }
             }
         }
+
+        Window(L("Logboek"), id: "logs") {
+            LogsView()
+                .environment(\.locale, Locale(identifier: settings.language))
+                .preferredColorScheme(.dark)
+        }
+        .defaultSize(width: 980, height: 620)
 
         // while tasks or a heartbeat can run with the window closed (Instellingen → Taken)
         MenuBarExtra(isInserted: Binding(get: { settings.stayInMenuBar && app.hasBackgroundWork }, set: { _ in })) {
@@ -76,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     weak var app: AppState?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppLog.info("Start", "MacAIMagic \(Paths.appVersion ?? "(source)"), macOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
         EngineOrphans.stop()
     }
 
