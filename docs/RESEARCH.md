@@ -1653,3 +1653,12 @@ not tried (109 GB does not fit beside the Studio's two models).
   walking, rooms, a sword hit, the key, the gate, the dungeon, the chest, the boss, the sword, the end screen, game over
   and going on. It has not yet been played to the end by a person with a joystick. Its lessons are in the skill
   (`delen/18-actie-avontuur.md`).
+- **Second and third runs** (05:05-08:50, same models, the fixes above): round 1 was built, tested by the tester
+  (8 PASS, 0 FAIL), reviewed and committed (`66e1c2c` … `9bff20b`). Steering through MACAIMAGIC.md reached a programmer
+  that was already working, and it finished round 1 within minutes. The director heard after 20 minutes about a slow
+  reviewer and replaced it with a second one. After the second run the director stopped with a question to the user;
+  its role now says to go on by itself. What held the team back most was the review model: Qwen3.8-27B Q8, sharing the
+  GPU with the team, took 50 and 35 minutes for one review of round 1, while the tester (Qwen4) took a few minutes.
+  The third run stopped at its limit of 2.5 hours during round 2 (the 3 x 3 world). So, on this Mac, a dense 27B is too
+  slow as the second model next to four agents; a second MoE model (Qwen3.6 Heretic) or none is the better choice. That
+  was not measured in a run.
