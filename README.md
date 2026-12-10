@@ -24,6 +24,7 @@ from Claude Code).
 | **DeepSeek-V4.1-Flash Q4**: 4 bit, close to the original FP4 experts | 460 GB | ~95 GB of experts cached on the GPU, the rest read from the SSD | **7–8.5 tok/s** | ~65–95 tok/s |
 | **Qwen3.8-27B Q8**: 27B, all weights active, 8 bit, close to the original, MTP; a choice for programming³ | 31 GB | fits (29 GB) | **8–11 tok/s, 16–24 with MTP** (75 changing code) | – |
 | **Qwen4-35B-A3B Q4**: 35B MoE, 3B active, 4 bit, an MTP layer of its own, reads images; new, a choice, not the recommendation⁴ | 36 GB | fits from 48 GB (25 GB) | **65 tok/s with MTP**, 73 without (279 changing code)⁴ | ~1,090 tok/s⁴ |
+| **Qwen3-Coder-Next Q4**: 80B MoE, 3B active, 4 bit, made for programming with tools, does not think; a choice, not the recommendation⁵ | 48 GB | fits (48 GB) | **83-84 tok/s**⁵ | – |
 | **Qwen3.6-35B-A3B Q4**: 35B MoE, 3B active, 4 bit, MTP; the model for a Mac with 32 GB | 23 GB | fits (23 GB) | **64–72 tok/s, 73–97 with MTP** (307 changing code) | ~180 tok/s (short prompt) |
 | **Qwen3.6-35B-A3B Heretic Q4**: the same model without refusals ([Heretic](https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved-GGUF)), 4 bit, MTP | 22 GB | fits (22 GB) | **79–108 tok/s with MTP** (299 changing code)¹ | ~1,180 tok/s¹ |
 | **Inkling-2-Mini Q4**: 26B MoE, about 5B active (layers 6–17 run three times per token), 4 bit, reads images; by Thinking Machines | 18 GB | fits (18 GB) | **33 tok/s**, 50 changing code | – |
@@ -39,6 +40,8 @@ UD-Q4_K_XL, 18 GB, 14–16 tok/s) picked the same next token 96.2% of the time, 
 section 38). On the same Mac and benchmark Qwen3.6-35B-A3B Heretic wrote 89 tok/s and read 1,363 tok/s. MTP makes Qwen4's
 Dutch prose about 8% slower and its code and thinking 21-35% faster. 11.5 GB of the download are per-layer embeddings that
 stay on the SSD: the engine reads the few rows a token needs. On a 32 GB Mac it misses fitting whole by 1.3 GB and streams.
+⁵ Measured on the M4 Max with `tools/c64_bench.py` (docs/RESEARCH.md section 39), alone on the GPU. It is fast, but for
+Commodore 64 code it kept writing another assembler's syntax; it is in the catalog for other programming work.
 
 Measured on a MacBook Pro **M3 Max, 128 GB**, macOS 27, with 64K context, vision on, and the default macOS GPU memory
 limit. *Writing* is decode speed. *Prompt reading* is prefill speed on a 2,500-token prompt. The MTP ranges go from
@@ -236,23 +239,35 @@ against a real service.
 
 ## Studio: a team of agents
 
-**Studio** in the sidebar gives one project to a small team, as in Altai: a director hands out the work to a
-designer, a programmer, graphics, a tester and a reviewer, who work at the same time in the project folder and each
-write only their own files. Made for Commodore 64 games in Kick Assembler, with the C64 skills; the roles are text
-files you can change (**Rollen…**).
+**Studio** in the sidebar gives one project to a small development team, as in Altai: a director hands out the work
+to a designer, a programmer, a graphics and sound designer, a tester and a reviewer. They work at the same time in the
+project folder, and each writes only their own files. The Studio is not made for one kind of project: a game, an app
+or a website. The roles name no platform; every role first loads the skill that fits the project (its language, its
+build tools, how to run and test it) and works from that.
 
-- **Two models.** The team runs on the model you started, with one slot per agent in the same engine; the designer and
-  the reviewer can run on a second model in an engine of their own, for a second opinion. On an M4 Max with 128 GB, four
-  agents on Qwen4-35B-A3B wrote 146-162 tok/s together, about 40 each; a second model next to it costs each about 20%.
-- **On its own:** with **Zelfstandig** on, the team writes and builds in the project folder without asking (what you
-  forbid under Settings → Rights stays forbidden). The project's `MACAIMAGIC.md` reaches every agent with its next
-  step, also one that is already working, so you can steer the team from there.
-- **Stuck agents:** the director hears after 20 minutes how far a working agent is, and can stop it with
-  `stop_agent` and give a smaller task to a new one.
-- **Tested** on 9-10 December 2026, with team Qwen4 and review Qwen3.8-27B: the team copied the skill's skeleton,
-  wrote a full design and started round 1, but a programmer then went round in circles for over an hour. The lessons
-  are in the roles and the skill now ([RESEARCH.md](docs/RESEARCH.md), section 39). The night's game, *Het Zwaard van
-  Valkenhorst*, was finished by Claude on the team's design.
+- **Roles and models.** Under **Rollen en modellen** you choose per role the **team model** or the **second model**.
+  The team model is the model you start under Models; several agents write on it at once, one slot each in the same
+  engine. The second model (**Tweede model**) runs beside it in an engine of its own and makes other mistakes, which
+  is good for the design and the review. Without a second model every role uses the team model. The director always
+  runs on the team model. On an M4 Max with 128 GB, four agents on Qwen4-35B-A3B wrote 146-162 tok/s together, about
+  40 each; a second model next to it costs each about 20%.
+- **The roles are text files** in `~/Library/Application Support/MacAIMagic/Studio` (**Rollen…**), one Markdown file
+  per role with a few lines on top (name, title, model, the files it may write, a summary). The app writes the
+  standard roles the first time, also on a new Mac. A newer app replaces a standard role only if you did not change
+  it. Your own changes and roles you add live only in that folder: copy it to take them to another Mac (Migration
+  Assistant and Time Machine take it along). The model choice per role is kept in the app's settings.
+- **On its own:** with **Agents werken zonder te vragen** on, the team writes and builds in the project folder without
+  asking (what you forbid under Settings → Rights stays forbidden). The project's `MACAIMAGIC.md` reaches every agent
+  with its next step, also one that is already working, so you can steer the team from there.
+- **Rounds:** the director builds the project in small rounds. A round is done when the tester has checked it on the
+  running program (TESTREPORT.md) and the reviewer has read it (REVIEW.md); then it is committed with git, and the
+  director goes on with the next round without asking. It hears after 20 minutes how far a working agent is, and
+  stops one that still works after 40 minutes or goes round in circles.
+- **Tested** on 9-10 December 2026 on an action game in assembler, five runs of up to four hours (docs/RESEARCH.md, section
+  39). The best pair on the M4 Max: **Qwen4-35B-A3B as the team and Qwen3.6 Heretic as the second model**; a review
+  then takes minutes instead of 35-50 with Qwen3.8-27B. The team made three tested rounds of an action game (a world
+  of 3 × 3 rooms, enemies, hearts, a key, a chest), with a few hints in `MACAIMAGIC.md` when it got stuck. No local
+  model wrote a working routine for it in one answer; in small tested steps they did.
 
 ## Tasks, heartbeat and the menu bar
 

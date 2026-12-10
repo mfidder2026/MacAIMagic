@@ -1,6 +1,6 @@
-# MacAIMagic 1.14.22 (macOS, Apple Silicon)
+# MacAIMagic 1.14.23 (macOS, Apple Silicon)
 
-`MacAIMagic-1.14.22-macOS-arm64.zip` contains the app with the engine built in (llama.cpp with Metal and the
+`MacAIMagic-1.14.23-macOS-arm64.zip` contains the app with the engine built in (llama.cpp with Metal and the
 MacAIMagic patches). The models are **not** included: see [Installation](../README.md#installation) for how to download them.
 
 1. Unzip the download and move `MacAIMagic.app` to `/Applications`. The build is signed with a Developer ID and notarized by Apple, so it opens without a warning. Or install from Terminal:
@@ -9,14 +9,26 @@ MacAIMagic patches). The models are **not** included: see [Installation](../READ
    ```
 2. Open **Modellen**, download a model (or choose the folder that holds your models under Modelmap → **Kies map…**), then press **Start**.
 
-Check the download: `shasum -a 256 -c MacAIMagic-1.14.22-macOS-arm64.zip.sha256`
+Check the download: `shasum -a 256 -c MacAIMagic-1.14.23-macOS-arm64.zip.sha256`
 
 Runs on every Apple Silicon Mac (M1 and later) with macOS 14 or later. Every model runs: what does not fit in memory streams from the SSD, and the app recommends the one that fits (32 GB: Qwen3.6-35B-A3B, 16 GB: Ministral-3-8B, 8 GB: Ling-3.0-tiny). As a cluster helper any amount of memory helps.
 
-Not released yet (on `main` after 1.14.22):
+Not released yet (on `main` after 1.14.23):
 - **Studio**: a team of agents (director, designer, programmer, graphics, tester, reviewer) that makes a Commodore 64 game in one project folder, at the same time, on one or two models. See the README, section Studio.
 - **Notes reach a conversation that is going**: a change in your own part of `MACAIMAGIC.md` now reaches a conversation (and a Studio agent) with its next step; the lessons the app writes there still do not change the start of the prompt.
 - The C64 skills: `c64run.py --joy` steers a game in VICE through a test hook at `$02a7`, `--mem` shows memory after every step, `mcsprite.py` turns a drawn multicolor sprite into Kick Assembler data and a picture, a tested skeleton for an action adventure seen from above, and the checker reports ACME syntax.
+
+New in 1.14.23 (WinAIMagic is at 1.14.22; it takes this number when it takes these changes over):
+- **Studio: a team of agents** in the sidebar. A director hands one project to a designer, a programmer, a graphics
+  and sound designer, a tester and a reviewer, who work at the same time in a project folder, each on their own files.
+  It builds the project in small rounds; a round is done when the tester has checked it on the running program and the
+  reviewer has read it, and then it is committed with git. The roles name no platform: every role loads the skill that
+  fits the project. Under **Rollen en modellen** you choose per role the team model (several agents at once on the
+  model you started) or a second model beside it, which is good for the design and the review. The roles are text
+  files you can change (**Rollen…**). Tested on an M4 Max with Qwen4-35B-A3B as the team and Qwen3.6 Heretic as the
+  second model (docs/RESEARCH.md, section 39).
+- **New model: Qwen3-Coder-Next Q4** (48 GB, by Qwen): an 80B MoE with 3B active, made for programming with tools,
+  without thinking. A choice in Modellen, not the recommendation; 83-84 tok/s on the M4 Max.
 
 New in 1.14.22 (WinAIMagic is at 1.14.21; it takes this number when it takes these changes over):
 - **Typing while the model works**, as in Claude. Enter puts the message above the input field, and it goes to the model by itself as soon as the current step is done (the command or files it works on), or as the next question when the model was only writing its answer. **Nu sturen** stops the model and sends it at once, **✕** puts it back in the input field, and after **Stop** it comes back there too. While you type, Return and Escape no longer answer an approval card: that is now a click on Toestaan or Weigeren.
