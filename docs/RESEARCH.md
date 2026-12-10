@@ -1674,3 +1674,12 @@ not tried (109 GB does not fit beside the Studio's two models).
   online guides name it the best local coding model for a Mac with 64 GB or more (SWE-bench Verified 70.6% as reported
   by Qwen); no one has measured local models on 6502 code. Loaded once here next to a Studio run: it calls tools, 42
   tok/s while sharing the GPU, and its first border-flash routine mixed in ACME syntax. Its C64 comparison is running.
+- **C64 comparison, Qwen3-Coder-Next and Qwen3.8-27B** (2026-12-10, 12:05-14:20, `tools/c64_bench.py`, one run of the
+  four tasks, three rounds each, the skill's SKILL.md as system prompt): neither passed a task, as Qwen4 before (0 of 3).
+  Qwen3-Coder-Next writes fast (83-84 tok/s alone, 5-35 s an answer) but keeps writing ACME/ca65 syntax
+  (`NAME = $d020` without `.label`, `!byte`) even when the checker names the Kick Assembler form; it built 4 of 12
+  answers, and those showed a black screen (raster) or a wrong score. Qwen3.8-27B thinks until its thinking budget of
+  16,000 tokens in every answer (580-690 s each, 26 tok/s) and came closest: its score routine counted RETURN right
+  (00030) and missed only the key A. So no local model here writes a working C64 routine in one answer; in the Studio
+  they get there in many small, tested steps. Qwen3-Coder-Next is not a better team model than Qwen4 for this; it stays
+  in the catalog, not recommended.
