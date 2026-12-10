@@ -350,7 +350,13 @@ permission.
 
 ### 1. Get the app
 
-The release build is signed with a Developer ID and notarized by Apple, so it opens without a warning. Download the zip
+1.14.23 is **not** signed with a Developer ID and not notarized (the developer account could not be used on the Mac
+that built it). The app works the same, but macOS does not open it at once from a browser download. The first time:
+right-click `MacAIMagic.app` → **Open** → **Open**, or open it, then go to System Settings → Privacy & Security and
+click **Open Anyway**. After that it opens normally. Installing from Terminal with the command below avoids the warning
+(curl does not mark the download as coming from the internet).
+
+Download the zip
 from the [Releases page](https://github.com/mfidder2026/MacAIMagic/releases) or [`RELEASE/`](RELEASE/), unzip it and move
 `MacAIMagic.app` to `/Applications`. Or install it from Terminal:
 

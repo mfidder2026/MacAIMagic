@@ -3,7 +3,7 @@
 `MacAIMagic-1.14.23-macOS-arm64.zip` contains the app with the engine built in (llama.cpp with Metal and the
 MacAIMagic patches). The models are **not** included: see [Installation](../README.md#installation) for how to download them.
 
-1. Unzip the download and move `MacAIMagic.app` to `/Applications`. The build is signed with a Developer ID and notarized by Apple, so it opens without a warning. Or install from Terminal:
+1. Unzip the download and move `MacAIMagic.app` to `/Applications`. **This build is not signed with a Developer ID and not notarized** (the developer account could not be used on the Mac that built it). The first time, right-click `MacAIMagic.app` → **Open** → **Open**, or go to System Settings → Privacy & Security → **Open Anyway**; after that it opens normally. Or install from Terminal, which avoids the warning:
    ```sh
    curl -L https://github.com/mfidder2026/MacAIMagic/releases/latest/download/MacAIMagic-macOS-arm64.zip -o /tmp/MacAIMagic.zip && ditto -x -k /tmp/MacAIMagic.zip /Applications && open /Applications/MacAIMagic.app
    ```
