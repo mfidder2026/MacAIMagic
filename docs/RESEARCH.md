@@ -1683,3 +1683,16 @@ not tried (109 GB does not fit beside the Studio's two models).
   (00030) and missed only the key A. So no local model here writes a working C64 routine in one answer; in the Studio
   they get there in many small, tested steps. Qwen3-Coder-Next is not a better team model than Qwen4 for this; it stays
   in the catalog, not recommended.
+- **Run 5, Qwen4 team with Heretic** (2026-12-10, 17:52-20:45, 173 of the 240 minutes; the director then ended its
+  answer mid-sentence). It started from a round 3 that did not build (six missing labels). A programmer finished it in
+  about an hour and found by itself a 65C02 `phx` in 6502 code. The HUD then showed $ff instead of hearts; the director
+  and the tester searched for an hour. The cause was `lda HEART_CHAR` without `#` (zero page $95 instead of the
+  character). After a note in MACAIMAGIC.md the director fixed it within minutes, checked it in memory and on a
+  screenshot, and committed round 3 (18bd8e0: enemies, hearts, key, chest). The skill's syntax checker now warns about
+  a `.const` below 256 read without `#` unless it is also used as an address. On every .asm file on this Mac it flags
+  only these two lines. Heretic reviewed in minutes again. The new tester again could not move the player to the
+  key with short joystick steps and wrote no report. At the end the director "fixed" a correct
+  `.fill ROOM_H, i*ROOM_W` into code that did not build; that change was put back by hand. Round 3 checked here in
+  VICE: the player walks between rooms, three red and two grey hearts, the room name, an enemy on screen. Rounds 4
+  and 5 were not reached. Open: the tester still struggles to steer the player; the director should not change code
+  itself at the end of a run.
