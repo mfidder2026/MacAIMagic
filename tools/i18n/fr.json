@@ -1178,5 +1178,15 @@
  "ontwerp, geheugenkaart en de controles voor 'klaar'": "conception, carte mémoire et les contrôles pour « fini »",
  "sprites, karakterset, plaatjes (FLUX), muziek en geluid": "sprites, jeu de caractères, images (FLUX), musique et son",
  "verdeelt het werk, bewaakt de kwaliteit": "répartit le travail, veille à la qualité",
- "80B MoE · 3B actief · 4 bit · 48 GB in het geheugen · gemaakt voor programmeren met tools, denkt niet": "80B MoE · 3B actifs · 4 bits · 48 Go en mémoire · fait pour programmer avec des outils, ne réfléchit pas"
+ "80B MoE · 3B actief · 4 bit · 48 GB in het geheugen · gemaakt voor programmeren met tools, denkt niet": "80B MoE · 3B actifs · 4 bits · 48 Go en mémoire · fait pour programmer avec des outils, ne réfléchit pas",
+ "Het teammodel is het model dat je onder Modellen kiest; daarop werken meerdere agents tegelijk. Het tweede model draait ernaast en maakt andere fouten: goed voor het ontwerp en de review. Zonder tweede model werkt elke rol op het teammodel.": "Le modèle d'équipe est celui que tu choisis sous Modèles ; plusieurs agents y travaillent en même temps. Le second modèle tourne à côté et fait d'autres erreurs : bien pour la conception et la relecture. Sans second modèle, chaque rôle travaille sur le modèle d'équipe.",
+ "In de Studio maakt een team van agents samen een project: een spel, een app, een website. De regisseur verdeelt het werk: de ontwerper schrijft het ontwerp, de programmeur en de vormgever werken tegelijk, de tester draait het en de reviewer leest de code na. Pas als alle controles slagen is het af. Wat een soort project nodig heeft (de taal, het gereedschap), haalt het team uit de skill die erbij past.": "Dans le Studio, une équipe d'agents réalise ensemble un projet : un jeu, une app, un site web. Le réalisateur répartit le travail : le concepteur écrit la conception, le programmeur et le graphiste travaillent en même temps, le testeur l'exécute et le relecteur relit le code. Ce n'est fini que lorsque tous les contrôles réussissent. Ce dont un type de projet a besoin (le langage, les outils), l'équipe le prend dans le skill qui convient.",
+ "Rollen en modellen": "Rôles et modèles",
+ "Tweede model": "Second modèle",
+ "Tweede model (niet gekozen)": "Second modèle (non choisi)",
+ "Vormgeving & geluid": "Graphisme & son",
+ "beeld, figuren, kaarten, teksten, muziek en geluid": "images, personnages, cartes, textes, musique et son",
+ "bouwt, draait het, PASS of FAIL per controle": "construit, l'exécute, PASS ou FAIL par contrôle",
+ "het ontwerp, de rondes en de controles voor 'klaar'": "la conception, les étapes et les contrôles pour 'fini'",
+ "schrijft de code, bouwt tot er 0 fouten zijn": "écrit le code, construit jusqu'à 0 erreur"
 }

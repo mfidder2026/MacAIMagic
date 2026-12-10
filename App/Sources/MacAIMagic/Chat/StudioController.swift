@@ -28,6 +28,7 @@ final class StudioController: ObservableObject, StudioHandling {
         reviewEngine = review ?? EngineController(port: Settings.shared.port + 2,
                                                   logFile: Paths.appSupport.appendingPathComponent("engine-studio.log"))
         reviewGate.capacity = 2
+        roles = withChoices(roles)
     }
 
     // MARK: - settings of a project
@@ -48,8 +49,32 @@ final class StudioController: ObservableObject, StudioHandling {
         set { UserDefaults.standard.set(newValue, forKey: "studioAutonomous"); objectWillChange.send() }
     }
 
+    /// The model the user chose per role in the Studio: "team" or "review", over what the role's file says.
+    var roleModels: [String: String] {
+        get { UserDefaults.standard.dictionary(forKey: "studioRoleModels") as? [String: String] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: "studioRoleModels") }
+    }
+
+    /// Puts a role on the team's model ("team") or the second model ("review").
+    func setModel(_ model: String, for roleID: String) {
+        var choices = roleModels
+        choices[roleID] = model
+        roleModels = choices
+        roles = withChoices(roles)
+    }
+
+    private func withChoices(_ list: [StudioRole]) -> [StudioRole] {
+        let choices = roleModels
+        // the director always runs on the team's engine: it keeps the agents' slots in view
+        return list.map { r in
+            var r = r
+            if r.id != StudioDefaults.lead, let m = choices[r.id], m == "team" || m == "review" { r.model = m }
+            return r
+        }
+    }
+
     /// Reads the roles again (the user may have changed a file).
-    func reloadRoles() { roles = StudioRoles.load(folder: rolesFolder) }
+    func reloadRoles() { roles = withChoices(StudioRoles.load(folder: rolesFolder)) }
 
     var reviewModel: ModelInfo? {
         guard !reviewModelID.isEmpty, reviewModelID != app.selectedModelID else { return nil }
@@ -80,7 +105,7 @@ final class StudioController: ObservableObject, StudioHandling {
     /// starts (again) with a slot per agent, and the second model on its own engine.
     func start(folder: URL, brief: String) async {
         problem = nil
-        roles = StudioRoles.load(folder: rolesFolder)
+        roles = withChoices(StudioRoles.load(folder: rolesFolder))
         guard let leadRole = roles.first(where: { $0.id == StudioDefaults.lead }) else { return }
         do {
             try await prepareEngines()
@@ -101,7 +126,7 @@ final class StudioController: ObservableObject, StudioHandling {
 
     /// Goes on with a project after a stop or a restart of the app: the director reads where it was.
     func resume(_ lead: Conversation.ID, text: String = L("Ga door waar je was. Kijk eerst met wait_for_agents of list_dir wat er al klaar is.")) async {
-        roles = StudioRoles.load(folder: rolesFolder)
+        roles = withChoices(StudioRoles.load(folder: rolesFolder))
         guard let leadRole = roles.first(where: { $0.id == StudioDefaults.lead }), !app.chat.isBusy(lead) else { return }
         do { try await prepareEngines() } catch { problem = error.localizedDescription; return }
         if autonomous { app.chat.trust(lead) }

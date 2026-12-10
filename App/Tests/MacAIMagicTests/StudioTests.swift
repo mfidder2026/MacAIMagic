@@ -58,9 +58,28 @@ final class StudioRoleTests: XCTestCase {
         XCTAssertEqual(roles.first { $0.id == "reviewer" }?.prompt, "Mijn tekst.")
     }
 
-    func testEveryRoleKnowsWhereTheToolsAre() {
+    /// The Studio makes any kind of project: no role names a platform; the tools come from a skill that fits.
+    func testEveryRoleFindsItsToolsInASkillAndNamesNoPlatform() {
         for r in StudioDefaults.roles {
-            XCTAssertTrue(r.prompt.contains("c64run.py") && r.prompt.contains("$02a7"), r.id)
+            XCTAssertTrue(r.prompt.contains("use_skill"), r.id)
+            for word in ["Commodore", "C64", "VICE", "Kick Assembler", "6502", "$02a7"] {
+                XCTAssertFalse(r.prompt.contains(word) || r.summary.contains(word) || r.title.contains(word), "\(r.id): \(word)")
+            }
+        }
+    }
+
+    /// The old default graphics role goes when it is unchanged, and stays as the user's own role when they changed it.
+    func testARetiredRoleGoesOnlyWhenUnchanged() throws {
+        for changed in [false, true] {
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent("studio-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: dir) }
+            try FileManager.default.createDirectory(at: dir.appendingPathComponent(".standaard"), withIntermediateDirectories: true)
+            let old = "---\nname: graphics\ntitle: Graphics\nmodel: team\nwrites: gfx/*\nsummary: oud\n---\nOude tekst.\n"
+            try (changed ? old + "Mijn regel.\n" : old).write(to: dir.appendingPathComponent("graphics.md"), atomically: true, encoding: .utf8)
+            try old.write(to: dir.appendingPathComponent(".standaard/graphics.md"), atomically: true, encoding: .utf8)
+            let roles = StudioRoles.load(folder: dir)
+            XCTAssertEqual(roles.contains { $0.id == "graphics" }, changed)
+            XCTAssertTrue(roles.contains { $0.id == "vormgever" })
         }
     }
 

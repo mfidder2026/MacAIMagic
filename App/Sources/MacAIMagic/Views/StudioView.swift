@@ -16,10 +16,8 @@ struct StudioView: View {
         Form {
             Section {
                 HStack(alignment: .top) {
-                    Text(L("In de Studio maakt een team van agents samen een project, zoals een Commodore 64-spel. De regisseur verdeelt het werk: de ontwerper schrijft het ontwerp, de programmeur en graphics werken tegelijk, de tester speelt het in VICE en de reviewer leest de code na. Pas als alle controles slagen is het af. De rollen staan als bestanden in de map Studio en kun je aanpassen."))
+                    Text(L("In de Studio maakt een team van agents samen een project: een spel, een app, een website. De regisseur verdeelt het werk: de ontwerper schrijft het ontwerp, de programmeur en de vormgever werken tegelijk, de tester draait het en de reviewer leest de code na. Pas als alle controles slagen is het af. Wat een soort project nodig heeft (de taal, het gereedschap), haalt het team uit de skill die erbij past."))
                         .font(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    Button(L("Rollen…")) { NSWorkspace.shared.open(Paths.studioRoles) }
                 }
             }
             Section(L("Nieuw project")) {
@@ -36,8 +34,8 @@ struct StudioView: View {
                 LabeledContent(L("Teammodel")) {
                     Text(app.selectedModel?.name ?? L("Geen model")).foregroundStyle(.secondary)
                 }
-                Picker(L("Ontwerp en review"), selection: Binding(get: { studio.reviewModelID }, set: { studio.reviewModelID = $0 })) {
-                    Text(L("Het teammodel")).tag("")
+                Picker(L("Tweede model"), selection: Binding(get: { studio.reviewModelID }, set: { studio.reviewModelID = $0 })) {
+                    Text(L("Geen")).tag("")
                     ForEach(studio.reviewChoices) { m in Text(m.name).tag(m.id) }
                 }
                 Stepper(L("Tegelijk aan het werk: \(studio.slots)"), value: Binding(get: { studio.slots }, set: { studio.slots = $0 }), in: 2...6)
@@ -53,10 +51,37 @@ struct StudioView: View {
                         .disabled(starting || folder == nil || brief.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !app.canStart)
                 }
             }
+            roleSection
             ForEach(studio.projects) { p in project(p) }
         }
         .formStyle(.grouped)
         .onAppear { studio.reloadRoles() }
+    }
+
+    /// Which model each role runs on: the team's model (the app's chat model, several agents at once) or the second
+    /// model (on an engine of its own, so it makes other mistakes than the team).
+    private var roleSection: some View {
+        Section {
+            LabeledContent(L("Regisseur")) { Text(L("Teammodel")).foregroundStyle(.secondary) }
+            ForEach(studio.roles.filter { $0.id != StudioDefaults.lead }) { r in
+                Picker(selection: Binding(get: { r.onReviewModel ? "review" : "team" }, set: { studio.setModel($0, for: r.id) })) {
+                    Text(L("Teammodel")).tag("team")
+                    Text(studio.reviewModel == nil ? L("Tweede model (niet gekozen)") : L("Tweede model")).tag("review")
+                } label: {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(r.title)
+                        Text(r.summary).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            Text(L("Het teammodel is het model dat je onder Modellen kiest; daarop werken meerdere agents tegelijk. Het tweede model draait ernaast en maakt andere fouten: goed voor het ontwerp en de review. Zonder tweede model werkt elke rol op het teammodel.")).font(.caption).foregroundStyle(.secondary)
+        } header: {
+            HStack {
+                Text(L("Rollen en modellen"))
+                Spacer()
+                Button(L("Rollen…")) { NSWorkspace.shared.open(Paths.studioRoles) }
+            }
+        }
     }
 
     @ViewBuilder private func project(_ p: Conversation) -> some View {
