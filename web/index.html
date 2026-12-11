@@ -125,6 +125,36 @@ details.think .tbody { border-left: 2px solid var(--line); padding: 4px 0 4px 14
 .tools .stat { margin-left: 6px; }
 .error { color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); padding: 8px 12px; border-radius: 10px; font-size: 14px; margin-top: 8px; }
 
+/* steps, approvals, plan, folders */
+.steps { margin: 0 0 12px; border-left: 2px solid var(--line); padding-left: 12px; font-size: 14px; color: var(--muted); }
+.step { display: flex; align-items: flex-start; gap: 8px; padding: 2px 0; }
+.step .st { width: 16px; flex: none; text-align: center; }
+.step.denied .lbl { text-decoration: line-through; }
+.step details { flex: 1; min-width: 0; }
+.step summary { cursor: pointer; list-style: none; }
+.step summary::-webkit-details-marker { display: none; }
+.step pre { margin: 6px 0; padding: 8px 10px; background: var(--code-bg); border-radius: 8px; font: 12px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; max-height: 260px; overflow: auto; color: var(--text); }
+.spin { display: inline-block; width: 11px; height: 11px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -1px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.sources { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.sources a { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; color: var(--muted); text-decoration: none; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sources a:hover { color: var(--text); }
+.approval { border: 1px solid color-mix(in srgb, #e0a100 55%, var(--line)); background: color-mix(in srgb, #e0a100 8%, var(--bg)); border-radius: 14px; padding: 14px 16px; margin: 16px 0; }
+.approval .at { font-weight: 600; margin-bottom: 6px; }
+.approval pre { margin: 6px 0 8px; padding: 8px 10px; background: var(--code-bg); border-radius: 8px; font: 12px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; max-height: 300px; overflow: auto; }
+.approval .warn { color: #b77900; font-size: 14px; margin: 4px 0; }
+.approval .ab { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.plan { max-width: 780px; margin: 0 auto 8px; font-size: 13px; color: var(--muted); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
+.plan div { padding: 1px 0; } .plan .done { text-decoration: line-through; opacity: .7; } .plan .doing { color: var(--text); font-weight: 600; }
+.folderbtn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); max-width: 260px; }
+.folderbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folderbtn:hover { color: var(--text); background: var(--side-hover); }
+.crumb { font-size: 13px; color: var(--muted); margin-bottom: 8px; word-break: break-all; }
+.flist { max-height: 320px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
+.flist button { display: flex; width: 100%; gap: 8px; align-items: center; padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--line); }
+.flist button:last-child { border-bottom: 0; }
+.flist button:hover { background: var(--side-hover); }
+
 /* composer */
 .composer-wrap { padding: 0 24px 18px; flex: none; }
 .composer-wrap.center { width: 100%; max-width: 780px; padding: 0; }
@@ -174,6 +204,7 @@ details.think .tbody { border-left: 2px solid var(--line); padding: 4px 0 4px 14
   <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
   <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l2.4 6.1L21 12l-6.6 2.9L12 21l-2.4-6.1L3 12l6.6-2.9z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6"/></symbol>
 </svg>
 
@@ -217,6 +248,7 @@ details.think .tbody { border-left: 2px solid var(--line); padding: 4px 0 4px 14
   <div class="row">
     <button class="iconbtn" id="attach" data-tip="attach"><svg class="icon"><use href="#i-clip"/></svg></button>
     <input type="file" id="fileInput" multiple class="hidden">
+    <button class="folderbtn hidden" id="folderBtn"><svg class="icon"><use href="#i-folder"/></svg><span id="folderName"></span></button>
     <span class="grow"></span>
     <button class="send" id="send"><svg class="icon"><use href="#i-send"/></svg></button>
   </div>
@@ -225,15 +257,26 @@ details.think .tbody { border-left: 2px solid var(--line); padding: 4px 0 4px 14
       <div class="chips" id="chips"></div>
     </div>
     <div id="scroll" class="hidden"><div id="thread"></div></div>
-    <div class="composer-wrap hidden" id="composerBottom"><div class="hint" data-t="hint"></div></div>
+    <div class="composer-wrap hidden" id="composerBottom"><div id="plan" class="plan hidden"></div><div class="hint" data-t="hint"></div></div>
   </main>
+</div>
+
+<div class="modal hidden" id="folders">
+  <div class="box">
+    <h3 data-t="chooseFolder"></h3>
+    <div class="crumb" id="folderPath"></div>
+    <div class="flist" id="folderList"></div>
+    <div class="btns">
+      <button class="btn" id="noFolder" data-t="noFolder" style="margin-right:auto"></button>
+      <button class="btn" id="closeFolders" data-t="cancel"></button>
+      <button class="btn primary" id="pickFolder" data-t="pickFolder"></button>
+    </div>
+  </div>
 </div>
 
 <div class="modal hidden" id="settings">
   <div class="box">
     <h3 data-t="settings"></h3>
-    <label data-t="instructions"></label>
-    <textarea id="instr" data-ph="instrPh"></textarea>
     <label data-t="theme"></label>
     <select id="theme"><option value="" data-t="themeAuto"></option><option value="light" data-t="themeLight"></option><option value="dark" data-t="themeDark"></option></select>
     <div class="btns">
@@ -261,7 +304,9 @@ const T = NL ? {
   theme: "Weergave", themeAuto: "Zoals het systeem", themeLight: "Licht", themeDark: "Donker", logout: "Afmelden", cancel: "Annuleer", save: "Bewaar",
   tooBig: n => `${n} is te groot (max. 2 MB tekst of 10 MB afbeelding).`, noVision: "Dit model kan geen afbeeldingen lezen.",
   sys: (d, n) => `Je bent ${n}, een behulpzame assistent die draait op een Mac in het eigen netwerk. Vandaag is het ${d}. Antwoord in de taal van de gebruiker. Gebruik Markdown waar dat helpt.`,
-  untitled: "Nieuw gesprek"
+  untitled: "Nieuw gesprek", noFolder: "Geen map", chooseFolder: "Kies een map op de Mac", pickFolder: "Kies deze map", up: "Map omhoog",
+  allow: "Toestaan", deny: "Weigeren", always: "Altijd in dit gesprek", askTitle: "Toestemming nodig", adminOnly: "Dit vraagt beheerdersrechten; dat kan alleen op de Mac zelf.",
+  busyOther: "Het model is nog bezig.", loading: "Het model laadt of is bezig met een ander gesprek…", empty: "(geen mappen)"
 } : {
   welcome: n => `Welcome to ${n}`, askCode: "Enter the access code you got from the Mac's owner.", enter: "Continue",
   wrongCode: "That code is not right.", tooMany: "Too many wrong codes. Try again in 10 minutes.", noServer: "The Mac cannot be reached. Is MacAIMagic running, with Sharing on?",
@@ -276,7 +321,9 @@ const T = NL ? {
   theme: "Appearance", themeAuto: "System", themeLight: "Light", themeDark: "Dark", logout: "Sign out", cancel: "Cancel", save: "Save",
   tooBig: n => `${n} is too large (max. 2 MB of text or a 10 MB image).`, noVision: "This model cannot read images.",
   sys: (d, n) => `You are ${n}, a helpful assistant running on a Mac in the local network. Today is ${d}. Answer in the user's language. Use Markdown where it helps.`,
-  untitled: "New chat"
+  untitled: "New chat", noFolder: "No folder", chooseFolder: "Choose a folder on the Mac", pickFolder: "Choose this folder", up: "Up",
+  allow: "Allow", deny: "Deny", always: "Always in this chat", askTitle: "Permission needed", adminOnly: "This needs administrator rights; that can only be approved on the Mac itself.",
+  busyOther: "The model is still working.", loading: "The model is loading or busy with another chat…", empty: "(no folders)"
 };
 document.documentElement.lang = NL ? "nl" : "en";
 document.querySelectorAll("[data-t]").forEach(e => e.textContent = T[e.dataset.t]);
@@ -286,18 +333,21 @@ document.querySelectorAll("[data-tip]").forEach(e => e.title = T[e.dataset.tip])
 const $ = id => document.getElementById(id);
 const store = {
   get code() { return localStorage.getItem("mam.code") || ""; }, set code(v) { localStorage.setItem("mam.code", v); },
-  get chats() { try { return JSON.parse(localStorage.getItem("mam.chats") || "[]"); } catch { return []; } },
-  set chats(v) { try { localStorage.setItem("mam.chats", JSON.stringify(v)); } catch (e) { console.warn(e); } },
-  get instr() { return localStorage.getItem("mam.instr") || ""; }, set instr(v) { localStorage.setItem("mam.instr", v); },
+  get client() {
+    let c = localStorage.getItem("mam.client");
+    if (!c) { c = (crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("")); localStorage.setItem("mam.client", c); }
+    return c;
+  },
   get theme() { return localStorage.getItem("mam.theme") || ""; }, set theme(v) { localStorage.setItem("mam.theme", v); },
 };
-let chats = store.chats, current = null, info = {}, busy = null, attachments = [];
-const save = () => { store.chats = chats; };
+let chats = [], foldersOn = false, current = null, draft = { folder: "" }, info = {}, attachments = [], poll = null, sending = false, pending = null;
+const openKeys = new Set();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const applyTheme = () => { const t = store.theme; if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
 applyTheme();
 
 function api(path, opts = {}) {
-  return fetch(path, { ...opts, headers: { "Content-Type": "application/json", "Authorization": "Bearer " + store.code, ...(opts.headers || {}) } });
+  return fetch(path, { ...opts, headers: { "Content-Type": "application/json", "Authorization": "Bearer " + store.code, "X-Client": store.client, ...(opts.headers || {}) } });
 }
 
 /* ---------- name and logo (Instellingen → Delen) ---------- */
@@ -349,7 +399,8 @@ function showApp() {
   syncSide();
   updateInfo();
   setInterval(async () => { if (await checkCode() === "ok") updateInfo(); }, 15000);
-  renderList(); openChat(null);
+  loadList(); openChat(null);
+  setInterval(loadList, 8000);
 }
 function updateInfo() {
   $("modelName").textContent = (info.model || "—") + " · " + (info.running ? T.online : T.offline);
@@ -363,19 +414,26 @@ function syncSide() {
   $("showSide").classList.toggle("hidden", !collapsed);
   $("newChat2").classList.toggle("hidden", !collapsed);
 }
+const closeSideOnPhone = () => { if (innerWidth < 760) { $("app").classList.add("collapsed"); syncSide(); } };
 $("hideSide").onclick = () => { $("app").classList.add("collapsed"); syncSide(); };
 $("showSide").onclick = () => { $("app").classList.remove("collapsed"); syncSide(); };
 $("main").addEventListener("click", e => { if (innerWidth < 760 && !$("app").classList.contains("collapsed") && !$("side").contains(e.target)) { $("app").classList.add("collapsed"); syncSide(); } }, true);
-$("newChat").onclick = $("newChat2").onclick = () => { openChat(null); if (innerWidth < 760) { $("app").classList.add("collapsed"); syncSide(); } };
+$("newChat").onclick = $("newChat2").onclick = () => { openChat(null); closeSideOnPhone(); };
 $("search").oninput = renderList;
 
+async function loadList() {
+  try {
+    const r = await api("/api/chats"); if (!r.ok) return;
+    const j = await r.json(); chats = j.chats || []; foldersOn = !!j.folders;
+    renderList(); updateFolder();
+  } catch {}
+}
 function renderList() {
   const q = $("search").value.trim().toLowerCase();
   const list = $("list"); list.innerHTML = "";
   const now = new Date(), day = 864e5, start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const groups = [[T.today, c => c.updated >= start], [T.yesterday, c => c.updated >= start - day], [T.week, c => c.updated >= start - 7 * day], [T.older, () => true]];
-  const shown = chats.filter(c => !q || c.title.toLowerCase().includes(q) || c.messages.some(m => (m.content || "").toLowerCase().includes(q)))
-                     .sort((a, b) => b.updated - a.updated);
+  const shown = chats.filter(c => !q || c.title.toLowerCase().includes(q));
   const used = new Set();
   for (const [name, test] of groups) {
     const these = shown.filter(c => !used.has(c.id) && test(c));
@@ -385,86 +443,169 @@ function renderList() {
     for (const c of these) {
       const el = document.createElement("div");
       el.className = "item" + (current && current.id === c.id ? " active" : "");
-      el.innerHTML = `<span class="t"></span><span class="acts"><button title="${T.rename}"><svg class="icon"><use href="#i-edit"/></svg></button><button title="${T.del}"><svg class="icon"><use href="#i-trash"/></svg></button></span>`;
+      el.innerHTML = `<span class="t"></span>${c.busy ? '<span class="spin" style="margin-right:4px"></span>' : ""}<span class="acts"><button title="${T.rename}"><svg class="icon"><use href="#i-edit"/></svg></button><button title="${T.del}"><svg class="icon"><use href="#i-trash"/></svg></button></span>`;
       el.querySelector(".t").textContent = c.title || T.untitled;
-      el.onclick = () => { openChat(c.id); if (innerWidth < 760) { $("app").classList.add("collapsed"); syncSide(); } };
-      const [ren, del] = el.querySelectorAll("button");
-      ren.onclick = e => { e.stopPropagation(); const t = prompt(T.rename, c.title); if (t && t.trim()) { c.title = t.trim(); save(); renderList(); if (current && current.id === c.id) $("title").textContent = c.title; } };
-      del.onclick = e => { e.stopPropagation(); if (!confirm(T.delAsk)) return; chats = chats.filter(x => x.id !== c.id); save(); if (current && current.id === c.id) openChat(null); renderList(); };
+      if (c.folder) el.title = c.folder;
+      el.onclick = () => { openChat(c.id); closeSideOnPhone(); };
+      const [ren, del] = el.querySelectorAll(".acts button");
+      ren.onclick = async e => { e.stopPropagation(); const t = prompt(T.rename, c.title); if (t && t.trim()) { await api(`/api/chats/${c.id}/rename`, { method: "POST", body: JSON.stringify({ title: t.trim() }) }); loadList(); } };
+      del.onclick = async e => { e.stopPropagation(); if (!confirm(T.delAsk)) return; await api(`/api/chats/${c.id}`, { method: "DELETE" }); if (current && current.id === c.id) openChat(null); loadList(); };
       list.appendChild(el);
     }
   }
 }
 
 /* ---------- chat view ---------- */
-function openChat(id) {
-  if (busy) busy.abort();
-  current = id ? chats.find(c => c.id === id) : null;
-  const empty = !current || !current.messages.length;
+async function openChat(id) {
+  poll = null; current = null; pending = null; draft = { folder: draft.folder || "" };
+  if (id) {
+    try { const r = await api(`/api/chats/${id}`); if (r.ok) current = await r.json(); } catch {}
+  }
+  layout(); renderThread(true); renderList(); updateFolder(); updateSend(); startPoll(); input.focus();
+}
+function layout() {
+  const empty = !current || (!current.messages.length && !pending);
   $("empty").classList.toggle("hidden", !empty);
   $("scroll").classList.toggle("hidden", empty);
   $("composerBottom").classList.toggle("hidden", empty);
-  (empty ? $("composerHome") : $("composerBottom")).prepend($("composer"));
+  (empty ? $("composerHome") : $("composerBottom")).insertBefore($("composer"), empty ? null : $("composerBottom").querySelector(".hint"));
   $("title").textContent = current ? current.title : "";
+  if (empty && !$("greet").textContent) $("greet").textContent = T.greet[Math.floor(Math.random() * T.greet.length)];
   if (empty) {
-    $("greet").textContent = T.greet[Math.floor(Math.random() * T.greet.length)];
     $("chips").innerHTML = "";
-    for (const c of T.chips) { const b = document.createElement("button"); b.className = "chip"; b.textContent = c; b.onclick = () => { $("input").value = c + (c.endsWith("voor") || c.endsWith("for") ? " " : ":\n\n"); grow(); $("input").focus(); }; $("chips").appendChild(b); }
+    for (const c of T.chips) { const b = document.createElement("button"); b.className = "chip"; b.textContent = c; b.onclick = () => { input.value = c + (c.endsWith("voor") || c.endsWith("for") ? " " : ":\n\n"); grow(); input.focus(); }; $("chips").appendChild(b); }
   }
-  renderThread(); renderList(); $("input").focus();
+  const plan = $("plan");
+  if (current && current.plan && current.plan.some(p => p.status !== "done")) {
+    plan.classList.remove("hidden"); plan.innerHTML = "";
+    for (const p of current.plan) { const d = document.createElement("div"); d.className = p.status; d.textContent = (p.status === "done" ? "✓ " : p.status === "doing" ? "▸ " : "○ ") + p.title; plan.appendChild(d); }
+  } else plan.classList.add("hidden");
 }
-function renderThread() {
-  const th = $("thread"); th.innerHTML = "";
+function startPoll() {
   if (!current) return;
-  current.messages.forEach((m, i) => th.appendChild(renderMessage(m, i)));
-  scrollDown(true);
+  const id = current.id, token = {}; poll = token;
+  (async () => {
+    while (poll === token) {
+      try {
+        const r = await api(`/api/chats/${id}?v=${encodeURIComponent(current.v)}`);
+        if (poll !== token) return;
+        if (r.status === 404) { poll = null; openChat(null); loadList(); return; }
+        const st = await r.json();
+        if (poll !== token) return;
+        if (st.v !== current.v) {
+          const titleChanged = st.title !== current.title, busyChanged = st.busy !== current.busy;
+          if (pending && st.messages.length > pending.count) pending = null;
+          current = st; layout(); renderThread(); updateSend(); updateFolder();
+          if (titleChanged || busyChanged) loadList();
+        }
+      } catch { await sleep(2000); }
+    }
+  })();
 }
 function scrollDown(force) {
   const s = $("scroll");
-  if (force || s.scrollHeight - s.scrollTop - s.clientHeight < 120) s.scrollTop = s.scrollHeight;
+  if (force || s.scrollHeight - s.scrollTop - s.clientHeight < 140) s.scrollTop = s.scrollHeight;
 }
-function renderMessage(m, i) {
+function renderThread(force) {
+  const th = $("thread"), sc = $("scroll");
+  const near = force || sc.scrollHeight - sc.scrollTop - sc.clientHeight < 140;
+  th.innerHTML = "";
+  if (!current) return;
+  const msgs = current.messages;
+  msgs.forEach((m, i) => th.appendChild(renderMessage(m, i === msgs.length - 1)));
+  if (pending) {
+    th.appendChild(renderMessage({ id: "pending", role: "user", text: pending.text, images: pending.images }, false));
+    th.appendChild(renderMessage({ id: "pending-a", role: "assistant", text: "", waiting: true }, true));
+  } else if (current.busy && (!msgs.length || msgs[msgs.length - 1].role === "user")) {
+    th.appendChild(renderMessage({ id: "wait", role: "assistant", text: "" }, true));
+  }
+  if (current.approval) th.appendChild(renderApproval(current.approval));
+  // only what the user opens or closes is remembered (a live thinking block opens by itself)
+  th.querySelectorAll("details[data-key] > summary").forEach(sm => sm.addEventListener("click", () => {
+    const d = sm.parentElement; setTimeout(() => { if (d.open) openKeys.add(d.dataset.key); else openKeys.delete(d.dataset.key); }, 0);
+  }));
+  if (near) scrollDown(true);
+}
+function renderMessage(m, last) {
   const el = document.createElement("div");
-  el.className = "msg " + m.role;
+  el.className = "msg " + (m.role === "user" ? "user" : "assistant");
   if (m.role === "user") {
-    if (m.files && m.files.length) {
+    if (m.images && m.images.length) {
       const f = document.createElement("div"); f.className = "files";
-      for (const a of m.files) {
-        if (a.image) { const img = document.createElement("img"); img.src = a.image; f.appendChild(img); }
-        else { const s = document.createElement("span"); s.className = "filechip"; s.innerHTML = `<svg class="icon"><use href="#i-file"/></svg>`; s.append(a.name); f.appendChild(s); }
-      }
+      for (const src of m.images) { const img = document.createElement("img"); img.src = src; f.appendChild(img); }
       el.appendChild(f);
     }
-    const b = document.createElement("div"); b.className = "body"; b.textContent = m.content; el.appendChild(b);
-    el.appendChild(tools([["i-copy", T.copy, btn => copy(m.content, btn)], ["i-edit", T.edit, () => editFrom(i)]]));
-  } else {
-    const b = document.createElement("div"); b.className = "body"; el.appendChild(b);
-    fillAssistant(b, m);
-    const t = [["i-copy", T.copy, btn => copy(m.content, btn)]];
-    if (i === current.messages.length - 1) t.push(["i-redo", T.regen, () => regenerate()]);
-    const bar = tools(t);
-    if (m.stats) { const s = document.createElement("span"); s.className = "stat"; s.textContent = m.stats; bar.appendChild(s); }
-    el.appendChild(bar);
-    if (m.error) { const e = document.createElement("div"); e.className = "error"; e.textContent = m.error; el.appendChild(e); }
+    const b = document.createElement("div"); b.className = "body"; b.textContent = m.text; el.appendChild(b);
+    el.appendChild(tools([["i-copy", T.copy, btn => copy(m.text, btn)]]));
+    return el;
   }
-  return el;
-}
-function fillAssistant(b, m, live) {
-  b.innerHTML = "";
+  const live = last && current && current.busy;
+  const b = document.createElement("div"); b.className = "body"; el.appendChild(b);
   if (m.reasoning) {
-    const d = document.createElement("details"); d.className = "think";
-    if (live && !m.content) d.open = true;
+    const key = m.id + ":think";
+    const d = document.createElement("details"); d.className = "think"; d.dataset.key = key;
+    d.open = openKeys.has(key) || (live && !m.text && !(m.steps || []).length);
     d.innerHTML = `<summary><svg class="icon"><use href="#i-spark"/></svg><span></span></summary><div class="tbody"></div>`;
-    d.querySelector("span").textContent = live && !m.content ? T.thinking : T.thought(m.thinkSeconds);
+    d.querySelector("span").textContent = live && !m.text ? T.thinking : T.thought(0);
     d.querySelector(".tbody").textContent = m.reasoning;
     b.appendChild(d);
   }
+  if (m.steps && m.steps.length) {
+    const box = document.createElement("div"); box.className = "steps";
+    m.steps.forEach((st, j) => {
+      const row = document.createElement("div"); row.className = "step" + (st.denied ? " denied" : "");
+      const icon = document.createElement("span"); icon.className = "st";
+      icon.innerHTML = st.denied ? "✕" : st.done ? "✓" : '<span class="spin"></span>';
+      row.appendChild(icon);
+      if (st.output) {
+        const key = m.id + ":" + j;
+        const d = document.createElement("details"); d.dataset.key = key; d.open = openKeys.has(key);
+        d.innerHTML = `<summary class="lbl"></summary><pre></pre>`;
+        d.querySelector("summary").textContent = st.label; d.querySelector("pre").textContent = st.output;
+        row.appendChild(d);
+      } else { const l = document.createElement("span"); l.className = "lbl"; l.textContent = st.label; row.appendChild(l); }
+      box.appendChild(row);
+    });
+    b.appendChild(box);
+  }
   const c = document.createElement("div");
-  c.innerHTML = markdown(m.content || "");
-  if (live && !m.content && !m.reasoning) c.innerHTML = `<span class="pulse"></span>${m.waiting ? ` <span style="color:var(--muted);font-size:14px">${T.waiting}</span>` : ""}`;
+  c.innerHTML = markdown(m.text || "");
+  if (live && !m.text) c.innerHTML = `<span class="pulse"></span> <span style="color:var(--muted);font-size:14px">${esc(m.preparing || (m.waiting || !(m.reasoning || (m.steps || []).length) ? T.loading : ""))}</span>`;
   else if (live) c.insertAdjacentHTML("beforeend", ` <span class="pulse"></span>`);
   b.appendChild(c);
   b.querySelectorAll(".codeblock .head button").forEach(btn => btn.onclick = () => copy(btn.closest(".codeblock").querySelector("code").textContent, btn));
+  if (m.sources && m.sources.length) {
+    const s = document.createElement("div"); s.className = "sources";
+    for (const src of m.sources) { const a = document.createElement("a"); a.href = src.url; a.target = "_blank"; a.rel = "noopener"; a.textContent = src.title || src.url; a.title = src.url; s.appendChild(a); }
+    el.appendChild(s);
+  }
+  if (m.text) {
+    const bar = tools([["i-copy", T.copy, btn => copy(m.text, btn)]]);
+    if (m.tps) { const s = document.createElement("span"); s.className = "stat"; s.textContent = m.tps + " tok/s"; bar.appendChild(s); }
+    el.appendChild(bar);
+  }
+  if (m.error) { const e = document.createElement("div"); e.className = "error"; e.textContent = m.error; el.appendChild(e); }
+  return el;
+}
+function renderApproval(a) {
+  const el = document.createElement("div"); el.className = "approval";
+  const t = document.createElement("div"); t.className = "at"; t.textContent = "🔐 " + (a.title || T.askTitle); el.appendChild(t);
+  if (a.detail) { const p = document.createElement("pre"); p.textContent = a.detail; el.appendChild(p); }
+  for (const w of a.warnings || []) { const d = document.createElement("div"); d.className = "warn"; d.textContent = "⚠️ " + w; el.appendChild(d); }
+  const row = document.createElement("div"); row.className = "ab";
+  if (a.admin) { const d = document.createElement("div"); d.className = "warn"; d.textContent = T.adminOnly; el.appendChild(d); }
+  else {
+    const answer = async (allow, always) => {
+      row.querySelectorAll("button").forEach(b => b.disabled = true);
+      await api(`/api/chats/${current.id}/approve`, { method: "POST", body: JSON.stringify({ approval: a.id, allow, always }) });
+    };
+    const mk = (label, cls, fn) => { const b = document.createElement("button"); b.className = "btn" + cls; b.textContent = label; b.onclick = fn; row.appendChild(b); };
+    mk(T.allow, " primary", () => answer(true, false));
+    if (!a.everyTime) mk(T.always, "", () => answer(true, true));
+    mk(T.deny, "", () => answer(false, false));
+  }
+  el.appendChild(row);
+  return el;
 }
 function tools(list) {
   const bar = document.createElement("div"); bar.className = "tools";
@@ -479,6 +620,40 @@ async function copy(text, btn) {
   catch { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
   if (btn) { const old = btn.innerHTML; btn.innerHTML = btn.closest(".codeblock") ? `<svg class="icon"><use href="#i-check"/></svg>${T.copied}` : `<svg class="icon"><use href="#i-check"/></svg>`; setTimeout(() => btn.innerHTML = old, 1400); }
 }
+
+/* ---------- folders ---------- */
+function folderOf() { return current ? current.folder : draft.folder; }
+function updateFolder() {
+  $("folderBtn").classList.toggle("hidden", !foldersOn);
+  const f = folderOf();
+  $("folderName").textContent = f ? f.split("/").filter(Boolean).pop() : T.noFolder;
+  $("folderBtn").title = f || T.noFolder;
+  $("folderBtn").disabled = !!(current && current.busy);
+}
+let browsing = "";
+async function browse(path) {
+  const r = await api("/api/folders" + (path ? "?path=" + encodeURIComponent(path) : ""));
+  const j = await r.json(); const list = $("folderList"); list.innerHTML = "";
+  browsing = j.path || "";
+  $("folderPath").textContent = browsing || "";
+  $("pickFolder").disabled = !browsing;
+  const add = (label, fn) => { const b = document.createElement("button"); b.innerHTML = `<svg class="icon"><use href="#i-folder"/></svg><span></span>`; b.querySelector("span").textContent = label; b.onclick = fn; list.appendChild(b); };
+  if (path) add("↑ " + T.up, () => browse(j.parent || ""));
+  for (const f of (j.roots || j.folders || [])) add(f.name, () => browse(f.path));
+  if (!(j.roots || j.folders || []).length) { const d = document.createElement("div"); d.style.padding = "10px 12px"; d.style.color = "var(--muted)"; d.textContent = T.empty; list.appendChild(d); }
+}
+async function chooseFolder(path) {
+  $("folders").classList.add("hidden");
+  if (current) {
+    const r = await api(`/api/chats/${current.id}/folder`, { method: "POST", body: JSON.stringify({ folder: path }) });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); alert(j.error?.message || r.status); }
+  } else { draft.folder = path; updateFolder(); }
+}
+$("folderBtn").onclick = () => { $("folders").classList.remove("hidden"); browse(""); };
+$("closeFolders").onclick = () => $("folders").classList.add("hidden");
+$("pickFolder").onclick = () => chooseFolder(browsing);
+$("noFolder").onclick = () => chooseFolder("");
+$("folders").onclick = e => { if (e.target.id === "folders") $("folders").classList.add("hidden"); };
 
 /* ---------- markdown ---------- */
 const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -558,13 +733,14 @@ const input = $("input");
 input.placeholder = T.placeholder;
 function grow() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 240) + "px"; updateSend(); }
 input.oninput = grow;
-input.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) send(); } };
+input.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!(current && current.busy)) send(); } };
 function updateSend() {
   const b = $("send");
+  const busy = !!(current && current.busy);
   b.innerHTML = `<svg class="icon"><use href="#${busy ? "i-stop" : "i-send"}"/></svg>`;
-  b.disabled = !busy && !input.value.trim() && !attachments.length;
+  b.disabled = sending || (!busy && !input.value.trim() && !attachments.length);
 }
-$("send").onclick = () => busy ? busy.abort() : send();
+$("send").onclick = () => (current && current.busy) ? api(`/api/chats/${current.id}/stop`, { method: "POST" }) : send();
 $("attach").onclick = () => $("fileInput").click();
 $("fileInput").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
 const comp = $("composer");
@@ -597,111 +773,39 @@ function renderAttached() {
   });
 }
 
-/* ---------- talking to the model ---------- */
-function send() {
+/* ---------- talking to the model (the app's own conversation) ---------- */
+async function send() {
+  if (sending) return;
   const text = input.value.trim();
   if (!text && !attachments.length) return;
-  if (!current) {
-    current = { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), title: (text || attachments[0].name).slice(0, 60), messages: [], updated: Date.now() };
-    chats.unshift(current);
-  }
-  current.messages.push({ role: "user", content: text, files: attachments.map(a => ({ name: a.name, image: a.image, text: a.text })) });
-  input.value = ""; attachments = []; renderAttached(); grow();
-  openChatKeep(); answer();
-}
-function openChatKeep() { const id = current.id; openChat(id); }
-function editFrom(i) {
-  if (busy) return;
-  const m = current.messages[i];
-  input.value = m.content; attachments = (m.files || []).slice(); renderAttached(); grow();
-  current.messages = current.messages.slice(0, i); save();
-  if (!current.messages.length) { chats = chats.filter(c => c.id !== current.id); save(); openChat(null); }
-  else openChatKeep();
-  input.focus();
-}
-function regenerate() {
-  if (busy) return;
-  if (current.messages.at(-1).role === "assistant") current.messages.pop();
-  openChatKeep(); answer();
-}
-function apiMessages() {
-  const date = new Date().toLocaleDateString(NL ? "nl-NL" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  const out = [{ role: "system", content: T.sys(date, brand.name) + (store.instr ? "\n\n" + store.instr : "") }];
-  for (const m of current.messages) {
-    if (m.role === "assistant") { if (m.content) out.push({ role: "assistant", content: m.content }); continue; }
-    const texts = (m.files || []).filter(f => f.text != null).map(f => `--- ${f.name} ---\n${f.text}`);
-    const body = [m.content, ...texts].filter(Boolean).join("\n\n");
-    const images = (m.files || []).filter(f => f.image);
-    out.push({ role: "user", content: images.length ? [{ type: "text", text: body || " " }, ...images.map(f => ({ type: "image_url", image_url: { url: f.image } }))] : body });
-  }
-  return out;
-}
-async function answer() {
-  const chat = current;
-  const reply = { role: "assistant", content: "", reasoning: "", waiting: false };
-  chat.messages.push(reply); chat.updated = Date.now(); save();
-  const th = $("thread");
-  const el = renderMessage(reply, chat.messages.length - 1); th.appendChild(el);
-  const body = el.querySelector(".body");
-  scrollDown(true);
-  const ctrl = new AbortController(); busy = ctrl; updateSend();
-  const waitTimer = setTimeout(() => { reply.waiting = true; if (current === chat) fillAssistant(body, reply, true); }, 2500);
-  let thinkStart = 0, tokens = 0, timings = null; const t0 = performance.now();
-  let raw = "";
-  const paint = () => { if (current === chat) { fillAssistant(body, reply, true); scrollDown(); } };
-  let pending = false; const schedule = () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; paint(); }); } };
+  sending = true; updateSend();
   try {
-    const r = await api("/v1/chat/completions", { method: "POST", signal: ctrl.signal,
-      body: JSON.stringify({ model: info.modelID || "default", messages: apiMessages(), stream: true, timings_per_token: false }) });
-    if (!r.ok) { let msg = `HTTP ${r.status}`; try { const j = await r.json(); msg = j.error?.message || msg; } catch {} throw new Error(msg); }
-    const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = "";
-    while (true) {
-      const { value, done } = await reader.read(); if (done) break;
-      buf += dec.decode(value, { stream: true });
-      let nl;
-      while ((nl = buf.indexOf("\n")) >= 0) {
-        const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
-        if (!line.startsWith("data:")) continue;
-        const data = line.slice(5).trim(); if (data === "[DONE]") continue;
-        let j; try { j = JSON.parse(data); } catch { continue; }
-        if (j.timings) timings = j.timings;
-        const d = j.choices?.[0]?.delta || {};
-        if (d.reasoning_content) { if (!thinkStart) thinkStart = performance.now(); reply.reasoning += d.reasoning_content; tokens++; }
-        if (d.content) {
-          if (thinkStart && !reply.thinkSeconds && reply.reasoning) reply.thinkSeconds = Math.round((performance.now() - thinkStart) / 1000);
-          raw += d.content; tokens++;
-          // a template that writes its thinking inside the answer: <think>…</think>
-          const m = raw.match(/^\s*<think>([\s\S]*?)(<\/think>|$)([\s\S]*)$/);
-          if (m) { reply.reasoning = m[1]; reply.content = m[3]; if (!thinkStart) thinkStart = performance.now(); if (m[2] && !reply.thinkSeconds) reply.thinkSeconds = Math.round((performance.now() - thinkStart) / 1000); }
-          else reply.content = raw;
-        }
-        if (d.reasoning_content || d.content) { clearTimeout(waitTimer); reply.waiting = false; schedule(); }
-      }
+    let id = current && current.id;
+    if (!id) {
+      const r = await api("/api/chats", { method: "POST", body: JSON.stringify({ folder: draft.folder }) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error?.message || "HTTP " + r.status);
+      id = j.id;
     }
-  } catch (e) {
-    if (e.name === "AbortError") reply.error = T.stopped;
-    else reply.error = String(e.message || e);
-  } finally {
-    clearTimeout(waitTimer);
-    delete reply.waiting;
-    if (thinkStart && !reply.thinkSeconds && reply.reasoning) reply.thinkSeconds = Math.round((performance.now() - thinkStart) / 1000);
-    if (timings && timings.predicted_per_second) reply.stats = `${Math.round(timings.predicted_per_second)} tok/s`;
-    else if (tokens > 4) reply.stats = `${Math.round(tokens / ((performance.now() - t0) / 1000))} tok/s`;
-    if (reply.error === T.stopped && !reply.content) reply.content = "";
-    busy = null; chat.updated = Date.now(); save(); updateSend();
-    if (current === chat) { renderThread(); }
-    renderList();
-  }
+    const files = attachments.map(a => ({ name: a.name, text: a.text, image: a.image }));
+    const r = await api(`/api/chats/${id}/send`, { method: "POST", body: JSON.stringify({ text, files }) });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error?.message || "HTTP " + r.status); }
+    const shown = { text: [text, ...attachments.filter(a => a.text != null).map(a => "📎 " + a.name)].filter(Boolean).join("\n"), images: attachments.filter(a => a.image).map(a => a.image) };
+    input.value = ""; attachments = []; renderAttached(); grow();
+    if (!current || current.id !== id) await openChat(id);
+    if (current && !current.busy) { pending = { ...shown, count: current.messages.length }; layout(); renderThread(true); }
+    loadList();
+  } catch (e) { alert(e.message || e); }
+  finally { sending = false; updateSend(); }
 }
 
 /* ---------- settings ---------- */
-$("openSettings").onclick = () => { $("instr").value = store.instr; $("theme").value = store.theme; $("settings").classList.remove("hidden"); };
+$("openSettings").onclick = () => { $("theme").value = store.theme; $("settings").classList.remove("hidden"); };
 $("closeSettings").onclick = () => $("settings").classList.add("hidden");
-$("saveSettings").onclick = () => { store.instr = $("instr").value.trim(); store.theme = $("theme").value; applyTheme(); $("settings").classList.add("hidden"); };
+$("saveSettings").onclick = () => { store.theme = $("theme").value; applyTheme(); $("settings").classList.add("hidden"); };
 $("logout").onclick = () => { localStorage.removeItem("mam.code"); location.reload(); };
 $("settings").onclick = e => { if (e.target.id === "settings") $("settings").classList.add("hidden"); };
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape") $("settings").classList.add("hidden");
+  if (e.key === "Escape") { $("settings").classList.add("hidden"); $("folders").classList.add("hidden"); }
   if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "o") { e.preventDefault(); $("newChat").click(); }
 });
 

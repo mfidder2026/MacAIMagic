@@ -41,6 +41,16 @@ final class ChatClient: ObservableObject {
     @TaskLocal static var runEngine: RunEngine?
     /// The Studio role a run plays (the director or an agent), carried like `runEngine`.
     @TaskLocal static var runStudio: StudioRun?
+    /// A conversation from the chat page on the network (Instellingen → Delen): a colleague, not the owner.
+    @TaskLocal static var runWeb = false
+
+    /// What a web conversation may use: the web, the browser, its folder (every change asked), skills and steps.
+    /// Not the owner's mail, apps, system, tasks, connectors, the app itself or the Studio: a colleague's own yes
+    /// cannot guard those.
+    @MainActor static func webAllows(_ name: String) -> Bool {
+        WebTools.names.contains(name) || WorkspaceTools.names.contains(name) || name == Skills.toolName
+            || name == WorkSteps.toolName || BrowserTools.shared.names.contains(name)
+    }
     /// Starts and waits for the Studio's agents (start_agent, wait_for_agents).
     weak var studio: StudioHandling?
     /// The engine's context in tokens (set when it starts).
@@ -259,7 +269,9 @@ final class ChatClient: ObservableObject {
         onSend?(conversation)
         // this conversation's folder for the tools and the system prompt, for the whole run
         let folder = store.conversations.first { $0.id == conversation }?.workspace ?? ""
+        let web = store.conversations.first { $0.id == conversation }?.web != nil
         tasks[conversation] = Task {
+            await Self.$runWeb.withValue(web) {
             await WorkspaceTools.$current.withValue(folder) {
                 await Self.$runEngine.withValue(engine) {
                     await Self.$runStudio.withValue(studio) {
@@ -273,6 +285,7 @@ final class ChatClient: ObservableObject {
                         }
                     }
                 }
+            }
             }
             // the answer is done: its place in the engine goes to the SSD now, not only when another conversation
             // takes the model or the app quits (a quit that does not get that far would lose it)
@@ -450,7 +463,9 @@ final class ChatClient: ObservableObject {
                 let isApp = AppTools.names.contains(call.name)
                 let isLoadConnector = call.name == MCPManager.loadTool
                 let connectorTool = MCPManager.shared.route(call.name)
+                // the browser is there for a web conversation even when the owner has it off for himself
                 let agent = AgentTools.set(for: call.name)
+                    ?? (Self.runWeb && BrowserTools.shared.names.contains(call.name) ? BrowserTools.shared : nil)
                 let label = isStudio ? StudioTools.label(for: call) : agent != nil ? agent!.label(for: call) : isWorkspace ? WorkspaceTools.label(for: call) : isSystem ? SystemTools.label(for: call)
                     : isSkill ? Skills.label(for: call)
                     : isSteps ? WorkSteps.label(WorkSteps.parse(WorkspaceTools.args(call)))
@@ -465,7 +480,10 @@ final class ChatClient: ObservableObject {
                 var text: String
                 // the pictures the step makes (an emulator screenshot): small, beside the step, so the user watches along
                 var shots: [Attachment] = []
-                if isStudio {
+                if Self.runWeb && !Self.webAllows(call.name) {
+                    text = "This tool is not available in a conversation from the shared chat page. Use the web, the browser or the files in the chosen folder, or tell the user it can only be done in MacAIMagic on the Mac itself."
+                    activities[activities.count - 1].denied = true
+                } else if isStudio {
                     text = await studio?.handle(call, lead: id) ?? "The Studio is not available."
                 } else if isWorkspace, let studio = Self.runStudio, let refusal = studio.refusal(for: call) {
                     text = refusal
@@ -488,7 +506,9 @@ final class ChatClient: ObservableObject {
                         text = await agent.run(call)
                     }
                 } else if isWorkspace {
-                    let right = Settings.shared.right(WorkspaceTools.right(for: call.name))
+                    var right = Settings.shared.right(WorkspaceTools.right(for: call.name))
+                    // from the network every change is asked, whatever the owner allows for himself
+                    if Self.runWeb && right == "allow" && WorkspaceTools.right(for: call.name) != .read { right = "ask" }
                     if right == "deny" {
                         text = "The user's settings do not allow this kind of action (\(WorkspaceTools.right(for: call.name).title)). Do not try it again; tell the user what you wanted to do, or continue without it."
                         activities[activities.count - 1].denied = true
@@ -1020,6 +1040,17 @@ final class ChatClient: ObservableObject {
 
     var currentTools: [[String: Any]] {
         let s = Settings.shared
+        if Self.runWeb {
+            var tools: [[String: Any]] = s.webSearch ? WebTools.definitions : []
+            if WorkspaceTools.workspace != nil {
+                tools += WorkspaceTools.definitions
+                if seesImages { tools.append(WorkspaceTools.imageDefinition) }
+            }
+            if s.skills && !Skills.all.isEmpty { tools.append(Skills.definition) }
+            if WorkspaceTools.workspace != nil { tools.append(WorkSteps.definition) }
+            tools += BrowserTools.shared.definitions
+            return tools
+        }
         var tools: [[String: Any]] = s.webSearch ? WebTools.definitions : []
         if s.workspaceTools && WorkspaceTools.workspace != nil {
             tools += WorkspaceTools.definitions
@@ -1080,20 +1111,25 @@ final class ChatClient: ObservableObject {
             }
         }
         // Instellingen → Systeembeheer: nothing is added while they are off
-        if s.systemManagement { system += "\n\n" + SystemTools.promptSection() }
+        if s.systemManagement && !Self.runWeb { system += "\n\n" + SystemTools.promptSection() }
         if s.skills {
             // also as this conversation first saw it: a skill the model rewrites must not change the start of the prompt
             if let section = frozenNotes("skills", read: { let t = Skills.promptSection(Skills.all); return t.isEmpty ? nil : t }) {
                 system += "\n\n" + section
             }
         }
-        if s.appTools && appControl != nil { system += "\n\n" + AppTools.promptSection(skills: s.skills) }
-        if offersSteps {
+        if s.appTools && appControl != nil && !Self.runWeb { system += "\n\n" + AppTools.promptSection(skills: s.skills) }
+        if Self.runWeb ? WorkspaceTools.workspace != nil : offersSteps {
             system += "\n\n" + L("Werk je aan een taak van drie stappen of meer, zet die dan eerst op met task_list en werk de lijst bij als een stap begint of klaar is. De gebruiker ziet de lijst boven het invoerveld.")
         }
-        for set in AgentTools.all where set.isOn { system += "\n\n" + set.promptSection }
-        let connectors = MCPManager.shared.promptSection()
-        if !connectors.isEmpty { system += "\n\n" + connectors }
+        if Self.runWeb {
+            system += "\n\n" + BrowserTools.shared.promptSection
+            system += "\n\n" + L("Dit gesprek komt van de gedeelde chatpagina: een collega in het netwerk schrijft, niet de eigenaar van de Mac. Je hebt het web, de browser en de bestanden in de gekozen map; elke wijziging en elk commando keurt de collega eerst goed. De mail, apps, systeeminstellingen, taken en connectors van de eigenaar zijn hier niet beschikbaar.")
+        } else {
+            for set in AgentTools.all where set.isOn { system += "\n\n" + set.promptSection }
+            let connectors = MCPManager.shared.promptSection()
+            if !connectors.isEmpty { system += "\n\n" + connectors }
+        }
         if !s.systemPrompt.isEmpty { system += "\n\n" + s.systemPrompt }
         if let studio = Self.runStudio { system += "\n\n" + studio.promptSection }
         if let summary {

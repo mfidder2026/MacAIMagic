@@ -34,6 +34,8 @@ final class Settings: ObservableObject {
     @AppStorage("shareCode") var shareCode = ""
     /// The name the chat page shows (empty: MacAIMagic); the logo is a file, ShareServer.logoFile.
     @AppStorage("shareName") var shareName = ""
+    /// The folders a web conversation may work in (one per line), with every folder inside them.
+    @AppStorage("shareFolders") var shareFolders = ""
     @AppStorage("contextSize") var contextSize = 65_536
     @AppStorage("vision") var vision = true
     /// The size chosen on the image page, "768x768"; empty: what suits this Mac.

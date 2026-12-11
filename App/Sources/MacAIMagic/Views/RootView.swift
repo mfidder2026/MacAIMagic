@@ -149,6 +149,9 @@ struct Sidebar: View {
                 .help(L("Nieuw gesprek (⌘N)"))
                 ForEach(store.conversations.filter { $0.hidden != true }) { c in
                     HStack(spacing: 6) {
+                        if c.web != nil {
+                            Image(systemName: "globe").font(.caption).foregroundStyle(.secondary).help(L("Van de gedeelde chatpagina"))
+                        }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(c.displayTitle).lineLimit(1)
                             Text(c.updated, style: .relative).font(.caption).foregroundStyle(.secondary)

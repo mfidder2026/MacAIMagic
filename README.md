@@ -473,9 +473,13 @@ The engine listens on this Mac only.
 **Settings → Delen** (Sharing) puts the model on your local network on a port of its own (8090), with an access code:
 
 - **A chat page** at `http://<your-mac>.local:8090` (the settings show the addresses), for colleagues in any browser.
-  It has a sidebar of conversations, search, streaming answers with the model's thinking folded away, code blocks with
-  a copy button, tables, files and images (for a model that sees), and custom instructions. Each colleague's
-  conversations stay in their own browser; nothing goes outside your network.
+  Its conversations are real MacAIMagic conversations, run by the app itself: the model searches the web, reads pages,
+  uses the browser and skills, and works in a folder on the Mac that you share (**Gedeelde mappen**; a colleague picks
+  one of them or a folder inside one). Every file it writes and every command it runs shows an Allow/Deny card in the
+  browser first, even where you allow it for yourself. Your mail, apps, system settings, tasks, connectors and the
+  Studio are not available there. The page shows the steps as they happen, the thinking folded away, code blocks with a
+  copy button, tables, sources, files and images. Each browser sees only its own conversations; you see them all in
+  the app's sidebar, with a globe.
 - **An OpenAI-compatible `/v1`** at `http://<your-mac>.local:8090/v1`, with the access code as the API key: for VS Code
   with the Continue or Cline extension, or any other OpenAI-compatible program. The settings show a ready
   `~/.continue/config.yaml`.

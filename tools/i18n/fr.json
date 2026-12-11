@@ -1224,5 +1224,12 @@
  "De chatpagina toont deze naam en dit logo, ook als tabblad in de browser. Collega's zien een wijziging als ze de pagina opnieuw laden.": "La page de chat affiche ce nom et ce logo, aussi dans l’onglet du navigateur. Les collègues voient un changement en rechargeant la page.",
  "Kies een PNG, JPEG, SVG, WebP of GIF.": "Choisissez un PNG, JPEG, SVG, WebP ou GIF.",
  "Het logo mag hooguit 2 MB zijn.": "Le logo ne doit pas dépasser 2 Mo.",
- "Logging": "Journaux"
+ "Logging": "Journaux",
+ "Deel": "Partager",
+ "Dit gesprek komt van de gedeelde chatpagina: een collega in het netwerk schrijft, niet de eigenaar van de Mac. Je hebt het web, de browser en de bestanden in de gekozen map; elke wijziging en elk commando keurt de collega eerst goed. De mail, apps, systeeminstellingen, taken en connectors van de eigenaar zijn hier niet beschikbaar.": "Cette conversation vient de la page de chat partagée : c’est un collègue du réseau qui écrit, pas le propriétaire du Mac. Tu as le web, le navigateur et les fichiers du dossier choisi ; le collègue approuve d’abord chaque modification et chaque commande. Le courrier, les apps, les réglages système, les tâches et les connecteurs du propriétaire ne sont pas disponibles ici.",
+ "Een gesprek op de chatpagina kan in een van deze mappen werken (of in een map erin): bestanden lezen, schrijven en commando's uitvoeren. Elke wijziging en elk commando keurt de collega eerst goed in de browser. Commando's draaien als jouw gebruiker op deze Mac, dus deel alleen mappen en geef de code alleen aan mensen die je vertrouwt. De mail, apps, systeeminstellingen, taken en connectors blijven van jou.": "Une conversation de la page de chat peut travailler dans l’un de ces dossiers (ou un dossier qu’il contient) : lire et écrire des fichiers et exécuter des commandes. Le collègue approuve d’abord chaque modification et chaque commande dans le navigateur. Les commandes s’exécutent sous votre utilisateur sur ce Mac : ne partagez que des dossiers et ne donnez le code qu’à des personnes de confiance. Votre courrier, vos apps, réglages système, tâches et connecteurs restent à vous.",
+ "Gedeelde mappen": "Dossiers partagés",
+ "Het model kon niet starten op de Mac.": "Le modèle n’a pas pu démarrer sur le Mac.",
+ "Van de gedeelde chatpagina": "De la page de chat partagée",
+ "Voeg map toe…": "Ajouter un dossier…"
 }

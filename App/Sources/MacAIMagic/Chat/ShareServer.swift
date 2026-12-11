@@ -17,7 +17,7 @@ final class ShareServer: ObservableObject {
     @Published private(set) var requests = 0
     @Published private(set) var lastClient: String?
 
-    private weak var app: AppState?
+    private(set) weak var app: AppState?
     private var listener: NWListener?
     private var port: UInt16 = 0
     private var failures: [String: [Date]] = [:]
@@ -154,6 +154,10 @@ final class ShareServer: ObservableObject {
                                                         "model": model?.name ?? "", "modelID": model?.id ?? "",
                                                         "running": running, "vision": model?.vision != nil,
                                                         "version": Paths.appVersion ?? ""])
+            return
+        }
+        if path == "/api/folders" || path == "/api/chats" || path.hasPrefix("/api/chats/") {
+            await webAPI(r, path: path, on: conn)
             return
         }
         guard let writes = Self.routes[path] else {
@@ -339,11 +343,12 @@ struct HTTPRequest {
 
 enum HTTPResponse {
     static let cors = ["Access-Control-Allow-Origin": "*",
-                       "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Access-Code",
-                       "Access-Control-Allow-Methods": "GET, POST, OPTIONS"]
+                       "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Access-Code, X-Client",
+                       "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS"]
 
     static func reason(_ status: Int) -> String {
-        [200: "OK", 204: "No Content", 401: "Unauthorized", 404: "Not Found", 429: "Too Many Requests",
+        [200: "OK", 204: "No Content", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found",
+         405: "Method Not Allowed", 409: "Conflict", 429: "Too Many Requests",
          502: "Bad Gateway", 503: "Service Unavailable"][status] ?? "Status"
     }
 

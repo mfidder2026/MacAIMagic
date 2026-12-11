@@ -31,6 +31,25 @@ final class ShareServerTests: XCTestCase {
         XCTAssertNil(HTTPRequest.parse(head: Data("nonsense".utf8)))
     }
 
+    func testAWebChatWorksOnlyInASharedFolder() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("shared-\(UUID().uuidString)", isDirectory: true)
+        let inner = root.appendingPathComponent("project", isDirectory: true)
+        let beside = FileManager.default.temporaryDirectory.appendingPathComponent("\(root.lastPathComponent)-other", isDirectory: true)
+        try FileManager.default.createDirectory(at: inner, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: beside, withIntermediateDirectories: true)
+        let link = root.appendingPathComponent("escape")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: beside)
+        defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: beside) }
+        let roots = [root.resolvingSymlinksInPath()]
+        XCTAssertNotNil(ShareServer.allowedFolder(root.path, roots: roots))
+        XCTAssertNotNil(ShareServer.allowedFolder(inner.path, roots: roots))
+        XCTAssertNil(ShareServer.allowedFolder(beside.path, roots: roots), "a folder whose name starts the same is not inside")
+        XCTAssertNil(ShareServer.allowedFolder(link.path, roots: roots), "a link out of the shared folder is followed and refused")
+        XCTAssertNil(ShareServer.allowedFolder(inner.path + "/../../", roots: roots))
+        XCTAssertNil(ShareServer.allowedFolder("/etc", roots: roots))
+        XCTAssertNil(ShareServer.allowedFolder("", roots: roots))
+    }
+
     func testOnlyTheModelsAddressesGoToTheEngine() {
         XCTAssertEqual(ShareServer.routes["/v1/chat/completions"], true)
         XCTAssertEqual(ShareServer.routes["/v1/models"], false)

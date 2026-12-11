@@ -1224,5 +1224,12 @@
  "De chatpagina toont deze naam en dit logo, ook als tabblad in de browser. Collega's zien een wijziging als ze de pagina opnieuw laden.": "Die Chatseite zeigt diesen Namen und dieses Logo, auch im Browser-Tab. Kollegen sehen eine Änderung, wenn sie die Seite neu laden.",
  "Kies een PNG, JPEG, SVG, WebP of GIF.": "Wähle ein PNG, JPEG, SVG, WebP oder GIF.",
  "Het logo mag hooguit 2 MB zijn.": "Das Logo darf höchstens 2 MB groß sein.",
- "Logging": "Protokolle"
+ "Logging": "Protokolle",
+ "Deel": "Teilen",
+ "Dit gesprek komt van de gedeelde chatpagina: een collega in het netwerk schrijft, niet de eigenaar van de Mac. Je hebt het web, de browser en de bestanden in de gekozen map; elke wijziging en elk commando keurt de collega eerst goed. De mail, apps, systeeminstellingen, taken en connectors van de eigenaar zijn hier niet beschikbaar.": "Dieses Gespräch kommt von der geteilten Chatseite: Ein Kollege im Netzwerk schreibt, nicht der Besitzer des Mac. Du hast das Web, den Browser und die Dateien im gewählten Ordner; jede Änderung und jeden Befehl genehmigt der Kollege zuerst. Mail, Apps, Systemeinstellungen, Aufgaben und Connectors des Besitzers sind hier nicht verfügbar.",
+ "Een gesprek op de chatpagina kan in een van deze mappen werken (of in een map erin): bestanden lezen, schrijven en commando's uitvoeren. Elke wijziging en elk commando keurt de collega eerst goed in de browser. Commando's draaien als jouw gebruiker op deze Mac, dus deel alleen mappen en geef de code alleen aan mensen die je vertrouwt. De mail, apps, systeeminstellingen, taken en connectors blijven van jou.": "Ein Gespräch auf der Chatseite kann in einem dieser Ordner arbeiten (oder in einem Ordner darin): Dateien lesen, schreiben und Befehle ausführen. Jede Änderung und jeden Befehl genehmigt der Kollege zuerst im Browser. Befehle laufen als dein Benutzer auf diesem Mac, teile also nur Ordner und gib den Code nur Menschen, denen du vertraust. Deine Mail, Apps, Systemeinstellungen, Aufgaben und Connectors bleiben deine.",
+ "Gedeelde mappen": "Geteilte Ordner",
+ "Het model kon niet starten op de Mac.": "Das Modell konnte auf dem Mac nicht starten.",
+ "Van de gedeelde chatpagina": "Von der geteilten Chatseite",
+ "Voeg map toe…": "Ordner hinzufügen…"
 }

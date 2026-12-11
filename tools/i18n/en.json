@@ -1224,5 +1224,12 @@
  "De chatpagina toont deze naam en dit logo, ook als tabblad in de browser. Collega's zien een wijziging als ze de pagina opnieuw laden.": "The chat page shows this name and logo, also on the browser tab. Colleagues see a change when they reload the page.",
  "Kies een PNG, JPEG, SVG, WebP of GIF.": "Choose a PNG, JPEG, SVG, WebP or GIF.",
  "Het logo mag hooguit 2 MB zijn.": "The logo may be at most 2 MB.",
- "Logging": "Logging"
+ "Logging": "Logging",
+ "Deel": "Share",
+ "Dit gesprek komt van de gedeelde chatpagina: een collega in het netwerk schrijft, niet de eigenaar van de Mac. Je hebt het web, de browser en de bestanden in de gekozen map; elke wijziging en elk commando keurt de collega eerst goed. De mail, apps, systeeminstellingen, taken en connectors van de eigenaar zijn hier niet beschikbaar.": "This conversation comes from the shared chat page: a colleague on the network is writing, not the Mac's owner. You have the web, the browser and the files in the chosen folder; the colleague approves every change and every command first. The owner's mail, apps, system settings, tasks and connectors are not available here.",
+ "Een gesprek op de chatpagina kan in een van deze mappen werken (of in een map erin): bestanden lezen, schrijven en commando's uitvoeren. Elke wijziging en elk commando keurt de collega eerst goed in de browser. Commando's draaien als jouw gebruiker op deze Mac, dus deel alleen mappen en geef de code alleen aan mensen die je vertrouwt. De mail, apps, systeeminstellingen, taken en connectors blijven van jou.": "A conversation on the chat page can work in one of these folders (or a folder inside one): read and write files and run commands. The colleague approves every change and every command first in the browser. Commands run as your user on this Mac, so share only folders, and give the code only to people you trust. Your mail, apps, system settings, tasks and connectors stay yours.",
+ "Gedeelde mappen": "Shared folders",
+ "Het model kon niet starten op de Mac.": "The model could not start on the Mac.",
+ "Van de gedeelde chatpagina": "From the shared chat page",
+ "Voeg map toe…": "Add folder…"
 }

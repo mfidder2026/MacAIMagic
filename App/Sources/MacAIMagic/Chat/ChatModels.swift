@@ -86,6 +86,9 @@ struct Conversation: Codable, Identifiable, Hashable {
     var hidden: Bool? = nil
     /// The Telegram account this conversation talks with (Instellingen → Telegram), if any.
     var telegram: Int64? = nil
+    /// From the shared chat page (Instellingen → Delen): the browser that made it (a random id it keeps), so each
+    /// colleague sees only their own conversations.
+    var web: String? = nil
     /// The notes (MACAIMAGIC.md, general and per folder) as they were when this conversation began: its system prompt
     /// stays the same, so the engine reuses what it read (and a saved state still fits). "" is no file. A change counts for
     /// new conversations, and for this one after its summary.

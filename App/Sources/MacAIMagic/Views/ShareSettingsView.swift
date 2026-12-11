@@ -86,6 +86,20 @@ private struct ShareSettingsBody: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
 
+                Section(L("Gedeelde mappen")) {
+                    Text(L("Een gesprek op de chatpagina kan in een van deze mappen werken (of in een map erin): bestanden lezen, schrijven en commando's uitvoeren. Elke wijziging en elk commando keurt de collega eerst goed in de browser. Commando's draaien als jouw gebruiker op deze Mac, dus deel alleen mappen en geef de code alleen aan mensen die je vertrouwt. De mail, apps, systeeminstellingen, taken en connectors blijven van jou."))
+                        .font(.caption).foregroundStyle(.secondary)
+                    ForEach(folders, id: \.self) { f in
+                        HStack {
+                            Image(systemName: "folder")
+                            Text((f as NSString).abbreviatingWithTildeInPath).textSelection(.enabled)
+                            Spacer()
+                            Button(L("Verwijder")) { folders = folders.filter { $0 != f } }
+                        }
+                    }
+                    Button(L("Voeg map toe…")) { addFolder() }
+                }
+
                 Section(L("VS Code en andere programma's")) {
                     Text(L("Het adres is OpenAI-compatibel. Gebruik in VS Code de extensie Continue of Cline, of een ander programma dat een OpenAI-compatibele server kan gebruiken:"))
                         .font(.caption).foregroundStyle(.secondary)
@@ -112,6 +126,23 @@ private struct ShareSettingsBody: View {
         } message: {
             Text(L("Wie de oude code gebruikt (collega's, VS Code), moet daarna de nieuwe invullen."))
         }
+    }
+
+    private var folders: [String] {
+        get { settings.shareFolders.split(separator: "\n").map(String.init) }
+        nonmutating set { settings.shareFolders = newValue.joined(separator: "\n") }
+    }
+
+    private func addFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = true
+        panel.prompt = L("Deel")
+        guard panel.runModal() == .OK else { return }
+        var list = folders
+        for u in panel.urls where !list.contains(u.path) { list.append(u.path) }
+        folders = list
     }
 
     private func chooseLogo() {
