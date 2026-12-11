@@ -18,7 +18,7 @@ De USB-schijf
 Zo zet je hem klaar
 1. Pak de zip uit en sleep de map "MacAIMagic Portable" naar de USB-schijf.
 2. Klik met de rechtermuisknop op "MacAIMagic Portable" en kies Open, en daarna nog eens Open (versie
-   1.14.27 is niet ondertekend met een Developer ID; dit hoeft maar één keer). Of open hem, ga naar
+   1.14.28 is niet ondertekend met een Developer ID; dit hoeft maar één keer). Of open hem, ga naar
    Systeeminstellingen → Privacy en beveiliging en klik op "Open toch". De map "MacAIMagic-data" verschijnt naast de app. Linksboven staat "USB · <naam schijf>" in groen.
    Staat het in oranje, dan kon de app niet op de schijf schrijven (alleen-lezen, of de app draait uit een
    tijdelijke kopie van macOS): sluit af, sleep de map opnieuw met Finder naar de schijf en open hem daar.
