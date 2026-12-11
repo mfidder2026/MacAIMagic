@@ -29,7 +29,7 @@ final class ChatClient: ObservableObject {
     /// The notes as they were before this conversation's lessons went in: the model knows those already, and a changed
     /// system prompt would make the engine read the whole conversation again. An edit by the user counts at once.
     /// The store of the conversations that run, for their notes as they were when they began.
-    private weak var runStore: ConversationStore?
+    weak var runStore: ConversationStore?
     /// The engine a run writes with when it is not the app's own: a Studio agent on the second model. Carried through
     /// every await of that run, like `runConversation`.
     struct RunEngine {
@@ -362,6 +362,8 @@ final class ChatClient: ObservableObject {
         for turn in 0..<maxToolRounds {
             // typed by the user during the last step: the model reads it now, with that step's results
             if turn > 0 { deliverQueued(id, store: store) }
+            // a new folder or a new day goes in at the end, not at the start of the prompt (see promptStart)
+            noteChanges(id, store: store)
             // the last round is complete here (its results, a picture it looked at): on disk before the next one starts
             store.saveOnTheWay()
             if let used = store.conversations.first(where: { $0.id == id })?.contextTokens,
@@ -860,6 +862,37 @@ final class ChatClient: ObservableObject {
     /// the engine read the whole conversation again (seen with DeepSeek: 50,353 tokens, 357 s, after a restore).
     /// `changed`: a change that must reach the conversation anyway (the user's own notes, not the lessons): an agent of
     /// the Studio works for hours in one conversation, and the notes are how the user steers it.
+    /// What changed since the start of the prompt was written: another folder for the conversation, or a new day. The
+    /// start keeps the folder and date it had (requestMessages), and the change goes into the last message, which the
+    /// engine has not read yet. Before, choosing another folder while the model worked (or midnight) changed the
+    /// prompt at its start, and the engine read a conversation of 242,000 tokens again: five minutes (Qwen4, M4 Max).
+    func noteChanges(_ id: Conversation.ID, store: ConversationStore) {
+        guard let c = store.conversations.first(where: { $0.id == id }), let last = c.messages.last,
+              last.role == .user || last.role == .tool else { return }
+        var notes = c.notes ?? [:]
+        var lines: [String] = []
+        if Settings.shared.workspaceTools, let ws = WorkspaceTools.workspace?.path, let first = notes["promptFolder"], !first.isEmpty {
+            if (notes["folderNow"] ?? first) != ws {
+                lines.append(L("(De werkmap van dit gesprek is nu \(ws). Werk vanaf nu daar; list_dir, read_file, write_file en run_command werken in die map.)"))
+                notes["folderNow"] = ws
+            }
+        }
+        let df = DateFormatter()
+        df.locale = Locale(identifier: AppLanguage.current.rawValue)
+        df.dateStyle = .full
+        let today = df.string(from: Date())
+        if let first = notes["promptDate"], !first.isEmpty, (notes["dateNow"] ?? first) != today {
+            lines.append(L("(Het is nu \(today).)"))
+            notes["dateNow"] = today
+        }
+        guard !lines.isEmpty else { return }
+        store.update(id) { c in
+            c.notes = notes
+            guard let i = c.messages.indices.last else { return }
+            c.messages[i].text += (c.messages[i].text.isEmpty ? "" : "\n\n") + lines.joined(separator: "\n")
+        }
+    }
+
     private func frozenNotes(_ key: String, changed: ((String, String) -> Bool)? = nil, read: () -> String?) -> String? {
         guard let id = Self.runConversation, let store = runStore, let c = store.conversations.first(where: { $0.id == id }) else { return read() }
         let now: String?
@@ -1100,7 +1133,8 @@ final class ChatClient: ObservableObject {
         let df = DateFormatter()
         df.locale = Locale(identifier: AppLanguage.current.rawValue)
         df.dateStyle = .full
-        var system = L("Je bent \(Self.runEngine?.model.name ?? modelName), lokaal draaiend op de Mac van de gebruiker via MacAIMagic. Vandaag is het \(df.string(from: Date())).")
+        let today = frozenNotes("promptDate", read: { df.string(from: Date()) }) ?? df.string(from: Date())
+        var system = L("Je bent \(Self.runEngine?.model.name ?? modelName), lokaal draaiend op de Mac van de gebruiker via MacAIMagic. Vandaag is het \(today).")
         if s.webSearch {
             system += " " + L("Je kunt het web doorzoeken met web_search en pagina's lezen met fetch_url. Doe dat voor actuele informatie en noem je bronnen met hun URL.")
         }
@@ -1108,7 +1142,9 @@ final class ChatClient: ObservableObject {
         if let text = frozenNotes("general", read: { (try? String(contentsOf: Paths.generalNotes, encoding: .utf8)).flatMap { $0.isEmpty ? nil : $0 } }) {
             system += "\n\n" + L("Algemene notities van de gebruiker (MACAIMAGIC.md), volg ze op:") + "\n" + String(text.prefix(8000))
         }
-        if s.workspaceTools, let ws = WorkspaceTools.workspace {
+        if s.workspaceTools, let current = WorkspaceTools.workspace {
+            // the folder as this conversation first had it: another folder chosen later comes as a note at the end
+            let ws = frozenNotes("promptFolder", read: { current.path }).map { URL(fileURLWithPath: $0, isDirectory: true) } ?? current
             let keepGoing = L("Werk door tot de taak echt af is: roep na elke stap meteen het volgende gereedschap aan. Kondig een stap niet alleen aan, en stop pas als je het resultaat hebt gecontroleerd. Werkt iets niet of geeft een commando geen uitvoer, probeer dan een andere aanpak. Is de taak af, begin je laatste bericht dan met het woord KLAAR. Commando's kunnen hier geen wachtwoord vragen: sudo en programma's die root nodig hebben, zoals dtruss, werken niet.")
             let noTools = SystemCheck.hasDeveloperTools ? "" : " " + L("Op deze Mac staan de ontwikkeltools van Apple niet: python3, git, make, cc en clang werken hier niet. Gebruik zsh, of JavaScript met osascript -l JavaScript.")
             let look = seesImages ? " " + L("Wat een programma met een venster laat zien (een spel, een emulator), controleer je zelf: laat het een screenshot als bestand opslaan en bekijk dat met view_image. Zeg pas dat het werkt als je het resultaat hebt gezien.") : ""

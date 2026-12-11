@@ -1235,5 +1235,7 @@
  "Ga door zonder te pauzeren (niet na 200 stappen stoppen)": "Ohne Pause weitermachen (nicht nach 200 Schritten anhalten)",
  "Het model werkt door tot het klaar is. Met de stopknop houd je het altijd tegen.": "Das Modell arbeitet weiter, bis es fertig ist. Mit der Stopptaste hältst du es jederzeit an.",
  "Leest het gesprek… %@%% (%@ van %@ tokens)": "Liest das Gespräch… %@%% (%@ von %@ Tokens)",
- "nog ongeveer %@ min": "noch etwa %@ Min."
+ "nog ongeveer %@ min": "noch etwa %@ Min.",
+ "(De werkmap van dit gesprek is nu %@. Werk vanaf nu daar; list_dir, read_file, write_file en run_command werken in die map.)": "(Der Arbeitsordner dieses Gesprächs ist jetzt %@. Arbeite ab jetzt dort; list_dir, read_file, write_file und run_command arbeiten in diesem Ordner.)",
+ "(Het is nu %@.)": "(Es ist jetzt %@.)"
 }
