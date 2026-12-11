@@ -1,6 +1,6 @@
-# MacAIMagic 1.14.23 (macOS, Apple Silicon)
+# MacAIMagic 1.14.24 (macOS, Apple Silicon)
 
-`MacAIMagic-1.14.23-macOS-arm64.zip` contains the app with the engine built in (llama.cpp with Metal and the
+`MacAIMagic-1.14.24-macOS-arm64.zip` contains the app with the engine built in (llama.cpp with Metal and the
 MacAIMagic patches). The models are **not** included: see [Installation](../README.md#installation) for how to download them.
 
 1. Unzip the download and move `MacAIMagic.app` to `/Applications`. **This build is not signed with a Developer ID and not notarized** (the developer account could not be used on the Mac that built it). The first time, right-click `MacAIMagic.app` → **Open** → **Open**, or go to System Settings → Privacy & Security → **Open Anyway**; after that it opens normally. Or install from Terminal, which avoids the warning:
@@ -9,14 +9,29 @@ MacAIMagic patches). The models are **not** included: see [Installation](../READ
    ```
 2. Open **Modellen**, download a model (or choose the folder that holds your models under Modelmap → **Kies map…**), then press **Start**.
 
-Check the download: `shasum -a 256 -c MacAIMagic-1.14.23-macOS-arm64.zip.sha256`
+Check the download: `shasum -a 256 -c MacAIMagic-1.14.24-macOS-arm64.zip.sha256`
 
 Runs on every Apple Silicon Mac (M1 and later) with macOS 14 or later. Every model runs: what does not fit in memory streams from the SSD, and the app recommends the one that fits (32 GB: Qwen3.6-35B-A3B, 16 GB: Ministral-3-8B, 8 GB: Ling-3.0-tiny). As a cluster helper any amount of memory helps.
 
-Not released yet (on `main` after 1.14.23):
-- **Studio**: a team of agents (director, designer, programmer, graphics, tester, reviewer) that makes a Commodore 64 game in one project folder, at the same time, on one or two models. See the README, section Studio.
-- **Notes reach a conversation that is going**: a change in your own part of `MACAIMAGIC.md` now reaches a conversation (and a Studio agent) with its next step; the lessons the app writes there still do not change the start of the prompt.
-- The C64 skills: `c64run.py --joy` steers a game in VICE through a test hook at `$02a7`, `--mem` shows memory after every step, `mcsprite.py` turns a drawn multicolor sprite into Kick Assembler data and a picture, a tested skeleton for an action adventure seen from above, and the checker reports ACME syntax.
+New in 1.14.24 (WinAIMagic is at 1.14.22; it takes this number when it takes these changes over):
+- **Share the model with colleagues and VS Code** (Instellingen → **Delen**). MacAIMagic opens a port of its own on
+  your local network (8090) with an access code; the engine itself stays on this Mac.
+  - **A chat page** in the style of ChatGPT and Claude at `http://<your-mac>.local:8090`, for colleagues in any
+    browser: conversations in a sidebar with search, answers that stream in with the thinking folded away, code blocks
+    with a copy button, tables, files and images, custom instructions, light and dark. Each colleague's conversations
+    stay in their own browser.
+  - **An OpenAI-compatible `/v1`** with the access code as the API key, for VS Code with Continue or Cline, or any
+    other OpenAI-compatible program. The tab shows the base URL, the key, the model and a ready `config.yaml` for
+    Continue.
+  - Questions from the network take their turn after your own conversations and load the model when it is not loaded.
+    Ten wrong codes from one address close the door to it for ten minutes. The first time, macOS may ask whether
+    MacAIMagic may accept incoming connections: choose Allow.
+- **Help → Logboek** (⌥⌘L): one window with the app's new error log (`app.log`: an engine that does not start or
+  stops, a failed answer, download or image, and every request from the network), every engine log, and the
+  connectors' logs. An engine log of the run before is kept (`engine.previous.log`), so a crash is still there after a
+  restart. **Bewaar alle logs…** saves them all in one zip to send with a problem.
+- Tested on the M4 Max: 427 tests; the chat page in a browser against Qwen4-35B-A3B on this Mac. Not tried yet: the
+  page and VS Code from another computer through a running app.
 
 New in 1.14.23 (WinAIMagic is at 1.14.22; it takes this number when it takes these changes over):
 - **Studio: a team of agents** in the sidebar. A director hands one project to a designer, a programmer, a graphics
