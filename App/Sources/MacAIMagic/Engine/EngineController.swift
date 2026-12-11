@@ -93,8 +93,13 @@ final class EngineController: ObservableObject {
 
     /// The engine's address. A typed address that makes no URL ("::1", "my mac", "localhost:") stopped the whole app on
     /// a force unwrap; it falls back to this Mac. An IPv6 address gets its brackets.
+    /// "0.0.0.0" (or "::") lets the engine listen on every network, but it is no address to connect to: URLSession calls
+    /// http://0.0.0.0 a bad URL, so the health check never got an answer and a model stood at 98% for good. The app itself
+    /// reaches such an engine on this Mac.
     nonisolated static func url(host: String, port: Int) -> URL {
-        let h = host.trimmingCharacters(in: .whitespaces)
+        var h = host.trimmingCharacters(in: .whitespaces)
+        if ["", "0.0.0.0", "*"].contains(h) { h = "127.0.0.1" }
+        if ["::", "[::]"].contains(h) { h = "::1" }
         let shown = h.contains(":") && !h.hasPrefix("[") ? "[\(h)]" : h
         return URL(string: "http://\(shown):\(port)").flatMap { $0.host == nil ? nil : $0 }
             ?? URL(string: "http://127.0.0.1:\(port)")!

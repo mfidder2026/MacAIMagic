@@ -710,3 +710,16 @@ final class SmallMacTests: XCTestCase {
     }
 }
 
+
+/// An engine that listens on every network (host 0.0.0.0) is reached on this Mac: URLSession refuses http://0.0.0.0,
+/// so before this the health check never answered and loading stood at 98%.
+final class EngineAddressTests: XCTestCase {
+    func testAListenAddressIsReachedOnThisMac() {
+        XCTAssertEqual(EngineController.url(host: "0.0.0.0", port: 8080).absoluteString, "http://127.0.0.1:8080")
+        XCTAssertEqual(EngineController.url(host: " 0.0.0.0 ", port: 8080).absoluteString, "http://127.0.0.1:8080")
+        XCTAssertEqual(EngineController.url(host: "::", port: 8080).absoluteString, "http://[::1]:8080")
+        XCTAssertEqual(EngineController.url(host: "", port: 8080).absoluteString, "http://127.0.0.1:8080")
+        XCTAssertEqual(EngineController.url(host: "192.168.1.20", port: 8080).absoluteString, "http://192.168.1.20:8080")
+        XCTAssertEqual(EngineController.url(host: "127.0.0.1", port: 8080).absoluteString, "http://127.0.0.1:8080")
+    }
+}
