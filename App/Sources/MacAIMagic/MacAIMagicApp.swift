@@ -50,7 +50,7 @@ struct MacAIMagicApp: App {
             }
         }
 
-        Window(L("Logboek"), id: "logs") {
+        Window(L("Logging"), id: "logs") {
             LogsView()
                 .environment(\.locale, Locale(identifier: settings.language))
                 .preferredColorScheme(.dark)

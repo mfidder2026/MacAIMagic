@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 
 /// Instellingen → Delen: the model for colleagues (a chat page) and for programs such as VS Code (/v1), on the local network.
 struct ShareSettingsView: View {
@@ -18,6 +19,8 @@ private struct ShareSettingsBody: View {
     let app: AppState
     @Binding var copied: String?
     @State private var askNewCode = false
+    @State private var logo: URL? = ShareServer.logoFile
+    @State private var logoProblem: String?
 
     private var addresses: [String] { ShareServer.addresses(port: settings.sharePort) }
     private var main: String { addresses.last ?? "http://<mac>:\(settings.sharePort)" }
@@ -39,6 +42,27 @@ private struct ShareSettingsBody: View {
                     TextField(L("Poort"), value: $settings.sharePort, format: .number.grouping(.never)).frame(maxWidth: 200)
                     Button(L("Pas toe")) { share.apply() }.disabled(!settings.shareEnabled)
                 }
+            }
+
+            Section(L("Naam en logo")) {
+                TextField(L("Naam"), text: $settings.shareName, prompt: Text("MacAIMagic"))
+                HStack(spacing: 12) {
+                    Group {
+                        if let f = logo, let img = NSImage(contentsOf: f) { Image(nsImage: img).resizable().scaledToFit() }
+                        else { Image(systemName: "sparkles").font(.title2).foregroundStyle(.secondary) }
+                    }
+                    .frame(width: 44, height: 44)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(logo == nil ? L("Geen eigen logo") : L("Eigen logo")).font(.callout)
+                        Text(L("PNG, JPEG, SVG, WebP of GIF, hooguit 2 MB. Een vierkant beeld past het best.")).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button(L("Kies logo…")) { chooseLogo() }
+                    if logo != nil { Button(L("Verwijder")) { try? ShareServer.setLogo(from: nil); logo = nil } }
+                }
+                if let logoProblem { Text(logoProblem).font(.caption).foregroundStyle(.red) }
+                Text(L("De chatpagina toont deze naam en dit logo, ook als tabblad in de browser. Collega's zien een wijziging als ze de pagina opnieuw laden."))
+                    .font(.caption).foregroundStyle(.secondary)
             }
 
             if settings.shareEnabled {
@@ -88,6 +112,15 @@ private struct ShareSettingsBody: View {
         } message: {
             Text(L("Wie de oude code gebruikt (collega's, VS Code), moet daarna de nieuwe invullen."))
         }
+    }
+
+    private func chooseLogo() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.png, .jpeg, .svg, .webP, .gif]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try ShareServer.setLogo(from: url); logo = ShareServer.logoFile; logoProblem = nil }
+        catch { logoProblem = error.localizedDescription }
     }
 
     private var continueConfig: String {

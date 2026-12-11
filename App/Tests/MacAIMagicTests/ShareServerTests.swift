@@ -105,8 +105,9 @@ private final class Listener: @unchecked Sendable {
 final class ShareServerAppTests: XCTestCase {
     func testThePageIsOpenAndTheRestNeedsTheCode() async throws {
         let s = Settings.shared
-        let before = (s.shareEnabled, s.sharePort, s.shareCode)
-        defer { s.shareEnabled = before.0; s.sharePort = before.1; s.shareCode = before.2 }
+        let before = (s.shareEnabled, s.sharePort, s.shareCode, s.shareName)
+        defer { s.shareEnabled = before.0; s.sharePort = before.1; s.shareCode = before.2; s.shareName = before.3 }
+        s.shareName = "Fidder AI"
         let app = AppState()
         s.shareCode = "ABCD-EFGH-JKMN"
         s.sharePort = Int.random(in: 20000..<40000)
@@ -126,6 +127,9 @@ final class ShareServerAppTests: XCTestCase {
         let page = try await get("/")
         XCTAssertEqual(page.0, 200)
         XCTAssertTrue(page.1.contains("MacAIMagic"))
+        let brand = try await get("/api/brand")
+        XCTAssertEqual(brand.0, 200, "the name shows before the code")
+        XCTAssertTrue(brand.1.contains("\"name\":\"Fidder AI\""), brand.1)
         let noCode = try await get("/api/info").0
         XCTAssertEqual(noCode, 401)
         let info = try await get("/api/info", code: "abcd-efgh-jkmn")

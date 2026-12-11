@@ -98,6 +98,7 @@ final class HelpCenter: ObservableObject {
         case .compare?: "compare"
         case .cluster?: "cluster"
         case .system?: "system"
+        case .logs?: "troubleshooting"
         case .tasks?: "tasks"
         case .studio?: "studio"
         case .help?: "start"

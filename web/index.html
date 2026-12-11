@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MacAIMagic</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237c5cff'/%3E%3Cpath d='M16 6l2.6 6.4L25 15l-6.4 2.6L16 24l-2.6-6.4L7 15l6.4-2.6z' fill='white'/%3E%3C/svg%3E">
+<link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237c5cff'/%3E%3Cpath d='M16 6l2.6 6.4L25 15l-6.4 2.6L16 24l-2.6-6.4L7 15l6.4-2.6z' fill='white'/%3E%3C/svg%3E">
 <style>
 :root {
   --bg: #ffffff; --side: #f7f7f8; --side-hover: #ececf1; --text: #1f1f23; --muted: #6b6b76; --line: #e5e5ea;
@@ -39,6 +39,8 @@ input, textarea { font: inherit; color: inherit; }
 #login .err { color: var(--danger); min-height: 22px; margin-top: 10px; font-size: 14px; }
 .logo { width: 52px; height: 52px; border-radius: 14px; background: var(--accent); display: inline-grid; place-items: center; }
 .logo svg { width: 28px; height: 28px; fill: #fff; }
+.logo.custom { background: none; border-radius: 0; }
+.logo.custom img { width: 100%; height: 100%; object-fit: contain; }
 
 /* layout */
 #app { display: flex; height: 100%; }
@@ -177,8 +179,8 @@ details.think .tbody { border-left: 2px solid var(--line); padding: 4px 0 4px 14
 
 <div id="login" class="hidden">
   <div class="card">
-    <div class="logo"><svg viewBox="0 0 24 24"><path d="M12 3l2.4 6.1L21 12l-6.6 2.9L12 21l-2.4-6.1L3 12l6.6-2.9z"/></svg></div>
-    <h1 data-t="welcome"></h1>
+    <div class="logo brandlogo"><svg viewBox="0 0 24 24"><path d="M12 3l2.4 6.1L21 12l-6.6 2.9L12 21l-2.4-6.1L3 12l6.6-2.9z"/></svg></div>
+    <h1 id="welcome"></h1>
     <p data-t="askCode"></p>
     <input id="code" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX">
     <button class="go" id="codeGo" data-t="enter"></button>
@@ -189,7 +191,7 @@ details.think .tbody { border-left: 2px solid var(--line); padding: 4px 0 4px 14
 <div id="app" class="hidden">
   <aside id="side">
     <div class="side-top">
-      <div class="brand"><span class="logo"><svg viewBox="0 0 24 24"><path d="M12 3l2.4 6.1L21 12l-6.6 2.9L12 21l-2.4-6.1L3 12l6.6-2.9z"/></svg></span>MacAIMagic</div>
+      <div class="brand"><span class="logo brandlogo"><svg viewBox="0 0 24 24"><path d="M12 3l2.4 6.1L21 12l-6.6 2.9L12 21l-2.4-6.1L3 12l6.6-2.9z"/></svg></span><span id="brandName">MacAIMagic</span></div>
       <button class="iconbtn" id="hideSide" data-tip="hideSide"><svg class="icon"><use href="#i-side"/></svg></button>
     </div>
     <button class="newchat" id="newChat"><svg class="icon"><use href="#i-new"/></svg><span data-t="newChat"></span></button>
@@ -246,7 +248,7 @@ details.think .tbody { border-left: 2px solid var(--line); padding: 4px 0 4px 14
 "use strict";
 const NL = (navigator.language || "nl").toLowerCase().startsWith("nl");
 const T = NL ? {
-  welcome: "Welkom bij MacAIMagic", askCode: "Vul de toegangscode in die je van de eigenaar van de Mac kreeg.", enter: "Verder",
+  welcome: n => `Welkom bij ${n}`, askCode: "Vul de toegangscode in die je van de eigenaar van de Mac kreeg.", enter: "Verder",
   wrongCode: "Deze code klopt niet.", tooMany: "Te vaak een verkeerde code. Probeer het over 10 minuten opnieuw.", noServer: "De Mac is niet bereikbaar. Staat MacAIMagic aan, met Delen aan?",
   newChat: "Nieuw gesprek", search: "Zoek in gesprekken", hideSide: "Zijbalk verbergen", showSide: "Zijbalk tonen", settings: "Instellingen",
   attach: "Bestand toevoegen", placeholder: "Stel een vraag…", hint: "Het model draait op een Mac in je eigen netwerk. Controleer belangrijke antwoorden.",
@@ -258,10 +260,10 @@ const T = NL ? {
   online: "klaar", offline: "laadt bij je vraag", instructions: "Eigen instructies (voor elk gesprek)", instrPh: "Bijvoorbeeld: antwoord kort, in het Nederlands, en noem me Sam.",
   theme: "Weergave", themeAuto: "Zoals het systeem", themeLight: "Licht", themeDark: "Donker", logout: "Afmelden", cancel: "Annuleer", save: "Bewaar",
   tooBig: n => `${n} is te groot (max. 2 MB tekst of 10 MB afbeelding).`, noVision: "Dit model kan geen afbeeldingen lezen.",
-  sys: d => `Je bent een behulpzame assistent die draait op MacAIMagic. Vandaag is het ${d}. Antwoord in de taal van de gebruiker. Gebruik Markdown waar dat helpt.`,
+  sys: (d, n) => `Je bent ${n}, een behulpzame assistent die draait op een Mac in het eigen netwerk. Vandaag is het ${d}. Antwoord in de taal van de gebruiker. Gebruik Markdown waar dat helpt.`,
   untitled: "Nieuw gesprek"
 } : {
-  welcome: "Welcome to MacAIMagic", askCode: "Enter the access code you got from the Mac's owner.", enter: "Continue",
+  welcome: n => `Welcome to ${n}`, askCode: "Enter the access code you got from the Mac's owner.", enter: "Continue",
   wrongCode: "That code is not right.", tooMany: "Too many wrong codes. Try again in 10 minutes.", noServer: "The Mac cannot be reached. Is MacAIMagic running, with Sharing on?",
   newChat: "New chat", search: "Search chats", hideSide: "Hide sidebar", showSide: "Show sidebar", settings: "Settings",
   attach: "Add a file", placeholder: "Ask anything…", hint: "The model runs on a Mac in your own network. Check important answers.",
@@ -273,7 +275,7 @@ const T = NL ? {
   online: "ready", offline: "loads on your question", instructions: "Custom instructions (for every chat)", instrPh: "For example: answer briefly and call me Sam.",
   theme: "Appearance", themeAuto: "System", themeLight: "Light", themeDark: "Dark", logout: "Sign out", cancel: "Cancel", save: "Save",
   tooBig: n => `${n} is too large (max. 2 MB of text or a 10 MB image).`, noVision: "This model cannot read images.",
-  sys: d => `You are a helpful assistant running on MacAIMagic. Today is ${d}. Answer in the user's language. Use Markdown where it helps.`,
+  sys: (d, n) => `You are ${n}, a helpful assistant running on a Mac in the local network. Today is ${d}. Answer in the user's language. Use Markdown where it helps.`,
   untitled: "New chat"
 };
 document.documentElement.lang = NL ? "nl" : "en";
@@ -296,6 +298,23 @@ applyTheme();
 
 function api(path, opts = {}) {
   return fetch(path, { ...opts, headers: { "Content-Type": "application/json", "Authorization": "Bearer " + store.code, ...(opts.headers || {}) } });
+}
+
+/* ---------- name and logo (Instellingen → Delen) ---------- */
+let brand = { name: "MacAIMagic", logo: false };
+function applyBrand() {
+  document.title = brand.name;
+  $("brandName").textContent = brand.name;
+  $("welcome").textContent = T.welcome(brand.name);
+  if (brand.logo) {
+    const url = "/logo?v=" + encodeURIComponent(brand.logo);
+    document.querySelectorAll(".brandlogo").forEach(e => { e.classList.add("custom"); e.innerHTML = `<img alt="" src="${url}">`; });
+    $("favicon").href = url;
+  }
+}
+async function loadBrand() {
+  try { const r = await fetch("/api/brand"); if (r.ok) { const b = await r.json(); if (b.name) brand.name = b.name; brand.logo = b.logo || false; } } catch {}
+  applyBrand();
 }
 
 /* ---------- login ---------- */
@@ -607,7 +626,7 @@ function regenerate() {
 }
 function apiMessages() {
   const date = new Date().toLocaleDateString(NL ? "nl-NL" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  const out = [{ role: "system", content: T.sys(date) + (store.instr ? "\n\n" + store.instr : "") }];
+  const out = [{ role: "system", content: T.sys(date, brand.name) + (store.instr ? "\n\n" + store.instr : "") }];
   for (const m of current.messages) {
     if (m.role === "assistant") { if (m.content) out.push({ role: "assistant", content: m.content }); continue; }
     const texts = (m.files || []).filter(f => f.text != null).map(f => `--- ${f.name} ---\n${f.text}`);
@@ -687,7 +706,8 @@ document.addEventListener("keydown", e => {
 });
 
 grow();
-boot();
+applyBrand();
+loadBrand().then(boot);
 </script>
 </body>
 </html>

@@ -174,7 +174,7 @@ final class AppControl: AppControlling {
     static let pages: [String: Pane] = [
         "live": .live, "models": .models, "modellen": .models, "documents": .documents, "documenten": .documents,
         "images": .images, "beeld": .images, "tasks": .tasks, "taken": .tasks, "cluster": .cluster,
-        "compare": .compare, "vergelijken": .compare, "system": .system, "systeem": .system, "help": .help, "hulp": .help,
+        "compare": .compare, "vergelijken": .compare, "system": .system, "systeem": .system, "logs": .logs, "logging": .logs, "help": .help, "hulp": .help,
     ]
 
     private var engineRuns: Bool {

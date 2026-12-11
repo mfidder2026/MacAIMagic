@@ -121,6 +121,18 @@ final class ShareServer: ObservableObject {
             return
         }
         if path == "/favicon.ico" { await HTTPResponse.send(conn, status: 404, body: Data()); return }
+        // the page's name and logo show before the code is given
+        if r.method == "GET" && path == "/api/brand" {
+            await HTTPResponse.json(conn, status: 200, Self.brand())
+            return
+        }
+        if r.method == "GET" && path == "/logo" {
+            if let f = Self.logoFile, let data = try? Data(contentsOf: f) {
+                await HTTPResponse.send(conn, status: 200, headers: ["Content-Type": Self.mime(f), "Cache-Control": "max-age=86400",
+                                                                       "Content-Security-Policy": "script-src 'none'"], body: data)
+            } else { await HTTPResponse.send(conn, status: 404, body: Data()) }
+            return
+        }
 
         // everything else needs the code
         if blocked(client) {
@@ -213,6 +225,40 @@ final class ShareServer: ObservableObject {
             await HTTPResponse.json(conn, status: 502, ["error": ["message": "De engine antwoordde niet: \(error.localizedDescription)"]])
             return 502
         }
+    }
+
+    // MARK: - name and logo
+
+    nonisolated static let logoTypes = ["png", "jpg", "jpeg", "svg", "webp", "gif"]
+    /// The chosen logo, kept in Application Support as share-logo.<type>.
+    nonisolated static var logoFile: URL? {
+        logoTypes.map { Paths.appSupport.appendingPathComponent("share-logo.\($0)") }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    /// Copies a picture in as the logo (any earlier one goes).
+    nonisolated static func setLogo(from source: URL?) throws {
+        for f in logoTypes.map({ Paths.appSupport.appendingPathComponent("share-logo.\($0)") }) { try? FileManager.default.removeItem(at: f) }
+        guard let source else { return }
+        let ext = source.pathExtension.lowercased()
+        guard logoTypes.contains(ext) else { throw NSError(domain: "Share", code: 2, userInfo: [NSLocalizedDescriptionKey: L("Kies een PNG, JPEG, SVG, WebP of GIF.")]) }
+        let size = (try? source.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        guard size <= 2_000_000 else { throw NSError(domain: "Share", code: 3, userInfo: [NSLocalizedDescriptionKey: L("Het logo mag hooguit 2 MB zijn.")]) }
+        try FileManager.default.copyItem(at: source, to: Paths.appSupport.appendingPathComponent("share-logo.\(ext == "jpeg" ? "jpg" : ext)"))
+    }
+
+    nonisolated static func mime(_ f: URL) -> String {
+        ["png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "svg": "image/svg+xml", "webp": "image/webp", "gif": "image/gif"][f.pathExtension.lowercased()] ?? "application/octet-stream"
+    }
+
+    /// The page's name, and the logo's date as its version (false without a logo).
+    nonisolated static func brand() -> [String: Any] {
+        let name = UserDefaults.standard.string(forKey: "shareName")?.trimmingCharacters(in: .whitespaces) ?? ""
+        var logo: Any = false
+        if let f = logoFile, let d = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate {
+            logo = String(Int(d.timeIntervalSince1970))
+        }
+        return ["name": name.isEmpty ? "MacAIMagic" : String(name.prefix(60)), "logo": logo]
     }
 
     nonisolated static func codeMatches(_ given: String?, _ code: String) -> Bool {

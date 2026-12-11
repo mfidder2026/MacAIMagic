@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 
-/// Help → Logboek: the app's own log of errors, the engines' logs and the connectors', to see what went wrong.
+/// Logging (in the sidebar, and Help → Logging): the app's own log of errors, the engines' logs and the connectors', to see what went wrong.
 struct LogsView: View {
     @ObservedObject private var mcp = MCPManager.shared
     @State private var files: [URL] = []
@@ -13,7 +13,7 @@ struct LogsView: View {
     private let timer = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        NavigationSplitView {
+        HSplitView {
             List(selection: $selection) {
                 Section(L("Logbestanden")) {
                     ForEach(files, id: \.path) { f in
@@ -29,8 +29,7 @@ struct LogsView: View {
                     }
                 }
             }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 220)
-        } detail: {
+            .frame(minWidth: 180, idealWidth: 230, maxWidth: 320)
             VStack(spacing: 0) {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -61,7 +60,7 @@ struct LogsView: View {
                 .padding(10)
             }
         }
-        .frame(minWidth: 760, minHeight: 460)
+        .frame(minWidth: 600, minHeight: 400)
         .onAppear { reload(); if selection == nil { selection = files.first?.path } ; show() }
         .onChange(of: selection) { notice = nil; show() }
         .onReceive(timer) { _ in reload(); show() }
@@ -128,6 +127,6 @@ struct LogsView: View {
 struct LogsMenuButton: View {
     @Environment(\.openWindow) private var openWindow
     var body: some View {
-        Button(L("Logboek")) { openWindow(id: "logs") }.keyboardShortcut("l", modifiers: [.command, .option])
+        Button(L("Logging")) { openWindow(id: "logs") }.keyboardShortcut("l", modifiers: [.command, .option])
     }
 }

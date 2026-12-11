@@ -480,9 +480,12 @@ The engine listens on this Mac only.
   with the Continue or Cline extension, or any other OpenAI-compatible program. The settings show a ready
   `~/.continue/config.yaml`.
 
+Under **Naam en logo** you give the page a name and a logo of your own (PNG, JPEG, SVG, WebP or GIF); it shows on
+the login screen, in the sidebar and on the browser tab, and the model calls itself by that name.
+
 Requests from the network take their turn with your own conversations, and load the model if it is not loaded. Ten
 wrong codes from one address close the door to it for ten minutes. Each request is written in the app's log
-(Help → Logboek). The first time, macOS may ask whether MacAIMagic may accept incoming connections: choose Allow.
+(**Logging** in the sidebar). The first time, macOS may ask whether MacAIMagic may accept incoming connections: choose Allow.
 
 ## How it works
 

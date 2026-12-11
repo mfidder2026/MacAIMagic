@@ -1215,5 +1215,14 @@
  "Poort %@ is niet vrij: %@": "Port %@ is not free: %@",
  "Toegangscode": "Access code",
  "VS Code en andere programma's": "VS Code and other programs",
- "Wie de oude code gebruikt (collega's, VS Code), moet daarna de nieuwe invullen.": "Whoever uses the old code (colleagues, VS Code) must then enter the new one."
+ "Wie de oude code gebruikt (collega's, VS Code), moet daarna de nieuwe invullen.": "Whoever uses the old code (colleagues, VS Code) must then enter the new one.",
+ "Naam en logo": "Name and logo",
+ "Geen eigen logo": "No logo of your own",
+ "Eigen logo": "Your own logo",
+ "PNG, JPEG, SVG, WebP of GIF, hooguit 2 MB. Een vierkant beeld past het best.": "PNG, JPEG, SVG, WebP or GIF, at most 2 MB. A square picture fits best.",
+ "Kies logo…": "Choose logo…",
+ "De chatpagina toont deze naam en dit logo, ook als tabblad in de browser. Collega's zien een wijziging als ze de pagina opnieuw laden.": "The chat page shows this name and logo, also on the browser tab. Colleagues see a change when they reload the page.",
+ "Kies een PNG, JPEG, SVG, WebP of GIF.": "Choose a PNG, JPEG, SVG, WebP or GIF.",
+ "Het logo mag hooguit 2 MB zijn.": "The logo may be at most 2 MB.",
+ "Logging": "Logging"
 }
