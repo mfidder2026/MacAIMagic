@@ -387,7 +387,7 @@ final class ChatClient: ObservableObject {
                             guard let i = c.messages.lastIndex(where: { $0.id == reply.id }) else { return }
                             c.messages[i].text += delta.content
                             c.messages[i].reasoning += delta.reasoning
-                            if let p = delta.preparing { c.messages[i].preparing = p }
+                            if let p = delta.preparing { c.messages[i].preparing = p.isEmpty ? nil : p }
                         }
                     }
                     break
@@ -1219,6 +1219,20 @@ final class ChatClient: ObservableObject {
 
     /// What a tool call that is still being written will do, from its name and the arguments so far (which are not
     /// whole JSON yet): "Schrijft bestand demo.bas · 1.240 tekens".
+    /// "Leest het gesprek… 61%": only for a long read (over 8,000 tokens not in the engine's memory), with what is
+    /// left at the speed so far.
+    nonisolated static func readingText(total: Int, cache: Int, processed: Int, ms: Double) -> String? {
+        let todo = total - cache, done = max(0, processed - cache)
+        guard todo > 8_000, done < todo else { return nil }
+        let pct = Int(Double(done) / Double(todo) * 100)
+        var text = L("Leest het gesprek… \(pct)% (\(done.formatted()) van \(todo.formatted()) tokens)")
+        if done > 2_000, ms > 0 {
+            let left = Int(Double(todo - done) / (Double(done) / (ms / 1000)))
+            text += " · " + (left >= 60 ? L("nog ongeveer \(left / 60) min") : L("nog ongeveer \(max(1, left)) s"))
+        }
+        return text
+    }
+
     nonisolated static func preparing(name: String, arguments: String) -> String {
         let path = arguments.range(of: #""(path|file|name|url|query|command|app)"\s*:\s*"([^"]{1,80})"#, options: .regularExpression)
             .map { String(arguments[$0]).replacingOccurrences(of: #"^"[a-z]+"\s*:\s*""#, with: "", options: .regularExpression) }
@@ -1302,6 +1316,9 @@ final class ChatClient: ObservableObject {
             "messages": requestMessages(history, summary: summary, keepThinking: keepThinking),
             "stream": true,
             "stream_options": ["include_usage": true],
+            // how far the engine is in reading the prompt: a long conversation it must read again (after an update,
+            // or a saved place that no longer fits) took minutes with the GPU at 100% and nothing in the chat
+            "return_progress": true,
             "temperature": s.temperature,
             "top_p": 1.0,
             "max_tokens": maxAnswerTokens,
@@ -1350,6 +1367,8 @@ final class ChatClient: ObservableObject {
         var result = StreamResult()
         var calls: [Int: ToolCall] = [:]
         var chunks = 0
+        var readingShown = Date.distantPast
+        var reading = false
         // the text goes into the conversation at most 10 times a second: every change of the conversations makes SwiftUI
         // work out the chat and the sidebar again, and at 33 tokens a second that was a third of the main thread
         var pending = Delta()
@@ -1373,6 +1392,18 @@ final class ChatClient: ObservableObject {
             if let t = json["timings"] as? [String: Any] {
                 result.tokensPerSecond = t["predicted_per_second"] as? Double
                 result.promptTokensPerSecond = t["prompt_per_second"] as? Double
+            }
+            if let p = json["prompt_progress"] as? [String: Any],
+               let text = Self.readingText(total: p["total"] as? Int ?? 0, cache: p["cache"] as? Int ?? 0,
+                                           processed: p["processed"] as? Int ?? 0, ms: p["time_ms"] as? Double ?? 0) {
+                if Date().timeIntervalSince(readingShown) >= 1 {
+                    onDelta(Delta(preparing: text))
+                    readingShown = Date()
+                    reading = true
+                }
+            } else if reading, json["choices"] != nil {
+                onDelta(Delta(preparing: ""))   // read: from here the model thinks and writes
+                reading = false
             }
             guard let choice = (json["choices"] as? [[String: Any]])?.first,
                   let delta = choice["delta"] as? [String: Any] else { continue }

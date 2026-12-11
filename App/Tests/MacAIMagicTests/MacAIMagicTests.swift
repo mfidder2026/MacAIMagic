@@ -733,3 +733,17 @@ final class StepLimitTests: XCTestCase {
         XCTAssertEqual(ChatClient.rounds(long: false, noLimit: true, web: false), 20)
     }
 }
+
+/// A long conversation the engine reads again shows how far it is, instead of a GPU at 100% and nothing in the chat.
+final class ReadingProgressTests: XCTestCase {
+    func testALongReadShowsHowFarItIs() {
+        // 218,000 tokens to read, 131,000 done in 161 s: 60%, about 1 min to go
+        let text = ChatClient.readingText(total: 220_000, cache: 2_000, processed: 133_000, ms: 161_000)
+        XCTAssertNotNil(text)
+        XCTAssertTrue(text!.contains("60%"), text!)
+        XCTAssertTrue(text!.contains("1 min"), text!)
+        XCTAssertNil(ChatClient.readingText(total: 220_000, cache: 215_000, processed: 216_000, ms: 1_000), "a short read shows nothing")
+        XCTAssertNil(ChatClient.readingText(total: 220_000, cache: 0, processed: 220_000, ms: 260_000), "done: the line goes away")
+        XCTAssertNotNil(ChatClient.readingText(total: 20_000, cache: 0, processed: 0, ms: 0), "0% at the start")
+    }
+}

@@ -1233,5 +1233,7 @@
  "Van de gedeelde chatpagina": "Von der geteilten Chatseite",
  "Voeg map toe…": "Ordner hinzufügen…",
  "Ga door zonder te pauzeren (niet na 200 stappen stoppen)": "Ohne Pause weitermachen (nicht nach 200 Schritten anhalten)",
- "Het model werkt door tot het klaar is. Met de stopknop houd je het altijd tegen.": "Das Modell arbeitet weiter, bis es fertig ist. Mit der Stopptaste hältst du es jederzeit an."
+ "Het model werkt door tot het klaar is. Met de stopknop houd je het altijd tegen.": "Das Modell arbeitet weiter, bis es fertig ist. Mit der Stopptaste hältst du es jederzeit an.",
+ "Leest het gesprek… %@%% (%@ van %@ tokens)": "Liest das Gespräch… %@%% (%@ von %@ Tokens)",
+ "nog ongeveer %@ min": "noch etwa %@ Min."
 }
