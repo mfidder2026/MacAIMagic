@@ -44,6 +44,11 @@ struct SettingsView: View {
                 Section(L("Werkmap")) {
                     Toggle(L("Bestanden en commando's in de werkmap"), isOn: $settings.workspaceTools)
                     Toggle(L("Bewaar wat het model leert in MACAIMAGIC.md, zodat het fouten niet twee keer maakt"), isOn: $settings.learnFromChats)
+                    Toggle(L("Ga door zonder te pauzeren (niet na 200 stappen stoppen)"), isOn: $settings.noStepLimit)
+                    if settings.noStepLimit {
+                        Text(L("Het model werkt door tot het klaar is. Met de stopknop houd je het altijd tegen."))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     Picker(L("Lezen (mappen en bestanden)"), selection: $settings.rightRead) { rightOptions }
                     Picker(L("Schrijven (bestanden maken en aanpassen)"), selection: $settings.rightWrite) { rightOptions }
                     Picker(L("Uitvoeren (commando's, scripts, apps)"), selection: $settings.rightRun) { rightOptions }

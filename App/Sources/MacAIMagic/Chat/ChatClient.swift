@@ -111,7 +111,17 @@ final class ChatClient: ObservableObject {
     }
     private var tasks: [Conversation.ID: Task<Void, Never>] = [:]
     /// Web questions need a few rounds; work in a folder (read, write, run, read the log, fix) needs many more.
-    private var maxToolRounds: Int { workspaceActive || Settings.shared.systemManagement || !loadedConnectors.isEmpty ? 200 : 20 }
+    /// With "Ga door zonder te pauzeren" a long job runs on until the model is done or the user presses stop; context
+    /// compaction keeps it within the engine's memory. Not for the shared chat page: a colleague keeps the pause.
+    private var maxToolRounds: Int {
+        Self.rounds(long: workspaceActive || Settings.shared.systemManagement || !loadedConnectors.isEmpty,
+                    noLimit: Settings.shared.noStepLimit, web: Self.runWeb)
+    }
+    static let noLimit = 1_000_000
+    nonisolated static func rounds(long: Bool, noLimit: Bool, web: Bool) -> Int {
+        if long, noLimit, !web { return Self.noLimit }
+        return long ? 200 : 20
+    }
     /// The connectors of the conversation that runs, for its requests.
     /// The connectors each running conversation loaded.
     private var loaded: [Conversation.ID: [String]] = [:]

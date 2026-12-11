@@ -1231,5 +1231,7 @@
  "Gedeelde mappen": "Shared folders",
  "Het model kon niet starten op de Mac.": "The model could not start on the Mac.",
  "Van de gedeelde chatpagina": "From the shared chat page",
- "Voeg map toe…": "Add folder…"
+ "Voeg map toe…": "Add folder…",
+ "Ga door zonder te pauzeren (niet na 200 stappen stoppen)": "Keep going without pausing (don't stop after 200 steps)",
+ "Het model werkt door tot het klaar is. Met de stopknop houd je het altijd tegen.": "The model works on until it is done. The stop button always stops it."
 }

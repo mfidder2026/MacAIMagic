@@ -110,6 +110,8 @@ final class Settings: ObservableObject {
     /// The folder the model may work in (files and commands), and whether that is on.
     @AppStorage("workspace") var workspace = ""
     @AppStorage("workspaceTools") var workspaceTools = true
+    /// No pause after 200 steps: the model works on until it is done or the user stops it.
+    @AppStorage("noStepLimit") var noStepLimit = false
     /// The project open in the documents module.
     @AppStorage("documentFolder") var documentFolder = ""
     /// The folders of the projects, one per line.

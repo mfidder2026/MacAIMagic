@@ -723,3 +723,13 @@ final class EngineAddressTests: XCTestCase {
         XCTAssertEqual(EngineController.url(host: "127.0.0.1", port: 8080).absoluteString, "http://127.0.0.1:8080")
     }
 }
+
+/// "Ga door zonder te pauzeren": no pause after 200 steps in the app; the chat page keeps it, and web questions keep 20.
+final class StepLimitTests: XCTestCase {
+    func testTheOwnerCanLetTheModelWorkOn() {
+        XCTAssertEqual(ChatClient.rounds(long: true, noLimit: false, web: false), 200)
+        XCTAssertEqual(ChatClient.rounds(long: true, noLimit: true, web: false), ChatClient.noLimit)
+        XCTAssertEqual(ChatClient.rounds(long: true, noLimit: true, web: true), 200, "a colleague on the chat page keeps the pause")
+        XCTAssertEqual(ChatClient.rounds(long: false, noLimit: true, web: false), 20)
+    }
+}
