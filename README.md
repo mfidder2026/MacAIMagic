@@ -350,7 +350,7 @@ permission.
 
 ### 1. Get the app
 
-1.14.24 is **not** signed with a Developer ID and not notarized (the developer account could not be used on the Mac
+1.14.25 is **not** signed with a Developer ID and not notarized (the developer account could not be used on the Mac
 that built it). The app works the same, but macOS does not open it at once from a browser download. The first time:
 right-click `MacAIMagic.app` → **Open** → **Open**, or open it, then go to System Settings → Privacy & Security and
 click **Open Anyway**. After that it opens normally. Installing from Terminal with the command below avoids the warning

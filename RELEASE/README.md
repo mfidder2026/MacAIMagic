@@ -1,6 +1,6 @@
-# MacAIMagic 1.14.24 (macOS, Apple Silicon)
+# MacAIMagic 1.14.25 (macOS, Apple Silicon)
 
-`MacAIMagic-1.14.24-macOS-arm64.zip` contains the app with the engine built in (llama.cpp with Metal and the
+`MacAIMagic-1.14.25-macOS-arm64.zip` contains the app with the engine built in (llama.cpp with Metal and the
 MacAIMagic patches). The models are **not** included: see [Installation](../README.md#installation) for how to download them.
 
 1. Unzip the download and move `MacAIMagic.app` to `/Applications`. **This build is not signed with a Developer ID and not notarized** (the developer account could not be used on the Mac that built it). The first time, right-click `MacAIMagic.app` → **Open** → **Open**, or go to System Settings → Privacy & Security → **Open Anyway**; after that it opens normally. Or install from Terminal, which avoids the warning:
@@ -9,9 +9,26 @@ MacAIMagic patches). The models are **not** included: see [Installation](../READ
    ```
 2. Open **Modellen**, download a model (or choose the folder that holds your models under Modelmap → **Kies map…**), then press **Start**.
 
-Check the download: `shasum -a 256 -c MacAIMagic-1.14.24-macOS-arm64.zip.sha256`
+Check the download: `shasum -a 256 -c MacAIMagic-1.14.25-macOS-arm64.zip.sha256`
 
 Runs on every Apple Silicon Mac (M1 and later) with macOS 14 or later. Every model runs: what does not fit in memory streams from the SSD, and the app recommends the one that fits (32 GB: Qwen3.6-35B-A3B, 16 GB: Ministral-3-8B, 8 GB: Ling-3.0-tiny). As a cluster helper any amount of memory helps.
+
+New in 1.14.25 (WinAIMagic is at 1.14.22; it takes this number when it takes these changes over):
+- **The chat page runs real MacAIMagic conversations.** A colleague's conversation in the browser is run by the app
+  itself: the model searches the web, reads pages, uses the browser and skills, and works in a folder on the Mac.
+  Under Instellingen → Delen → **Gedeelde mappen** you choose which folders may be used; in the browser a colleague
+  picks one of them (or a folder inside one) per conversation. Every file the model writes and every command it runs
+  shows an **Allow / Always in this chat / Deny** card in the browser first, even where you allow it for yourself.
+  Your mail, apps, system settings, tasks, connectors and the Studio are not available there. The page shows the steps
+  as they happen (search, read, write), the thinking folded away, the sources and the step plan. Each browser sees only
+  its own conversations; you see them all in the app's sidebar with a globe and can continue them there.
+- **A name and logo of your own** for the chat page (Instellingen → Delen → Naam en logo): on the login screen, in the
+  sidebar and on the browser tab, and the model calls itself by that name.
+- **Logging in the sidebar**: the log view (the app's error log, every engine log and the connectors') is now an item
+  under Systeem, besides Help → Logging (⌥⌘L).
+- Tested on the M4 Max with Qwen4-35B-A3B: a conversation through the page searched the web, read python.org, asked
+  before writing a file in a shared folder and wrote it after Allow; a folder outside the shared ones was refused. Not
+  tried yet: from another computer, a command card, an image through the page.
 
 New in 1.14.24 (WinAIMagic is at 1.14.22; it takes this number when it takes these changes over):
 - **Share the model with colleagues and VS Code** (Instellingen → **Delen**). MacAIMagic opens a port of its own on
