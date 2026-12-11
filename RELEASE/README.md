@@ -1,6 +1,6 @@
-# MacAIMagic 1.14.25 (macOS, Apple Silicon)
+# MacAIMagic 1.14.26 (macOS, Apple Silicon)
 
-`MacAIMagic-1.14.25-macOS-arm64.zip` contains the app with the engine built in (llama.cpp with Metal and the
+`MacAIMagic-1.14.26-macOS-arm64.zip` contains the app with the engine built in (llama.cpp with Metal and the
 MacAIMagic patches). The models are **not** included: see [Installation](../README.md#installation) for how to download them.
 
 1. Unzip the download and move `MacAIMagic.app` to `/Applications`. **This build is not signed with a Developer ID and not notarized** (the developer account could not be used on the Mac that built it). The first time, right-click `MacAIMagic.app` → **Open** → **Open**, or go to System Settings → Privacy & Security → **Open Anyway**; after that it opens normally. Or install from Terminal, which avoids the warning:
@@ -9,9 +9,15 @@ MacAIMagic patches). The models are **not** included: see [Installation](../READ
    ```
 2. Open **Modellen**, download a model (or choose the folder that holds your models under Modelmap → **Kies map…**), then press **Start**.
 
-Check the download: `shasum -a 256 -c MacAIMagic-1.14.25-macOS-arm64.zip.sha256`
+Check the download: `shasum -a 256 -c MacAIMagic-1.14.26-macOS-arm64.zip.sha256`
 
 Runs on every Apple Silicon Mac (M1 and later) with macOS 14 or later. Every model runs: what does not fit in memory streams from the SSD, and the app recommends the one that fits (32 GB: Qwen3.6-35B-A3B, 16 GB: Ministral-3-8B, 8 GB: Ling-3.0-tiny). As a cluster helper any amount of memory helps.
+
+New in 1.14.26 (WinAIMagic is at 1.14.22):
+- **A model no longer stops loading at 98%** when the server address in Instellingen → Server is `0.0.0.0` (so that
+  other computers reach the engine). The engine was ready, but the app asked it at http://0.0.0.0, which macOS refuses;
+  it now asks on this Mac (127.0.0.1) and the engine still listens on every network. Every model and both engines
+  (llama.cpp and Splash) had it.
 
 New in 1.14.25 (WinAIMagic is at 1.14.22; it takes this number when it takes these changes over):
 - **The chat page runs real MacAIMagic conversations.** A colleague's conversation in the browser is run by the app
