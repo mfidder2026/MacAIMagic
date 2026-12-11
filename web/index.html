@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MacAIMagic</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237c5cff'/%3E%3Cpath d='M16 6l2.6 6.4L25 15l-6.4 2.6L16 24l-2.6-6.4L7 15l6.4-2.6z' fill='white'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #ffffff; --side: #f7f7f8; --side-hover: #ececf1; --text: #1f1f23; --muted: #6b6b76; --line: #e5e5ea;
+  --bubble: #f2f2f5; --code-bg: #f6f6f8; --code-head: #ececf0; --accent: #7c5cff; --accent-text: #ffffff;
+  --composer: #ffffff; --shadow: 0 2px 12px rgba(0,0,0,.06); --danger: #d93a3a;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) {
+  --bg: #1e1e21; --side: #161618; --side-hover: #26262a; --text: #ececf1; --muted: #9a9aa5; --line: #2e2e33;
+  --bubble: #2c2c31; --code-bg: #141416; --code-head: #232327; --composer: #26262a; --shadow: 0 2px 16px rgba(0,0,0,.35);
+}}
+:root[data-theme=dark] {
+  --bg: #1e1e21; --side: #161618; --side-hover: #26262a; --text: #ececf1; --muted: #9a9aa5; --line: #2e2e33;
+  --bubble: #2c2c31; --code-bg: #141416; --code-head: #232327; --composer: #26262a; --shadow: 0 2px 16px rgba(0,0,0,.35);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+input, textarea { font: inherit; color: inherit; }
+.hidden { display: none !important; }
+.icon { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* login */
+#login { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); z-index: 50; }
+#login .card { width: min(380px, 90vw); text-align: center; }
+#login h1 { font-size: 26px; margin: 18px 0 6px; }
+#login p { color: var(--muted); margin: 0 0 22px; }
+#login input { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--composer);
+  text-align: center; letter-spacing: 2px; text-transform: uppercase; font-size: 17px; outline: none; }
+#login input:focus { border-color: var(--accent); }
+#login .go { margin-top: 12px; width: 100%; padding: 11px; border-radius: 12px; background: var(--accent); color: var(--accent-text); font-weight: 600; }
+#login .err { color: var(--danger); min-height: 22px; margin-top: 10px; font-size: 14px; }
+.logo { width: 52px; height: 52px; border-radius: 14px; background: var(--accent); display: inline-grid; place-items: center; }
+.logo svg { width: 28px; height: 28px; fill: #fff; }
+
+/* layout */
+#app { display: flex; height: 100%; }
+#side { width: 268px; background: var(--side); display: flex; flex-direction: column; border-right: 1px solid var(--line); flex: none; transition: margin .2s; }
+#app.collapsed #side { margin-left: -268px; }
+.side-top { display: flex; align-items: center; gap: 6px; padding: 12px 10px 6px; }
+.side-top .brand { font-weight: 650; flex: 1; padding-left: 6px; display: flex; align-items: center; gap: 8px; }
+.side-top .brand .logo { width: 24px; height: 24px; border-radius: 7px; }
+.side-top .brand .logo svg { width: 14px; height: 14px; }
+.iconbtn { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; color: var(--muted); }
+.iconbtn:hover { background: var(--side-hover); color: var(--text); }
+.newchat { margin: 4px 10px 8px; padding: 9px 12px; border-radius: 10px; display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); background: var(--bg); }
+.newchat:hover { background: var(--side-hover); }
+.search { margin: 0 10px 8px; padding: 7px 10px; border-radius: 9px; border: 1px solid transparent; background: var(--side-hover); outline: none; width: calc(100% - 20px); font-size: 14px; }
+#list { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
+.group { font-size: 12px; color: var(--muted); padding: 12px 8px 4px; font-weight: 600; }
+.item { display: flex; align-items: center; border-radius: 9px; padding: 7px 8px; cursor: pointer; font-size: 14px; gap: 4px; }
+.item:hover, .item.active { background: var(--side-hover); }
+.item .t { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .acts { display: none; }
+.item:hover .acts, .item.active .acts { display: flex; }
+.item .acts button { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: var(--muted); }
+.item .acts button:hover { color: var(--text); background: var(--bg); }
+.item .acts .icon { width: 15px; height: 15px; }
+.side-foot { border-top: 1px solid var(--line); padding: 10px; font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.side-foot .dot { width: 8px; height: 8px; border-radius: 50%; background: #9a9aa5; flex: none; }
+.side-foot .dot.on { background: #2fbf71; }
+.side-foot .m { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+#main { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
+header { height: 52px; display: flex; align-items: center; gap: 8px; padding: 0 12px; flex: none; }
+header .title { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header .model { color: var(--muted); font-size: 13px; }
+#scroll { flex: 1; overflow-y: auto; }
+#thread { max-width: 780px; margin: 0 auto; padding: 8px 24px 40px; }
+
+/* empty state */
+#empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; }
+#empty h2 { font-size: 28px; font-weight: 600; margin: 0 0 26px; text-align: center; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; max-width: 720px; }
+.chip { border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; font-size: 14px; color: var(--muted); }
+.chip:hover { background: var(--side-hover); color: var(--text); }
+
+/* messages */
+.msg { margin: 22px 0; }
+.msg.user { display: flex; flex-direction: column; align-items: flex-end; }
+.msg.user .body { background: var(--bubble); padding: 10px 16px; border-radius: 18px; max-width: 85%; white-space: pre-wrap; word-wrap: break-word; }
+.msg .files { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; margin-bottom: 6px; }
+.msg .files img { max-width: 220px; max-height: 160px; border-radius: 10px; }
+.filechip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 10px; padding: 5px 9px; font-size: 13px; background: var(--bg); }
+.msg.assistant .body { word-wrap: break-word; }
+.body p { margin: 0 0 12px; } .body p:last-child { margin-bottom: 0; }
+.body h1, .body h2, .body h3, .body h4 { margin: 20px 0 8px; line-height: 1.3; }
+.body h1 { font-size: 22px; } .body h2 { font-size: 19px; } .body h3 { font-size: 17px; } .body h4 { font-size: 15px; }
+.body ul, .body ol { margin: 0 0 12px; padding-left: 26px; } .body li { margin: 3px 0; }
+.body blockquote { margin: 0 0 12px; padding: 2px 14px; border-left: 3px solid var(--line); color: var(--muted); }
+.body a { color: var(--accent); }
+.body hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
+.body table { border-collapse: collapse; margin: 0 0 12px; display: block; overflow-x: auto; font-size: 14px; }
+.body th, .body td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; }
+.body th { background: var(--code-head); }
+.body code { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--code-bg); padding: 1px 5px; border-radius: 5px; }
+.codeblock { margin: 0 0 14px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+.codeblock .head { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; background: var(--code-head); font-size: 12px; color: var(--muted); }
+.codeblock .head button { font-size: 12px; color: var(--muted); display: flex; gap: 5px; align-items: center; }
+.codeblock .head button:hover { color: var(--text); }
+.codeblock pre { margin: 0; padding: 12px 14px; background: var(--code-bg); overflow-x: auto; }
+.codeblock pre code { background: none; padding: 0; white-space: pre; }
+.tok-k { color: #c678dd; } .tok-s { color: #50a14f; } .tok-c { color: #8a8a95; font-style: italic; } .tok-n { color: #d19a66; }
+:root[data-theme=dark] .tok-s, :root:not([data-theme=light]) .tok-s { color: #98c379; }
+details.think { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+details.think summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; user-select: none; }
+details.think summary::-webkit-details-marker { display: none; }
+details.think .tbody { border-left: 2px solid var(--line); padding: 4px 0 4px 14px; margin-top: 8px; white-space: pre-wrap; }
+.pulse { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text); animation: pulse 1s infinite; vertical-align: middle; }
+@keyframes pulse { 0%,100% { opacity: .25 } 50% { opacity: 1 } }
+.tools { display: flex; gap: 2px; margin-top: 6px; color: var(--muted); align-items: center; font-size: 12px; opacity: 0; transition: opacity .15s; }
+.msg:hover .tools, .msg:last-child .tools { opacity: 1; }
+.tools button { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); }
+.tools button:hover { background: var(--side-hover); color: var(--text); }
+.tools .icon { width: 16px; height: 16px; }
+.tools .stat { margin-left: 6px; }
+.error { color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); padding: 8px 12px; border-radius: 10px; font-size: 14px; margin-top: 8px; }
+
+/* composer */
+.composer-wrap { padding: 0 24px 18px; flex: none; }
+.composer-wrap.center { width: 100%; max-width: 780px; padding: 0; }
+.composer { max-width: 780px; margin: 0 auto; background: var(--composer); border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); padding: 10px 10px 10px 14px; }
+.composer.drag { border-color: var(--accent); }
+.composer textarea { width: 100%; border: 0; outline: none; resize: none; background: transparent; max-height: 240px; min-height: 26px; padding: 4px 4px 2px; }
+.composer .row { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.composer .row .grow { flex: 1; }
+.composer .attached { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.composer .attached .filechip img { width: 28px; height: 28px; object-fit: cover; border-radius: 5px; }
+.composer .attached .filechip button { color: var(--muted); }
+.send { width: 36px; height: 36px; border-radius: 50%; background: var(--text); color: var(--bg); display: grid; place-items: center; }
+.send:disabled { opacity: .3; cursor: default; }
+.send .icon { stroke-width: 2.5; }
+.hint { text-align: center; font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+/* modal */
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: grid; place-items: center; z-index: 40; }
+.modal .box { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 22px; width: min(520px, 92vw); box-shadow: var(--shadow); }
+.modal h3 { margin: 0 0 14px; }
+.modal label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
+.modal textarea, .modal select { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; background: var(--composer); outline: none; }
+.modal textarea { min-height: 110px; resize: vertical; }
+.modal .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.btn { padding: 8px 16px; border-radius: 10px; border: 1px solid var(--line); }
+.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+
+@media (max-width: 760px) {
+  #side { position: absolute; z-index: 30; height: 100%; box-shadow: var(--shadow); }
+  #app:not(.collapsed) #main::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.3); z-index: 20; }
+  #thread { padding: 8px 14px 30px; } .composer-wrap { padding: 0 10px 10px; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-new" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="i-side" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M21 12a9 9 0 11-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M17 3a2.8 2.8 0 014 4L7.5 20.5 2 22l1.5-5.5z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l2.4 6.1L21 12l-6.6 2.9L12 21l-2.4-6.1L3 12l6.6-2.9z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6"/></symbol>
+</svg>
+
+<div id="login" class="hidden">
+  <div class="card">
+    <div class="logo"><svg viewBox="0 0 24 24"><path d="M12 3l2.4 6.1L21 12l-6.6 2.9L12 21l-2.4-6.1L3 12l6.6-2.9z"/></svg></div>
+    <h1 data-t="welcome"></h1>
+    <p data-t="askCode"></p>
+    <input id="code" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX">
+    <button class="go" id="codeGo" data-t="enter"></button>
+    <div class="err" id="codeErr"></div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <aside id="side">
+    <div class="side-top">
+      <div class="brand"><span class="logo"><svg viewBox="0 0 24 24"><path d="M12 3l2.4 6.1L21 12l-6.6 2.9L12 21l-2.4-6.1L3 12l6.6-2.9z"/></svg></span>MacAIMagic</div>
+      <button class="iconbtn" id="hideSide" data-tip="hideSide"><svg class="icon"><use href="#i-side"/></svg></button>
+    </div>
+    <button class="newchat" id="newChat"><svg class="icon"><use href="#i-new"/></svg><span data-t="newChat"></span></button>
+    <input class="search" id="search" data-ph="search">
+    <div id="list"></div>
+    <div class="side-foot">
+      <span class="dot" id="dot"></span><span class="m" id="modelName"></span>
+      <button class="iconbtn" id="openSettings" data-tip="settings"><svg class="icon"><use href="#i-gear"/></svg></button>
+    </div>
+  </aside>
+  <main id="main">
+    <header>
+      <button class="iconbtn hidden" id="showSide" data-tip="showSide"><svg class="icon"><use href="#i-side"/></svg></button>
+      <button class="iconbtn hidden" id="newChat2" data-tip="newChat"><svg class="icon"><use href="#i-new"/></svg></button>
+      <span class="title" id="title"></span>
+    </header>
+    <div id="empty">
+      <h2 id="greet"></h2>
+      <div class="composer-wrap center" id="composerHome">
+<div class="composer" id="composer">
+  <div class="attached" id="attached"></div>
+  <textarea id="input" rows="1"></textarea>
+  <div class="row">
+    <button class="iconbtn" id="attach" data-tip="attach"><svg class="icon"><use href="#i-clip"/></svg></button>
+    <input type="file" id="fileInput" multiple class="hidden">
+    <span class="grow"></span>
+    <button class="send" id="send"><svg class="icon"><use href="#i-send"/></svg></button>
+  </div>
+</div>
+      </div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div id="scroll" class="hidden"><div id="thread"></div></div>
+    <div class="composer-wrap hidden" id="composerBottom"><div class="hint" data-t="hint"></div></div>
+  </main>
+</div>
+
+<div class="modal hidden" id="settings">
+  <div class="box">
+    <h3 data-t="settings"></h3>
+    <label data-t="instructions"></label>
+    <textarea id="instr" data-ph="instrPh"></textarea>
+    <label data-t="theme"></label>
+    <select id="theme"><option value="" data-t="themeAuto"></option><option value="light" data-t="themeLight"></option><option value="dark" data-t="themeDark"></option></select>
+    <div class="btns">
+      <button class="btn" id="logout" data-t="logout" style="margin-right:auto"></button>
+      <button class="btn" id="closeSettings" data-t="cancel"></button>
+      <button class="btn primary" id="saveSettings" data-t="save"></button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const NL = (navigator.language || "nl").toLowerCase().startsWith("nl");
+const T = NL ? {
+  welcome: "Welkom bij MacAIMagic", askCode: "Vul de toegangscode in die je van de eigenaar van de Mac kreeg.", enter: "Verder",
+  wrongCode: "Deze code klopt niet.", tooMany: "Te vaak een verkeerde code. Probeer het over 10 minuten opnieuw.", noServer: "De Mac is niet bereikbaar. Staat MacAIMagic aan, met Delen aan?",
+  newChat: "Nieuw gesprek", search: "Zoek in gesprekken", hideSide: "Zijbalk verbergen", showSide: "Zijbalk tonen", settings: "Instellingen",
+  attach: "Bestand toevoegen", placeholder: "Stel een vraag…", hint: "Het model draait op een Mac in je eigen netwerk. Controleer belangrijke antwoorden.",
+  greet: ["Waar kan ik je mee helpen?", "Waar zullen we aan werken?", "Wat wil je weten?"],
+  chips: ["Vat deze tekst samen", "Schrijf een nette e-mail", "Leg deze code uit", "Bedenk ideeën voor"],
+  today: "Vandaag", yesterday: "Gisteren", week: "Afgelopen week", older: "Eerder",
+  copy: "Kopieer", copied: "Gekopieerd", regen: "Opnieuw", edit: "Bewerk", rename: "Hernoem", del: "Verwijder", delAsk: "Dit gesprek verwijderen?",
+  thinking: "Denkt na…", thought: s => `Nagedacht${s ? ` (${s} s)` : ""}`, stopped: "Gestopt.", waiting: "Even wachten: het model is bezig met een ander gesprek of laadt…",
+  online: "klaar", offline: "laadt bij je vraag", instructions: "Eigen instructies (voor elk gesprek)", instrPh: "Bijvoorbeeld: antwoord kort, in het Nederlands, en noem me Sam.",
+  theme: "Weergave", themeAuto: "Zoals het systeem", themeLight: "Licht", themeDark: "Donker", logout: "Afmelden", cancel: "Annuleer", save: "Bewaar",
+  tooBig: n => `${n} is te groot (max. 2 MB tekst of 10 MB afbeelding).`, noVision: "Dit model kan geen afbeeldingen lezen.",
+  sys: d => `Je bent een behulpzame assistent die draait op MacAIMagic. Vandaag is het ${d}. Antwoord in de taal van de gebruiker. Gebruik Markdown waar dat helpt.`,
+  untitled: "Nieuw gesprek"
+} : {
+  welcome: "Welcome to MacAIMagic", askCode: "Enter the access code you got from the Mac's owner.", enter: "Continue",
+  wrongCode: "That code is not right.", tooMany: "Too many wrong codes. Try again in 10 minutes.", noServer: "The Mac cannot be reached. Is MacAIMagic running, with Sharing on?",
+  newChat: "New chat", search: "Search chats", hideSide: "Hide sidebar", showSide: "Show sidebar", settings: "Settings",
+  attach: "Add a file", placeholder: "Ask anything…", hint: "The model runs on a Mac in your own network. Check important answers.",
+  greet: ["How can I help you?", "What shall we work on?", "What would you like to know?"],
+  chips: ["Summarize this text", "Write a polite email", "Explain this code", "Brainstorm ideas for"],
+  today: "Today", yesterday: "Yesterday", week: "Previous 7 days", older: "Older",
+  copy: "Copy", copied: "Copied", regen: "Regenerate", edit: "Edit", rename: "Rename", del: "Delete", delAsk: "Delete this chat?",
+  thinking: "Thinking…", thought: s => `Thought${s ? ` for ${s} s` : ""}`, stopped: "Stopped.", waiting: "One moment: the model is busy with another chat or loading…",
+  online: "ready", offline: "loads on your question", instructions: "Custom instructions (for every chat)", instrPh: "For example: answer briefly and call me Sam.",
+  theme: "Appearance", themeAuto: "System", themeLight: "Light", themeDark: "Dark", logout: "Sign out", cancel: "Cancel", save: "Save",
+  tooBig: n => `${n} is too large (max. 2 MB of text or a 10 MB image).`, noVision: "This model cannot read images.",
+  sys: d => `You are a helpful assistant running on MacAIMagic. Today is ${d}. Answer in the user's language. Use Markdown where it helps.`,
+  untitled: "New chat"
+};
+document.documentElement.lang = NL ? "nl" : "en";
+document.querySelectorAll("[data-t]").forEach(e => e.textContent = T[e.dataset.t]);
+document.querySelectorAll("[data-ph]").forEach(e => e.placeholder = T[e.dataset.ph]);
+document.querySelectorAll("[data-tip]").forEach(e => e.title = T[e.dataset.tip]);
+
+const $ = id => document.getElementById(id);
+const store = {
+  get code() { return localStorage.getItem("mam.code") || ""; }, set code(v) { localStorage.setItem("mam.code", v); },
+  get chats() { try { return JSON.parse(localStorage.getItem("mam.chats") || "[]"); } catch { return []; } },
+  set chats(v) { try { localStorage.setItem("mam.chats", JSON.stringify(v)); } catch (e) { console.warn(e); } },
+  get instr() { return localStorage.getItem("mam.instr") || ""; }, set instr(v) { localStorage.setItem("mam.instr", v); },
+  get theme() { return localStorage.getItem("mam.theme") || ""; }, set theme(v) { localStorage.setItem("mam.theme", v); },
+};
+let chats = store.chats, current = null, info = {}, busy = null, attachments = [];
+const save = () => { store.chats = chats; };
+const applyTheme = () => { const t = store.theme; if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
+applyTheme();
+
+function api(path, opts = {}) {
+  return fetch(path, { ...opts, headers: { "Content-Type": "application/json", "Authorization": "Bearer " + store.code, ...(opts.headers || {}) } });
+}
+
+/* ---------- login ---------- */
+async function checkCode() {
+  try {
+    const r = await api("/api/info");
+    if (r.status === 401) return "wrong";
+    if (r.status === 429) return "many";
+    if (!r.ok) return "down";
+    info = await r.json();
+    return "ok";
+  } catch { return "down"; }
+}
+async function boot() {
+  const state = store.code ? await checkCode() : "wrong";
+  if (state === "ok") return showApp();
+  $("login").classList.remove("hidden");
+  if (store.code) $("codeErr").textContent = state === "down" ? T.noServer : state === "many" ? T.tooMany : "";
+  $("code").focus();
+}
+$("codeGo").onclick = async () => {
+  store.code = $("code").value.trim().toUpperCase();
+  const state = await checkCode();
+  if (state === "ok") { $("login").classList.add("hidden"); showApp(); }
+  else $("codeErr").textContent = state === "wrong" ? T.wrongCode : state === "many" ? T.tooMany : T.noServer;
+};
+$("code").onkeydown = e => { if (e.key === "Enter") $("codeGo").click(); };
+
+function showApp() {
+  $("app").classList.remove("hidden");
+  if (innerWidth < 760) $("app").classList.add("collapsed");
+  syncSide();
+  updateInfo();
+  setInterval(async () => { if (await checkCode() === "ok") updateInfo(); }, 15000);
+  renderList(); openChat(null);
+}
+function updateInfo() {
+  $("modelName").textContent = (info.model || "—") + " · " + (info.running ? T.online : T.offline);
+  $("modelName").title = info.name ? `${info.name} · MacAIMagic ${info.version || ""}` : "";
+  $("dot").classList.toggle("on", !!info.running);
+}
+
+/* ---------- sidebar ---------- */
+function syncSide() {
+  const collapsed = $("app").classList.contains("collapsed");
+  $("showSide").classList.toggle("hidden", !collapsed);
+  $("newChat2").classList.toggle("hidden", !collapsed);
+}
+$("hideSide").onclick = () => { $("app").classList.add("collapsed"); syncSide(); };
+$("showSide").onclick = () => { $("app").classList.remove("collapsed"); syncSide(); };
+$("main").addEventListener("click", e => { if (innerWidth < 760 && !$("app").classList.contains("collapsed") && !$("side").contains(e.target)) { $("app").classList.add("collapsed"); syncSide(); } }, true);
+$("newChat").onclick = $("newChat2").onclick = () => { openChat(null); if (innerWidth < 760) { $("app").classList.add("collapsed"); syncSide(); } };
+$("search").oninput = renderList;
+
+function renderList() {
+  const q = $("search").value.trim().toLowerCase();
+  const list = $("list"); list.innerHTML = "";
+  const now = new Date(), day = 864e5, start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const groups = [[T.today, c => c.updated >= start], [T.yesterday, c => c.updated >= start - day], [T.week, c => c.updated >= start - 7 * day], [T.older, () => true]];
+  const shown = chats.filter(c => !q || c.title.toLowerCase().includes(q) || c.messages.some(m => (m.content || "").toLowerCase().includes(q)))
+                     .sort((a, b) => b.updated - a.updated);
+  const used = new Set();
+  for (const [name, test] of groups) {
+    const these = shown.filter(c => !used.has(c.id) && test(c));
+    if (!these.length) continue;
+    these.forEach(c => used.add(c.id));
+    const g = document.createElement("div"); g.className = "group"; g.textContent = name; list.appendChild(g);
+    for (const c of these) {
+      const el = document.createElement("div");
+      el.className = "item" + (current && current.id === c.id ? " active" : "");
+      el.innerHTML = `<span class="t"></span><span class="acts"><button title="${T.rename}"><svg class="icon"><use href="#i-edit"/></svg></button><button title="${T.del}"><svg class="icon"><use href="#i-trash"/></svg></button></span>`;
+      el.querySelector(".t").textContent = c.title || T.untitled;
+      el.onclick = () => { openChat(c.id); if (innerWidth < 760) { $("app").classList.add("collapsed"); syncSide(); } };
+      const [ren, del] = el.querySelectorAll("button");
+      ren.onclick = e => { e.stopPropagation(); const t = prompt(T.rename, c.title); if (t && t.trim()) { c.title = t.trim(); save(); renderList(); if (current && current.id === c.id) $("title").textContent = c.title; } };
+      del.onclick = e => { e.stopPropagation(); if (!confirm(T.delAsk)) return; chats = chats.filter(x => x.id !== c.id); save(); if (current && current.id === c.id) openChat(null); renderList(); };
+      list.appendChild(el);
+    }
+  }
+}
+
+/* ---------- chat view ---------- */
+function openChat(id) {
+  if (busy) busy.abort();
+  current = id ? chats.find(c => c.id === id) : null;
+  const empty = !current || !current.messages.length;
+  $("empty").classList.toggle("hidden", !empty);
+  $("scroll").classList.toggle("hidden", empty);
+  $("composerBottom").classList.toggle("hidden", empty);
+  (empty ? $("composerHome") : $("composerBottom")).prepend($("composer"));
+  $("title").textContent = current ? current.title : "";
+  if (empty) {
+    $("greet").textContent = T.greet[Math.floor(Math.random() * T.greet.length)];
+    $("chips").innerHTML = "";
+    for (const c of T.chips) { const b = document.createElement("button"); b.className = "chip"; b.textContent = c; b.onclick = () => { $("input").value = c + (c.endsWith("voor") || c.endsWith("for") ? " " : ":\n\n"); grow(); $("input").focus(); }; $("chips").appendChild(b); }
+  }
+  renderThread(); renderList(); $("input").focus();
+}
+function renderThread() {
+  const th = $("thread"); th.innerHTML = "";
+  if (!current) return;
+  current.messages.forEach((m, i) => th.appendChild(renderMessage(m, i)));
+  scrollDown(true);
+}
+function scrollDown(force) {
+  const s = $("scroll");
+  if (force || s.scrollHeight - s.scrollTop - s.clientHeight < 120) s.scrollTop = s.scrollHeight;
+}
+function renderMessage(m, i) {
+  const el = document.createElement("div");
+  el.className = "msg " + m.role;
+  if (m.role === "user") {
+    if (m.files && m.files.length) {
+      const f = document.createElement("div"); f.className = "files";
+      for (const a of m.files) {
+        if (a.image) { const img = document.createElement("img"); img.src = a.image; f.appendChild(img); }
+        else { const s = document.createElement("span"); s.className = "filechip"; s.innerHTML = `<svg class="icon"><use href="#i-file"/></svg>`; s.append(a.name); f.appendChild(s); }
+      }
+      el.appendChild(f);
+    }
+    const b = document.createElement("div"); b.className = "body"; b.textContent = m.content; el.appendChild(b);
+    el.appendChild(tools([["i-copy", T.copy, btn => copy(m.content, btn)], ["i-edit", T.edit, () => editFrom(i)]]));
+  } else {
+    const b = document.createElement("div"); b.className = "body"; el.appendChild(b);
+    fillAssistant(b, m);
+    const t = [["i-copy", T.copy, btn => copy(m.content, btn)]];
+    if (i === current.messages.length - 1) t.push(["i-redo", T.regen, () => regenerate()]);
+    const bar = tools(t);
+    if (m.stats) { const s = document.createElement("span"); s.className = "stat"; s.textContent = m.stats; bar.appendChild(s); }
+    el.appendChild(bar);
+    if (m.error) { const e = document.createElement("div"); e.className = "error"; e.textContent = m.error; el.appendChild(e); }
+  }
+  return el;
+}
+function fillAssistant(b, m, live) {
+  b.innerHTML = "";
+  if (m.reasoning) {
+    const d = document.createElement("details"); d.className = "think";
+    if (live && !m.content) d.open = true;
+    d.innerHTML = `<summary><svg class="icon"><use href="#i-spark"/></svg><span></span></summary><div class="tbody"></div>`;
+    d.querySelector("span").textContent = live && !m.content ? T.thinking : T.thought(m.thinkSeconds);
+    d.querySelector(".tbody").textContent = m.reasoning;
+    b.appendChild(d);
+  }
+  const c = document.createElement("div");
+  c.innerHTML = markdown(m.content || "");
+  if (live && !m.content && !m.reasoning) c.innerHTML = `<span class="pulse"></span>${m.waiting ? ` <span style="color:var(--muted);font-size:14px">${T.waiting}</span>` : ""}`;
+  else if (live) c.insertAdjacentHTML("beforeend", ` <span class="pulse"></span>`);
+  b.appendChild(c);
+  b.querySelectorAll(".codeblock .head button").forEach(btn => btn.onclick = () => copy(btn.closest(".codeblock").querySelector("code").textContent, btn));
+}
+function tools(list) {
+  const bar = document.createElement("div"); bar.className = "tools";
+  for (const [icon, title, fn] of list) {
+    const b = document.createElement("button"); b.title = title; b.innerHTML = `<svg class="icon"><use href="#${icon}"/></svg>`;
+    b.onclick = () => fn(b); bar.appendChild(b);
+  }
+  return bar;
+}
+async function copy(text, btn) {
+  try { await navigator.clipboard.writeText(text); }
+  catch { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+  if (btn) { const old = btn.innerHTML; btn.innerHTML = btn.closest(".codeblock") ? `<svg class="icon"><use href="#i-check"/></svg>${T.copied}` : `<svg class="icon"><use href="#i-check"/></svg>`; setTimeout(() => btn.innerHTML = old, 1400); }
+}
+
+/* ---------- markdown ---------- */
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function inline(s) {
+  const codes = [];
+  s = s.replace(/`([^`\n]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
+  s = esc(s);
+  s = s.replace(/!\[([^\]]*)\]\((https?:[^)\s]+)\)/g, '<img alt="$1" src="$2" style="max-width:100%">')
+       .replace(/\[([^\]]+)\]\((https?:[^)\s]+|mailto:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+       .replace(/(^|[\s(])(https?:\/\/[^\s<)]+[^\s<).,;:!?])/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>')
+       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/__([^_]+)__/g, "<strong>$1</strong>")
+       .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>").replace(/(^|[^_\w])_([^_\n]+)_(?!\w)/g, "$1<em>$2</em>")
+       .replace(/~~([^~]+)~~/g, "<del>$1</del>");
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[+i])}</code>`);
+}
+const KW = /\b(function|return|if|else|for|while|do|switch|case|break|continue|const|let|var|class|struct|enum|import|from|export|def|lambda|async|await|try|catch|except|finally|throw|raise|new|this|self|true|false|null|nil|None|True|False|public|private|static|void|int|string|bool|func|guard|in|of|with|as|is|not|and|or|fn|pub|impl|use|mod|match|package|interface|type|extends|implements|yield|elif|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|JOIN|ORDER|BY|GROUP)\b/g;
+function highlight(code) {
+  const out = []; let i = 0;
+  const re = /(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`|\b\d+(?:\.\d+)?\b)/g;
+  let m;
+  while ((m = re.exec(code))) {
+    out.push(esc(code.slice(i, m.index)).replace(KW, '<span class="tok-k">$1</span>'));
+    const t = m[0], cls = /^(\/\/|#|\/\*)/.test(t) ? "c" : /^\d/.test(t) ? "n" : "s";
+    out.push(`<span class="tok-${cls}">${esc(t)}</span>`); i = m.index + t.length;
+  }
+  out.push(esc(code.slice(i)).replace(KW, '<span class="tok-k">$1</span>'));
+  return out.join("");
+}
+function markdown(src) {
+  const lines = src.replace(/\r/g, "").split("\n"); let html = "", i = 0;
+  const para = [];
+  const flush = () => { if (para.length) { html += `<p>${para.map(inline).join("<br>")}</p>`; para.length = 0; } };
+  while (i < lines.length) {
+    const l = lines[i];
+    let m;
+    if ((m = l.match(/^\s*(```+|~~~+)\s*([\w+#.-]*)/))) {
+      flush(); const fence = m[1], lang = m[2] || ""; const body = []; i++;
+      while (i < lines.length && !lines[i].trim().startsWith(fence)) body.push(lines[i++]);
+      i++;
+      html += `<div class="codeblock"><div class="head"><span>${esc(lang || "code")}</span><button><svg class="icon"><use href="#i-copy"/></svg>${T.copy}</button></div><pre><code>${highlight(body.join("\n"))}</code></pre></div>`;
+      continue;
+    }
+    if (!l.trim()) { flush(); i++; continue; }
+    if ((m = l.match(/^(#{1,6})\s+(.*)$/))) { flush(); const n = Math.min(m[1].length, 4); html += `<h${n}>${inline(m[2])}</h${n}>`; i++; continue; }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { flush(); html += "<hr>"; i++; continue; }
+    if (/^\s*>/.test(l)) { flush(); const q = []; while (i < lines.length && /^\s*>/.test(lines[i])) q.push(lines[i++].replace(/^\s*>\s?/, "")); html += `<blockquote>${markdown(q.join("\n"))}</blockquote>`; continue; }
+    if (/^\s*\|.*\|\s*$/.test(l) && i + 1 < lines.length && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(lines[i + 1])) {
+      flush(); const cells = r => r.trim().replace(/^\||\|$/g, "").split("|").map(c => inline(c.trim()));
+      html += "<table><thead><tr>" + cells(l).map(c => `<th>${c}</th>`).join("") + "</tr></thead><tbody>"; i += 2;
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) html += "<tr>" + cells(lines[i++]).map(c => `<td>${c}</td>`).join("") + "</tr>";
+      html += "</tbody></table>"; continue;
+    }
+    if (/^\s*([-*+]|\d+[.)])\s+/.test(l)) { flush(); const r = list(lines, i); html += r.html; i = r.next; continue; }
+    para.push(l); i++;
+  }
+  flush();
+  return html;
+}
+function list(lines, i) {
+  const indent = lines[i].match(/^\s*/)[0].length, ordered = /^\s*\d+[.)]/.test(lines[i]);
+  let html = ordered ? "<ol>" : "<ul>", item = null;
+  const close = () => { if (item !== null) { html += `<li>${item}</li>`; item = null; } };
+  while (i < lines.length) {
+    const l = lines[i]; if (!l.trim()) { if (i + 1 < lines.length && /^\s*([-*+]|\d+[.)])\s+/.test(lines[i + 1])) { i++; continue; } break; }
+    const ind = l.match(/^\s*/)[0].length, m = l.match(/^\s*([-*+]|\d+[.)])\s+(.*)$/);
+    if (m && ind === indent) { close(); item = inline(m[2].replace(/^\[ \]\s/, "☐ ").replace(/^\[x\]\s/i, "☑ ")); i++; }
+    else if (m && ind > indent) { const r = list(lines, i); item = (item || "") + r.html; i = r.next; }
+    else if (!m && ind > indent && item !== null) { item += "<br>" + inline(l.trim()); i++; }
+    else break;
+  }
+  close(); html += ordered ? "</ol>" : "</ul>";
+  return { html, next: i };
+}
+
+/* ---------- composer ---------- */
+const input = $("input");
+input.placeholder = T.placeholder;
+function grow() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 240) + "px"; updateSend(); }
+input.oninput = grow;
+input.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) send(); } };
+function updateSend() {
+  const b = $("send");
+  b.innerHTML = `<svg class="icon"><use href="#${busy ? "i-stop" : "i-send"}"/></svg>`;
+  b.disabled = !busy && !input.value.trim() && !attachments.length;
+}
+$("send").onclick = () => busy ? busy.abort() : send();
+$("attach").onclick = () => $("fileInput").click();
+$("fileInput").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
+const comp = $("composer");
+comp.ondragover = e => { e.preventDefault(); comp.classList.add("drag"); };
+comp.ondragleave = () => comp.classList.remove("drag");
+comp.ondrop = e => { e.preventDefault(); comp.classList.remove("drag"); addFiles(e.dataTransfer.files); };
+input.onpaste = e => { const f = [...(e.clipboardData.files || [])]; if (f.length) { e.preventDefault(); addFiles(f); } };
+async function addFiles(files) {
+  for (const f of files) {
+    if (f.type.startsWith("image/")) {
+      if (!info.vision) { alert(T.noVision); continue; }
+      if (f.size > 10e6) { alert(T.tooBig(f.name)); continue; }
+      attachments.push({ name: f.name, image: await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }) });
+    } else {
+      if (f.size > 2e6) { alert(T.tooBig(f.name)); continue; }
+      attachments.push({ name: f.name, text: await f.text() });
+    }
+  }
+  renderAttached(); updateSend();
+}
+function renderAttached() {
+  const a = $("attached"); a.innerHTML = "";
+  attachments.forEach((f, i) => {
+    const s = document.createElement("span"); s.className = "filechip";
+    s.innerHTML = f.image ? `<img src="${f.image}">` : `<svg class="icon"><use href="#i-file"/></svg>`;
+    s.append(f.name);
+    const x = document.createElement("button"); x.innerHTML = `<svg class="icon" style="width:14px;height:14px"><use href="#i-x"/></svg>`;
+    x.onclick = () => { attachments.splice(i, 1); renderAttached(); updateSend(); };
+    s.appendChild(x); a.appendChild(s);
+  });
+}
+
+/* ---------- talking to the model ---------- */
+function send() {
+  const text = input.value.trim();
+  if (!text && !attachments.length) return;
+  if (!current) {
+    current = { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), title: (text || attachments[0].name).slice(0, 60), messages: [], updated: Date.now() };
+    chats.unshift(current);
+  }
+  current.messages.push({ role: "user", content: text, files: attachments.map(a => ({ name: a.name, image: a.image, text: a.text })) });
+  input.value = ""; attachments = []; renderAttached(); grow();
+  openChatKeep(); answer();
+}
+function openChatKeep() { const id = current.id; openChat(id); }
+function editFrom(i) {
+  if (busy) return;
+  const m = current.messages[i];
+  input.value = m.content; attachments = (m.files || []).slice(); renderAttached(); grow();
+  current.messages = current.messages.slice(0, i); save();
+  if (!current.messages.length) { chats = chats.filter(c => c.id !== current.id); save(); openChat(null); }
+  else openChatKeep();
+  input.focus();
+}
+function regenerate() {
+  if (busy) return;
+  if (current.messages.at(-1).role === "assistant") current.messages.pop();
+  openChatKeep(); answer();
+}
+function apiMessages() {
+  const date = new Date().toLocaleDateString(NL ? "nl-NL" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const out = [{ role: "system", content: T.sys(date) + (store.instr ? "\n\n" + store.instr : "") }];
+  for (const m of current.messages) {
+    if (m.role === "assistant") { if (m.content) out.push({ role: "assistant", content: m.content }); continue; }
+    const texts = (m.files || []).filter(f => f.text != null).map(f => `--- ${f.name} ---\n${f.text}`);
+    const body = [m.content, ...texts].filter(Boolean).join("\n\n");
+    const images = (m.files || []).filter(f => f.image);
+    out.push({ role: "user", content: images.length ? [{ type: "text", text: body || " " }, ...images.map(f => ({ type: "image_url", image_url: { url: f.image } }))] : body });
+  }
+  return out;
+}
+async function answer() {
+  const chat = current;
+  const reply = { role: "assistant", content: "", reasoning: "", waiting: false };
+  chat.messages.push(reply); chat.updated = Date.now(); save();
+  const th = $("thread");
+  const el = renderMessage(reply, chat.messages.length - 1); th.appendChild(el);
+  const body = el.querySelector(".body");
+  scrollDown(true);
+  const ctrl = new AbortController(); busy = ctrl; updateSend();
+  const waitTimer = setTimeout(() => { reply.waiting = true; if (current === chat) fillAssistant(body, reply, true); }, 2500);
+  let thinkStart = 0, tokens = 0, timings = null; const t0 = performance.now();
+  let raw = "";
+  const paint = () => { if (current === chat) { fillAssistant(body, reply, true); scrollDown(); } };
+  let pending = false; const schedule = () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; paint(); }); } };
+  try {
+    const r = await api("/v1/chat/completions", { method: "POST", signal: ctrl.signal,
+      body: JSON.stringify({ model: info.modelID || "default", messages: apiMessages(), stream: true, timings_per_token: false }) });
+    if (!r.ok) { let msg = `HTTP ${r.status}`; try { const j = await r.json(); msg = j.error?.message || msg; } catch {} throw new Error(msg); }
+    const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = "";
+    while (true) {
+      const { value, done } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
+        if (!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim(); if (data === "[DONE]") continue;
+        let j; try { j = JSON.parse(data); } catch { continue; }
+        if (j.timings) timings = j.timings;
+        const d = j.choices?.[0]?.delta || {};
+        if (d.reasoning_content) { if (!thinkStart) thinkStart = performance.now(); reply.reasoning += d.reasoning_content; tokens++; }
+        if (d.content) {
+          if (thinkStart && !reply.thinkSeconds && reply.reasoning) reply.thinkSeconds = Math.round((performance.now() - thinkStart) / 1000);
+          raw += d.content; tokens++;
+          // a template that writes its thinking inside the answer: <think>…</think>
+          const m = raw.match(/^\s*<think>([\s\S]*?)(<\/think>|$)([\s\S]*)$/);
+          if (m) { reply.reasoning = m[1]; reply.content = m[3]; if (!thinkStart) thinkStart = performance.now(); if (m[2] && !reply.thinkSeconds) reply.thinkSeconds = Math.round((performance.now() - thinkStart) / 1000); }
+          else reply.content = raw;
+        }
+        if (d.reasoning_content || d.content) { clearTimeout(waitTimer); reply.waiting = false; schedule(); }
+      }
+    }
+  } catch (e) {
+    if (e.name === "AbortError") reply.error = T.stopped;
+    else reply.error = String(e.message || e);
+  } finally {
+    clearTimeout(waitTimer);
+    delete reply.waiting;
+    if (thinkStart && !reply.thinkSeconds && reply.reasoning) reply.thinkSeconds = Math.round((performance.now() - thinkStart) / 1000);
+    if (timings && timings.predicted_per_second) reply.stats = `${Math.round(timings.predicted_per_second)} tok/s`;
+    else if (tokens > 4) reply.stats = `${Math.round(tokens / ((performance.now() - t0) / 1000))} tok/s`;
+    if (reply.error === T.stopped && !reply.content) reply.content = "";
+    busy = null; chat.updated = Date.now(); save(); updateSend();
+    if (current === chat) { renderThread(); }
+    renderList();
+  }
+}
+
+/* ---------- settings ---------- */
+$("openSettings").onclick = () => { $("instr").value = store.instr; $("theme").value = store.theme; $("settings").classList.remove("hidden"); };
+$("closeSettings").onclick = () => $("settings").classList.add("hidden");
+$("saveSettings").onclick = () => { store.instr = $("instr").value.trim(); store.theme = $("theme").value; applyTheme(); $("settings").classList.add("hidden"); };
+$("logout").onclick = () => { localStorage.removeItem("mam.code"); location.reload(); };
+$("settings").onclick = e => { if (e.target.id === "settings") $("settings").classList.add("hidden"); };
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") $("settings").classList.add("hidden");
+  if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "o") { e.preventDefault(); $("newChat").click(); }
+});
+
+grow();
+boot();
+</script>
+</body>
+</html>

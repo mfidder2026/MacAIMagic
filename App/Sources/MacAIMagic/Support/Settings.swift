@@ -27,6 +27,11 @@ final class Settings: ObservableObject {
     @AppStorage("host") var host = "127.0.0.1"
     @AppStorage("port") var port = 8080
     @AppStorage("apiKey") var apiKey = ""
+    /// Share the model on the local network (Instellingen → Delen): a chat page and /v1 for colleagues and VS Code.
+    @AppStorage("shareEnabled") var shareEnabled = false
+    @AppStorage("sharePort") var sharePort = 8090
+    /// The access code colleagues type once, and VS Code uses as its API key.
+    @AppStorage("shareCode") var shareCode = ""
     @AppStorage("contextSize") var contextSize = 65_536
     @AppStorage("vision") var vision = true
     /// The size chosen on the image page, "768x768"; empty: what suits this Mac.

@@ -8,11 +8,14 @@ enum AppLog {
     static var file: URL { Paths.appSupport.appendingPathComponent("app.log") }
 
     private static let queue = DispatchQueue(label: "MacAIMagic.AppLog")
+    static let underTests = NSClassFromString("XCTestCase") != nil
 
     static func error(_ area: String, _ text: String) { write("FOUT", area, text) }
     static func info(_ area: String, _ text: String) { write("info", area, text) }
 
     static func write(_ level: String, _ area: String, _ text: String, to url: URL? = nil) {
+        // the tests make engines fail on purpose: that is not the owner's log
+        if url == nil && underTests { return }
         let target = url ?? file
         let stamp = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withInternetDateTime])
         let line = "\(stamp) [\(level)] \(area): \(text.replacingOccurrences(of: "\n", with: "\n    "))\n"

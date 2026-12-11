@@ -22,6 +22,7 @@ final class AppState: ObservableObject {
     private(set) lazy var appControl = AppControl(app: self)
     /// The Studio: a director and agents that work side by side (StudioController.swift).
     private(set) lazy var studio = StudioController(app: self)
+    private(set) lazy var share = ShareServer(app: self)
     // Taken: the scheduled tasks and their runs (TaskRunner.swift)
     let tasks = TaskStore()
     /// The conversations of task runs that are going on, with their task.

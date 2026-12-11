@@ -1,0 +1,338 @@
+import Foundation
+import Network
+
+/// Shares the model on the local network (Instellingen → Delen): a chat page for colleagues at http://<mac>:8090 and an
+/// OpenAI-compatible /v1 for VS Code and other programs. The engine itself keeps listening on this Mac only; requests
+/// from the network come through here, with the access code, and take their turn with the app's own conversations.
+@MainActor
+final class ShareServer: ObservableObject {
+    /// The network's turn in the engine, the same for every colleague (one slot, saved like a conversation).
+    nonisolated static let owner = UUID(uuidString: "5EA2E000-0000-4000-8000-00000000D31E")!
+    /// What may be asked of the engine, and whether it writes (and so waits its turn).
+    nonisolated static let routes: [String: Bool] = ["/v1/chat/completions": true, "/v1/completions": true, "/v1/embeddings": true,
+                                         "/v1/models": false]
+
+    @Published private(set) var running = false
+    @Published private(set) var problem: String?
+    @Published private(set) var requests = 0
+    @Published private(set) var lastClient: String?
+
+    private weak var app: AppState?
+    private var listener: NWListener?
+    private var port: UInt16 = 0
+    private var failures: [String: [Date]] = [:]
+
+    init(app: AppState) { self.app = app }
+
+    /// Starts or stops the server as the settings say.
+    func apply() {
+        let s = Settings.shared
+        if s.shareEnabled && s.shareCode.isEmpty { s.shareCode = Self.newCode() }
+        let wanted = s.shareEnabled ? UInt16(clamping: s.sharePort) : 0
+        if wanted == port, (listener != nil) == s.shareEnabled { return }
+        stop()
+        guard s.shareEnabled else { return }
+        do {
+            let params = NWParameters.tcp
+            params.allowLocalEndpointReuse = true
+            guard let p = NWEndpoint.Port(rawValue: wanted) else { throw NSError(domain: "Share", code: 1) }
+            let l = try NWListener(using: params, on: p)
+            l.newConnectionHandler = { [weak self] conn in Task { @MainActor in self?.accept(conn) } }
+            l.stateUpdateHandler = { state in
+                Task { @MainActor [weak self] in
+                    switch state {
+                    case .ready: self?.running = true; self?.problem = nil
+                    case .failed(let e):
+                        self?.running = false
+                        self?.problem = L("Poort \(Int(wanted)) is niet vrij: \(e.localizedDescription)")
+                        AppLog.error("Delen", self?.problem ?? "")
+                    case .cancelled: self?.running = false
+                    default: break
+                    }
+                }
+            }
+            l.start(queue: .global())
+            listener = l
+            port = wanted
+            AppLog.info("Delen", "aan op poort \(wanted)")
+        } catch {
+            problem = L("Kon niet delen: \(error.localizedDescription)")
+            AppLog.error("Delen", problem ?? "")
+        }
+    }
+
+    func stop() {
+        if listener != nil { AppLog.info("Delen", "uit") }
+        listener?.cancel()
+        listener = nil
+        port = 0
+        running = false
+    }
+
+    /// 12 letters and digits that cannot be mixed up (no 0/O, 1/I/L), in groups of four.
+    nonisolated static func newCode() -> String {
+        let alphabet = Array("ABCDEFGHJKMNPQRSTUVWXYZ23456789")
+        var g = SystemRandomNumberGenerator()
+        let chars = (0..<12).map { _ in alphabet[Int.random(in: 0..<alphabet.count, using: &g)] }
+        return stride(from: 0, to: 12, by: 4).map { String(chars[$0..<$0 + 4]) }.joined(separator: "-")
+    }
+
+    /// The addresses colleagues can type: the Mac's name and its IPv4 addresses on the network.
+    nonisolated static func addresses(port: Int) -> [String] {
+        var out: [String] = []
+        let name = ProcessInfo.processInfo.hostName
+        if name.hasSuffix(".local") { out.append("http://\(name):\(port)") }
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0, let first = list else { return out }
+        defer { freeifaddrs(list) }
+        for p in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            let i = p.pointee
+            guard let sa = i.ifa_addr, sa.pointee.sa_family == UInt8(AF_INET),
+                  (i.ifa_flags & UInt32(IFF_UP)) != 0, (i.ifa_flags & UInt32(IFF_LOOPBACK)) == 0 else { continue }
+            let ifname = String(cString: i.ifa_name)
+            guard ifname.hasPrefix("en") || ifname.hasPrefix("bridge") else { continue }
+            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            if getnameinfo(sa, socklen_t(sa.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
+                let ip = String(cString: host)
+                if !ip.hasPrefix("169.254.") { out.append("http://\(ip):\(port)") }
+            }
+        }
+        return out
+    }
+
+    // MARK: - requests
+
+    private func accept(_ conn: NWConnection) {
+        let client: String
+        if case .hostPort(let h, _) = conn.endpoint { client = "\(h)".components(separatedBy: "%").first ?? "\(h)" } else { client = "?" }
+        conn.start(queue: .global())
+        Task.detached { [weak self] in
+            guard let request = await HTTPRequest.read(from: conn) else { conn.cancel(); return }
+            await self?.handle(request, on: conn, client: client)
+        }
+    }
+
+    private func handle(_ r: HTTPRequest, on conn: NWConnection, client: String) async {
+        let path = r.path.components(separatedBy: "?").first ?? r.path
+        if r.method == "OPTIONS" { await HTTPResponse.send(conn, status: 204, headers: HTTPResponse.cors, body: Data()); return }
+        if r.method == "GET" && (path == "/" || path == "/index.html") {
+            let page = Paths.webPage.flatMap { try? Data(contentsOf: $0) } ?? Data("MacAIMagic".utf8)
+            await HTTPResponse.send(conn, status: 200, headers: ["Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache"], body: page)
+            return
+        }
+        if path == "/favicon.ico" { await HTTPResponse.send(conn, status: 404, body: Data()); return }
+
+        // everything else needs the code
+        if blocked(client) {
+            await HTTPResponse.json(conn, status: 429, ["error": ["message": "Te vaak een verkeerde code. Probeer het over 10 minuten opnieuw."]])
+            return
+        }
+        guard Self.codeMatches(r.accessCode, Settings.shared.shareCode) else {
+            failed(client)
+            await HTTPResponse.json(conn, status: 401, ["error": ["message": "Toegangscode ontbreekt of klopt niet.", "type": "invalid_api_key"]])
+            return
+        }
+        requests += 1
+        lastClient = client
+
+        if path == "/api/info" {
+            let model = app?.engine.model ?? app?.selectedModel
+            let running = app?.engine.state.isRunning ?? false
+            await HTTPResponse.json(conn, status: 200, ["name": Host.current().localizedName ?? "MacAIMagic",
+                                                        "model": model?.name ?? "", "modelID": model?.id ?? "",
+                                                        "running": running, "vision": model?.vision != nil,
+                                                        "version": Paths.appVersion ?? ""])
+            return
+        }
+        guard let writes = Self.routes[path] else {
+            await HTTPResponse.json(conn, status: 404, ["error": ["message": "Onbekend adres: \(path)"]])
+            return
+        }
+        await proxy(r, path: path, writes: writes, on: conn, client: client)
+    }
+
+    private func proxy(_ r: HTTPRequest, path: String, writes: Bool, on conn: NWConnection, client: String) async {
+        guard let app else { return }
+        let began = Date()
+        if writes || !(app.engine.state.isRunning) {
+            let byTasks = app.modelStartedByTasks
+            let ready = await app.ensureModel()
+            if !byTasks { app.modelStartedByTasks = false }   // a task's end must not stop what a colleague started
+            guard ready else {
+                await HTTPResponse.json(conn, status: 503, ["error": ["message": "Het model kan nu niet laden op de Mac (staat er een afbeelding in de maak, of is er geen model gekozen?)."]])
+                return
+            }
+        }
+        var req = URLRequest(url: app.engine.baseURL.appendingPathComponent(String(path.dropFirst())))
+        req.httpMethod = r.method
+        req.httpBody = r.method == "GET" ? nil : r.body
+        req.setValue(r.headers["content-type"] ?? "application/json", forHTTPHeaderField: "Content-Type")
+        if !Settings.shared.apiKey.isEmpty { req.setValue("Bearer \(Settings.shared.apiKey)", forHTTPHeaderField: "Authorization") }
+        req.timeoutInterval = 3600
+
+        let gate = app.chat.gate
+        let owner = UUID()
+        if writes {
+            guard await gate.acquire(owner) else { return }
+            await app.chat.slots?.enter(Self.owner)
+        }
+        defer { if writes { gate.release(owner) } }
+
+        let status = await Self.forward(req, to: conn)
+        let seconds = String(format: "%.1f", Date().timeIntervalSince(began))
+        if status == 200 { AppLog.info("Delen", "\(client) \(path) \(seconds) s") }
+        else { AppLog.error("Delen", "\(client) \(path): status \(status) na \(seconds) s") }
+    }
+
+    /// Sends the engine's answer on as it comes (an answer streams word by word); a client that goes away stops it.
+    /// The status, or 0 when the client left.
+    nonisolated static func forward(_ req: URLRequest, to conn: NWConnection) async -> Int {
+        do {
+            let (bytes, resp) = try await URLSession.shared.bytes(for: req)
+            let http = resp as? HTTPURLResponse
+            let status = http?.statusCode ?? 502
+            var headers = HTTPResponse.cors
+            headers["Content-Type"] = http?.value(forHTTPHeaderField: "Content-Type") ?? "application/json"
+            headers["Transfer-Encoding"] = "chunked"
+            headers["Cache-Control"] = "no-cache"
+            guard await HTTPResponse.head(conn, status: status, headers: headers) else { return 0 }
+            var buffer = Data()
+            buffer.reserveCapacity(8192)
+            for try await b in bytes {
+                buffer.append(b)
+                if b == 0x0A || buffer.count >= 8192 {
+                    guard await HTTPResponse.chunk(conn, buffer) else { return 0 }   // the client left: the task ends, the engine stops
+                    buffer.removeAll(keepingCapacity: true)
+                }
+            }
+            if !buffer.isEmpty { _ = await HTTPResponse.chunk(conn, buffer) }
+            _ = await HTTPResponse.chunk(conn, Data())
+            conn.cancel()
+            return status
+        } catch {
+            await HTTPResponse.json(conn, status: 502, ["error": ["message": "De engine antwoordde niet: \(error.localizedDescription)"]])
+            return 502
+        }
+    }
+
+    nonisolated static func codeMatches(_ given: String?, _ code: String) -> Bool {
+        guard let given, !code.isEmpty else { return false }
+        let a = Array(given.uppercased().utf8), b = Array(code.uppercased().utf8)
+        guard a.count == b.count else { return false }
+        return zip(a, b).reduce(0) { $0 | ($1.0 ^ $1.1) } == 0
+    }
+
+    /// Ten wrong codes in ten minutes close the door to that address for ten minutes.
+    private func blocked(_ client: String) -> Bool {
+        let recent = (failures[client] ?? []).filter { $0 > Date().addingTimeInterval(-600) }
+        failures[client] = recent
+        return recent.count >= 10
+    }
+    private func failed(_ client: String) {
+        failures[client, default: []].append(Date())
+        AppLog.error("Delen", "verkeerde toegangscode van \(client)")
+    }
+}
+
+// MARK: - a little HTTP/1.1
+
+struct HTTPRequest {
+    var method: String
+    var path: String
+    var headers: [String: String]   // names in lower case
+    var body: Data
+
+    /// The code from "Authorization: Bearer …" (as OpenAI clients send their key) or "X-Access-Code".
+    var accessCode: String? {
+        if let a = headers["authorization"], a.lowercased().hasPrefix("bearer ") { return String(a.dropFirst(7)).trimmingCharacters(in: .whitespaces) }
+        return headers["x-access-code"]
+    }
+
+    static let maxBody = 64 << 20
+
+    static func parse(head: Data) -> HTTPRequest? {
+        let lines = String(decoding: head, as: UTF8.self).components(separatedBy: "\r\n")
+        let first = lines.first?.split(separator: " ") ?? []
+        guard first.count >= 2 else { return nil }
+        var headers: [String: String] = [:]
+        for line in lines.dropFirst() {
+            guard let colon = line.firstIndex(of: ":") else { continue }
+            headers[line[..<colon].lowercased()] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+        }
+        return HTTPRequest(method: String(first[0]), path: String(first[1]), headers: headers, body: Data())
+    }
+
+    static func read(from conn: NWConnection) async -> HTTPRequest? {
+        var data = Data()
+        let separator = Data("\r\n\r\n".utf8)
+        while data.range(of: separator) == nil {
+            guard data.count < 64 << 10, let more = await receive(conn), !more.isEmpty else { return nil }
+            data.append(more)
+        }
+        let end = data.range(of: separator)!
+        guard var r = parse(head: data[..<end.lowerBound]) else { return nil }
+        var body = Data(data[end.upperBound...])
+        let length = Int(r.headers["content-length"] ?? "0") ?? 0
+        guard length <= maxBody else { return nil }
+        while body.count < length {
+            guard let more = await receive(conn), !more.isEmpty else { return nil }
+            body.append(more)
+        }
+        r.body = body.prefix(length)
+        return r
+    }
+
+    private static func receive(_ conn: NWConnection) async -> Data? {
+        await withCheckedContinuation { go in
+            conn.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { data, _, done, error in
+                go.resume(returning: error != nil ? nil : (data ?? (done ? Data() : Data())))
+            }
+        }
+    }
+}
+
+enum HTTPResponse {
+    static let cors = ["Access-Control-Allow-Origin": "*",
+                       "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Access-Code",
+                       "Access-Control-Allow-Methods": "GET, POST, OPTIONS"]
+
+    static func reason(_ status: Int) -> String {
+        [200: "OK", 204: "No Content", 401: "Unauthorized", 404: "Not Found", 429: "Too Many Requests",
+         502: "Bad Gateway", 503: "Service Unavailable"][status] ?? "Status"
+    }
+
+    @discardableResult
+    static func head(_ conn: NWConnection, status: Int, headers: [String: String]) async -> Bool {
+        var text = "HTTP/1.1 \(status) \(reason(status))\r\n"
+        for (k, v) in headers.sorted(by: { $0.key < $1.key }) { text += "\(k): \(v)\r\n" }
+        text += "Connection: close\r\n\r\n"
+        return await write(conn, Data(text.utf8))
+    }
+
+    static func chunk(_ conn: NWConnection, _ data: Data) async -> Bool {
+        var out = Data((String(data.count, radix: 16) + "\r\n").utf8)
+        out.append(data)
+        out.append(contentsOf: "\r\n".utf8)
+        return await write(conn, out)
+    }
+
+    static func send(_ conn: NWConnection, status: Int, headers: [String: String] = [:], body: Data) async {
+        var h = headers
+        h["Content-Length"] = String(body.count)
+        if await head(conn, status: status, headers: h), !body.isEmpty { _ = await write(conn, body) }
+        conn.cancel()
+    }
+
+    static func json(_ conn: NWConnection, status: Int, _ object: [String: Any]) async {
+        let body = (try? JSONSerialization.data(withJSONObject: object, options: .sortedKeys)) ?? Data()
+        var h = cors
+        h["Content-Type"] = "application/json"
+        await send(conn, status: status, headers: h, body: body)
+    }
+
+    static func write(_ conn: NWConnection, _ data: Data) async -> Bool {
+        await withCheckedContinuation { go in
+            conn.send(content: data, completion: .contentProcessed { error in go.resume(returning: error == nil) })
+        }
+    }
+}

@@ -22,6 +22,7 @@ cp "$BIN" "$APP/Contents/MacOS/MacAIMagic"
 cp "$ROOT/tools/download_model.sh" "$ROOT/tools/models.json" "$ROOT/LICENSE" "$ROOT/THIRD_PARTY_NOTICES.md" "$APP/Contents/Resources/"
 cp -R "$ROOT/skills" "$APP/Contents/Resources/Skills"
 cp -R "$ROOT/help" "$APP/Contents/Resources/Help"
+cp -R "$ROOT/web" "$APP/Contents/Resources/Web"
 
 if [ -x "$ROOT/engine/bin/image-engine" ]; then
   cp "$ROOT/engine/bin/image-engine" "$APP/Contents/Resources/engine/"

@@ -147,6 +147,9 @@ struct SettingsView: View {
 
             TelegramSettingsView()
                 .tabItem { Label(L("Telegram"), systemImage: "paperplane") }
+
+            ShareSettingsView()
+                .tabItem { Label(L("Delen"), systemImage: "network") }
         }
         .formStyle(.grouped)
         .frame(minWidth: 720, idealWidth: 760, minHeight: 600, idealHeight: 700)

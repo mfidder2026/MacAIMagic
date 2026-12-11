@@ -60,6 +60,13 @@ enum Paths {
     /// The user's own skills (a folder per skill with SKILL.md); one with the name of a built-in skill replaces it.
     static var userSkills: URL { appSupport.appendingPathComponent("Skills", isDirectory: true) }
     /// The skills that come with the app: inside the bundle, or skills/ when run from source.
+    /// The chat page for colleagues (Instellingen → Delen).
+    static var webPage: URL? {
+        var candidates: [URL] = []
+        if let res = Bundle.main.resourceURL { candidates.append(res.appendingPathComponent("Web/index.html")) }
+        for root in sourceRoots { candidates.append(root.appendingPathComponent("web/index.html")) }
+        return candidates.first { FileManager.default.fileExists(atPath: $0.path) }
+    }
     static var bundledSkills: URL? {
         var candidates: [URL] = []
         if let res = Bundle.main.resourceURL { candidates.append(res.appendingPathComponent("Skills")) }

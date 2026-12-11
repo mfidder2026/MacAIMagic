@@ -32,6 +32,7 @@ struct MacAIMagicApp: App {
                 .onAppear {
                     delegate.app = app
                     app.startTasks()
+                    app.share.apply()
                     NSApp.setActivationPolicy(.regular)
                     if Settings.shared.autoStart && app.canStart { app.startEngine() }
                 }
@@ -94,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             app?.engine.stopForQuit()
             app?.documentEngines.fast.stop()
             app?.studio.reviewEngine.stop()
+            app?.share.stop()
             app?.cluster.stopHelper()
             app?.documents.save()
             MCPManager.shared.stopAll()

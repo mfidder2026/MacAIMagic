@@ -466,8 +466,23 @@ curl http://127.0.0.1:8080/v1/chat/completions -H 'Content-Type: application/jso
   -d '{"messages":[{"role":"user","content":"Hello!"}]}'
 ```
 
-The API listens on this Mac only. To reach it from other machines, set the address to `0.0.0.0` **and** an API key in
-the settings.
+The engine listens on this Mac only.
+
+### Sharing with colleagues and VS Code
+
+**Settings → Delen** (Sharing) puts the model on your local network on a port of its own (8090), with an access code:
+
+- **A chat page** at `http://<your-mac>.local:8090` (the settings show the addresses), for colleagues in any browser.
+  It has a sidebar of conversations, search, streaming answers with the model's thinking folded away, code blocks with
+  a copy button, tables, files and images (for a model that sees), and custom instructions. Each colleague's
+  conversations stay in their own browser; nothing goes outside your network.
+- **An OpenAI-compatible `/v1`** at `http://<your-mac>.local:8090/v1`, with the access code as the API key: for VS Code
+  with the Continue or Cline extension, or any other OpenAI-compatible program. The settings show a ready
+  `~/.continue/config.yaml`.
+
+Requests from the network take their turn with your own conversations, and load the model if it is not loaded. Ten
+wrong codes from one address close the door to it for ten minutes. Each request is written in the app's log
+(Help → Logboek). The first time, macOS may ask whether MacAIMagic may accept incoming connections: choose Allow.
 
 ## How it works
 
