@@ -9,10 +9,29 @@ import XCTest
 /// The engines use ports 8110-8112, so an installed app on 8080 is left alone.
 @MainActor
 final class StudioIntegrationTests: XCTestCase {
+    /// An engine of another process: llama-server or Splash's serve-native.
+    static func otherEngine() -> String? {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
+        p.arguments = ["-fl", "llama-server|splash serve-native"]
+        let out = Pipe()
+        p.standardOutput = out
+        try? p.run()
+        p.waitUntilExit()
+        let text = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        return text.split(separator: "\n").first.map { String($0.prefix(120)) }
+    }
+
     func testTheStudioMakesAProject() async throws {
         let env = ProcessInfo.processInfo.environment
         guard let brief = env["MACAIMAGIC_STUDIO"], let dir = env["MACAIMAGIC_STUDIO_DIR"], let team = env["MACAIMAGIC_STUDIO_TEAM"] else {
             throw XCTSkip("no Studio project")
+        }
+        // Another engine on this Mac (the installed app's llama-server or Splash) holds its model in GPU memory: a
+        // second one beside it ran both out of memory on 2026-12-12 (Splash with Qwen3.8-Flash-Next, 92 GB wired, and
+        // this test's Qwen4), and the owner's chat failed. Stop that engine first, or set MACAIMAGIC_STUDIO_BESIDE=1.
+        if env["MACAIMAGIC_STUDIO_BESIDE"] != "1", let other = Self.otherEngine() {
+            throw XCTSkip("another engine is running (\(other)); stop it first so both do not run out of GPU memory")
         }
         let s = Settings.shared
         s.port = 8110
