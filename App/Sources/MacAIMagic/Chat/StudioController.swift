@@ -65,10 +65,10 @@ final class StudioController: ObservableObject, StudioHandling {
 
     private func withChoices(_ list: [StudioRole]) -> [StudioRole] {
         let choices = roleModels
-        // the director always runs on the team's engine: it keeps the agents' slots in view
+        // the director may run on the second model too: an architect that leads, with a programmer's model as the team
         return list.map { r in
             var r = r
-            if r.id != StudioDefaults.lead, let m = choices[r.id], m == "team" || m == "review" { r.model = m }
+            if let m = choices[r.id], m == "team" || m == "review" { r.model = m }
             return r
         }
     }
@@ -120,8 +120,16 @@ final class StudioController: ObservableObject, StudioHandling {
         app.store.conversations.insert(c, at: 0)
         app.store.selection = c.id
         if autonomous { app.chat.trust(c.id) }
-        app.chat.send(text: brief, attachments: [], in: c.id, store: app.store, baseURL: app.engine.baseURL,
+        let (base, engine) = leadEngine(leadRole)
+        app.chat.send(text: brief, attachments: [], in: c.id, store: app.store, baseURL: base, engine: engine,
                       studio: leadRun(leadRole, lead: c.id))
+    }
+
+    /// Where the director writes: on the second model when its role is put there (and that model is chosen), else on
+    /// the team's engine.
+    private func leadEngine(_ role: StudioRole) -> (URL, ChatClient.RunEngine?) {
+        guard role.onReviewModel, let m = reviewModel, reviewEngine.state.isRunning else { return (app.engine.baseURL, nil) }
+        return (reviewEngine.baseURL, ChatClient.RunEngine(model: m, seesImages: false, contextLimit: reviewContext, gate: reviewGate))
     }
 
     /// Goes on with a project after a stop or a restart of the app: the director reads where it was.
@@ -130,7 +138,8 @@ final class StudioController: ObservableObject, StudioHandling {
         guard let leadRole = roles.first(where: { $0.id == StudioDefaults.lead }), !app.chat.isBusy(lead) else { return }
         do { try await prepareEngines() } catch { problem = error.localizedDescription; return }
         if autonomous { app.chat.trust(lead) }
-        app.chat.send(text: text, attachments: [], in: lead, store: app.store, baseURL: app.engine.baseURL,
+        let (base, engine) = leadEngine(leadRole)
+        app.chat.send(text: text, attachments: [], in: lead, store: app.store, baseURL: base, engine: engine,
                       studio: leadRun(leadRole, lead: lead))
     }
 
@@ -150,6 +159,12 @@ final class StudioController: ObservableObject, StudioHandling {
                   models: (app.selectedModel?.name ?? "", reviewModel?.name))
     }
 
+    /// Answers the second engine writes at once: one per role on it (the designer and the reviewer, and the director
+    /// when it runs there), at least 2.
+    private var reviewSlots: Int {
+        max(2, min(4, roles.filter(\.onReviewModel).count))
+    }
+
     /// The team's engine with a slot per agent, and the review model on the second engine.
     private func prepareEngines() async throws {
         guard app.selectedModel != nil, app.canStart else { throw StudioError(L("Download eerst een model onder Modellen.")) }
@@ -164,8 +179,10 @@ final class StudioController: ObservableObject, StudioHandling {
     }
 
     private func startReview(_ m: ModelInfo) async throws {
-        if reviewEngine.state.isRunning, reviewEngine.model?.id == m.id { return }
-        if reviewEngine.model?.id != m.id { await reviewEngine.stopAndWait() }
+        let wanted = reviewSlots
+        if reviewEngine.state.isRunning, reviewEngine.model?.id == m.id, reviewGate.capacity == wanted { return }
+        if reviewEngine.model?.id != m.id || reviewGate.capacity != wanted { await reviewEngine.stopAndWait() }
+        reviewGate.capacity = wanted
         if !reviewEngine.state.isStarting {
             let shards = app.models.shardURLs(m)
             let index = try GGUFIndex.load(shards: shards, sizes: m.files.map(\.size))

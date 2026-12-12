@@ -343,7 +343,8 @@ private struct StudioProjectCard: View {
 
     private var team: some View {
         section(L("Team"), symbol: "person.3.fill") {
-            agentRow(project, name: L("Regisseur"), role: StudioDefaults.lead, model: app.selectedModel?.name ?? "")
+            agentRow(project, name: L("Regisseur"), role: StudioDefaults.lead,
+                     model: model(for: project, role: studio.roles.first { $0.id == StudioDefaults.lead }))
             ForEach(agents) { c in
                 let role = studio.roles.first { $0.id == c.studioRole }
                 agentRow(c, name: c.studioAgent ?? "", role: c.studioRole, model: model(for: c, role: role))
@@ -537,10 +538,7 @@ private struct StudioTeamSheet: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Section {
-                    roleRow(name: L("Regisseur"), summary: L("verdeelt het werk, bewaakt de kwaliteit"), role: StudioDefaults.lead) {
-                        Text(L("Teammodel")).foregroundStyle(.secondary)
-                    }
-                    ForEach(studio.roles.filter { $0.id != StudioDefaults.lead }) { r in
+                    ForEach(studio.roles) { r in
                         roleRow(name: r.title, summary: r.summary, role: r.id) {
                             Picker("", selection: Binding(get: { r.onReviewModel ? "review" : "team" }, set: { studio.setModel($0, for: r.id) })) {
                                 Text(L("Teammodel")).tag("team")

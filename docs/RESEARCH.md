@@ -1725,3 +1725,19 @@ be without code), and the designer wrote DESIGN.md with 12 checks under "Klaar a
 minutes the engine stopped: `kIOGPUCommandBufferCallbackErrorOutOfMemory`. Splash held 92 GB wired; the Studio does not
 fit beside it. Not yet seen in a run: lessons, attempts and choose_attempt with real models (they are covered by
 `StudioHarnessTests` with real git). That needs the owner's engine stopped for a run of a few hours.
+
+## 41. Architect and programmer on different models (2026-12-12, M4 Max)
+
+On the owner's request the director can now run on the second model, so an architect leads and a coding model builds.
+Run: director, designer and reviewer on Qwen4-35B-A3B Q4 (second engine, 3 slots), programmer and tester on
+Qwen3-Coder-Next Q4 (team engine, 4 slots), the owner's engine stopped. Task: a Python agenda CLI (add, list per
+day/week, delete, free blocks between 09:00 and 17:00, overlap refused, exit code 2 on bad input, unittest, README).
+Qwen3.8-Flash-Next (109 GB) does not fit beside any architect in 128 GB; Qwen3.8-27B reviewed too slowly in section 39.
+
+- Done by itself after 45 minutes (of 2 hours allowed), 3 rounds, 5 agents, no errors.
+- The director set the check in its first minute (`python3 -m unittest test_agenda -v && python3 agenda.py --help`).
+  The harness ran it after every agent: FAILED through round 1, PASSED from round 2 on.
+- The reviewer recorded 2 lessons in LESSONS.md (argparse's SystemExit(0) on --help; clamping free blocks to the
+  window), each after a defect it found; the programmer fixed both. Agents started later got them with their task.
+- No attempts (attempts=2): nothing failed twice, so the director had no reason to.
+- Checked here afterwards: 33 tests OK, overlap refused with exit 1, a bad date gives exit 2 without a traceback.

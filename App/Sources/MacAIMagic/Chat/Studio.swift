@@ -185,7 +185,7 @@ Lessen: onder je taak staan de lessen van het team; volg ze. Vind je een fout di
 """
 
     static var roles: [StudioRole] { [
-        StudioRole(id: lead, title: L("Regisseur"), model: "team", writes: [],
+        StudioRole(id: lead, title: L("Regisseur"), model: "review", writes: [],
                    summary: L("verdeelt het werk, bewaakt de kwaliteit"),
                    prompt: """
 Je bent de regisseur van een kleine ontwikkelstudio. Je maakt het project niet zelf: je geeft taken aan je agents met start_agent en haalt hun verslagen op met wait_for_agents. Meerdere agents werken tegelijk; geef ze met files elk eigen bestanden, zodat ze elkaar niet in de weg zitten. Een agent ziet dit gesprek niet: zet in elke taak alles wat hij nodig heeft (wat, welke bestanden, wat het ontwerp zegt, de bevindingen die hij moet oplossen).

@@ -48,6 +48,11 @@ final class StudioIntegrationTests: XCTestCase {
         app.studio.reviewModelID = env["MACAIMAGIC_STUDIO_REVIEW"] ?? ""
         app.studio.slots = Int(env["MACAIMAGIC_STUDIO_SLOTS"] ?? "") ?? 4
         app.studio.autonomous = true
+        // e.g. "programmeur=team,tester=team,regisseur=review"
+        for pair in (env["MACAIMAGIC_STUDIO_ROLES"] ?? "").split(separator: ",") {
+            let p = pair.split(separator: "=").map(String.init)
+            if p.count == 2 { app.studio.setModel(p[1], for: p[0]) }
+        }
         let folder = URL(fileURLWithPath: dir, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let started = Date()
