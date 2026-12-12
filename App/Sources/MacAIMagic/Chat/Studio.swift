@@ -89,7 +89,22 @@ enum StudioTools {
     static let start = "start_agent"
     static let wait = "wait_for_agents"
     static let stop = "stop_agent"
-    static let names: Set<String> = [start, wait, stop]
+    static let check = "set_check"
+    static let choose = "choose_attempt"
+    static let lesson = "add_lesson"
+    static let names: Set<String> = [start, wait, stop, check, choose, lesson]
+    /// What every agent has, not only the director.
+    static let agentNames: Set<String> = [lesson]
+
+    /// add_lesson, for every role.
+    static let lessonDefinition: [String: Any] = ["type": "function", "function": [
+        "name": lesson,
+        "description": "Write down a lesson for the team: a mistake you or another agent made and how to avoid it, in one or two sentences that make sense without this conversation (e.g. 'lda HEART_CHAR without # reads zero page, not the character: write lda #HEART_CHAR'). Every agent started later gets the lessons with its task. Only real lessons from this project, no plans or reports.",
+        "parameters": ["type": "object", "properties": [
+            "lesson": ["type": "string", "description": "The lesson."],
+            "all_projects": ["type": "boolean", "description": "true: it holds for every project of this kind, not only this one (a tool, a language rule)."],
+        ], "required": ["lesson"]],
+    ]]
 
     static let definitions: [[String: Any]] = [
         ["type": "function", "function": [
@@ -100,6 +115,7 @@ enum StudioTools {
                 "task": ["type": "string", "description": "The complete task for the agent."],
                 "agent": ["type": "string", "description": "Optional: the name of an agent that worked before (e.g. programmeur-1), to continue it."],
                 "files": ["type": "array", "items": ["type": "string"], "description": "Optional: the files this agent may write, as patterns relative to the project folder (* matches anything, also /), e.g. [\"engine/overworld/*\", \"main.asm\"]. Without it the role's own list holds. Agents working at the same time get different files."],
+                "attempts": ["type": "integer", "description": "Optional, 2 or 3: let that many agents try the same task at the same time, each in its own copy of the project (a git worktree) and the second on the other model. The harness runs the check on each when they are done; then keep the best with choose_attempt. Use it for a hard step or one that failed before. Needs everything committed."],
             ], "required": ["role", "task"]],
         ]],
         ["type": "function", "function": [
@@ -116,6 +132,21 @@ enum StudioTools {
                 "agent": ["type": "string", "description": "The agent's name, e.g. programmeur-1."],
             ], "required": ["agent"]],
         ]],
+        ["type": "function", "function": [
+            "name": check,
+            "description": "Set the project's fixed check: one shell command, run in the project folder, that exits with 0 when the work holds (the build, or the build and the tests, e.g. ./build.sh && ./test.sh). The harness runs it after every agent that changed files and puts the result beside its report, and runs it on every attempt. Set it as soon as the project builds; change it when the tests grow.",
+            "parameters": ["type": "object", "properties": [
+                "command": ["type": "string", "description": "The command."],
+            ], "required": ["command"]],
+        ]],
+        ["type": "function", "function": [
+            "name": choose,
+            "description": "Keep one attempt: its work is merged into the project folder (a git merge) and the other attempts of that step are dropped. Choose the one whose check passed; when more passed, the smaller and clearer change, or let the reviewer compare them first.",
+            "parameters": ["type": "object", "properties": [
+                "agent": ["type": "string", "description": "The attempt's name, e.g. programmeur-3b."],
+            ], "required": ["agent"]],
+        ]],
+        lessonDefinition,
     ]
 
     @MainActor static func label(for call: ToolCall) -> String {
@@ -125,6 +156,9 @@ enum StudioTools {
             return L("Agent \(a["agent"] as? String ?? a["role"] as? String ?? ""): \(String(task.prefix(80)))")
         }
         if call.name == stop { return L("Stop \(a["agent"] as? String ?? "")") }
+        if call.name == check { return L("Controle instellen: \(a["command"] as? String ?? "")") }
+        if call.name == choose { return L("Poging kiezen: \(a["agent"] as? String ?? "")") }
+        if call.name == lesson { return L("Les: \(String((a["lesson"] as? String ?? "").prefix(80)))") }
         let names = (a["agents"] as? [String]) ?? []
         return names.isEmpty ? L("Wachten op de agents") : L("Wachten op \(names.joined(separator: ", "))")
     }
@@ -132,7 +166,8 @@ enum StudioTools {
 
 /// What the chat asks of the Studio.
 @MainActor protocol StudioHandling: AnyObject {
-    func handle(_ call: ToolCall, lead: Conversation.ID) async -> String
+    /// A Studio tool of the conversation `from` (the director's, or an agent's) in the project led by `lead`.
+    func handle(_ call: ToolCall, lead: Conversation.ID, from: Conversation.ID) async -> String
 }
 
 /// The Studio's roles as the app writes them the first time. They name no platform: what a kind of project needs (a
@@ -146,6 +181,7 @@ enum StudioDefaults {
     /// 25 minutes in the first end-to-end test, 2026-12-10).
     static let skills = """
 Gereedschap: kijk eerst welke skill bij dit project past (de taal, het platform of de soort project) en laad die met use_skill. Daar staan het gereedschap, de bouwstappen, hoe je het programma draait en test, en de lessen van eerdere projecten; volg die. Zoek gereedschap niet op de schijf buiten de projectmap en de skill.
+Lessen: onder je taak staan de lessen van het team; volg ze. Vind je een fout die een ander ook zou kunnen maken (een valkuil van de taal of het gereedschap, een verkeerde aanname), leg hem dan vast met add_lesson, in één of twee zinnen die zonder dit gesprek te begrijpen zijn.
 """
 
     static var roles: [StudioRole] { [
@@ -156,11 +192,11 @@ Je bent de regisseur van een kleine ontwikkelstudio. Je maakt het project niet z
 
 \(skills)
 Begin meteen. Je eerste stappen, zonder eerst rond te kijken:
-0. Leg het begin zelf neer, zodat het team start met iets dat werkt: biedt de skill een bouwsteen of skelet dat bij de opdracht past, kopieer die dan (run_command), bouw en draai hem ongewijzigd en leg hem vast (git init, git add -A, git commit -m "Ronde 0: ..."). Staat er al een project in de map, lees dan eerst wat er is (git log, git status). Wil de gebruiker iets nieuws of unieks, kopieer dan geen bestaand project.
+0. Leg het begin zelf neer, zodat het team start met iets dat werkt: biedt de skill een bouwsteen of skelet dat bij de opdracht past, kopieer die dan (run_command), bouw en draai hem ongewijzigd en leg hem vast (git init, git add -A, git commit -m "Ronde 0: ..."). Staat er al een project in de map, lees dan eerst wat er is (git log, git status). Wil de gebruiker iets nieuws of unieks, kopieer dan geen bestaand project. Zet meteen de vaste controle met set_check (het bouwcommando, later met de tests erbij): de harness draait hem na elke agent die iets veranderde en zet de uitslag naast zijn verslag. Een verslag "het werkt" telt pas met een geslaagde controle.
 1. Laat de ontwerper DESIGN.md schrijven: wat het wordt, hoe je het bedient, welke agent welke bestanden krijgt, de bouwvolgorde in rondes, en een genummerde lijst "Klaar als" met controles die de tester op het draaiende programma kan doen.
 2. Bouw het in kleine stappen: elke ronde één stap die je kunt zien of meten. Geef per ronde de programmeur en de vormgever tegelijk hun deel, met files.
 3. Na elke ronde: de tester bouwt en draait het (PASS of FAIL per controle in TESTREPORT.md), de reviewer leest de wijziging na (REVIEW.md). Tegelijk.
-4. Een FAIL of een echte fout: geef de bevindingen letterlijk terug aan de agent van dat bestand (start_agent met agent=<naam>). Lukt het een agent twee keer niet, maak de stap dan kleiner of geef hem aan een nieuwe agent met een andere aanpak. Krijg je van wait_for_agents te horen dat een agent na 20 minuten nog werkt, lees dan wat hij doet: draait hij in rondjes, of werkt hij na 40 minuten nog, stop hem dan met stop_agent, kijk met git diff wat hij veranderde, en geef een kleinere taak aan een nieuwe agent.
+4. Een FAIL of een echte fout: geef de bevindingen letterlijk terug aan de agent van dat bestand (start_agent met agent=<naam>). Lukt het een agent twee keer niet, laat de stap dan door twee agents tegelijk proberen (start_agent met attempts=2: elk in een eigen kopie, de tweede op het andere model) en houd met choose_attempt de poging die de controle haalt; of maak de stap kleiner. Voor een lastige stap mag je meteen attempts=2 gebruiken. Leg na elke opgeloste fout de les vast met add_lesson, zodat geen agent hem nog eens maakt. Krijg je van wait_for_agents te horen dat een agent na 20 minuten nog werkt, lees dan wat hij doet: draait hij in rondjes, of werkt hij na 40 minuten nog, stop hem dan met stop_agent, kijk met git diff wat hij veranderde, en geef een kleinere taak aan een nieuwe agent.
 5. Leg elke ronde die bouwt vast met git: "Ronde N: ...". Gaat een ronde stuk, ga dan terug naar de vorige commit (git checkout -- .) in plaats van verder te bouwen op iets dat niet werkt.
 Ga na elke ronde zelf door met de volgende: vraag de gebruiker niet of je verder mag, en stop niet halverwege met een vraag. Een ronde is pas klaar als de tester hem heeft gecontroleerd (TESTREPORT.md); sla de tester en de reviewer niet over.
 6. Pas als de tester alle controles PASS geeft en de reviewer geen echte fout meer ziet, is het af. Begin dan je antwoord met KLAAR en zeg wat het project doet, wat de laatste ronde testte en hoe je het start.

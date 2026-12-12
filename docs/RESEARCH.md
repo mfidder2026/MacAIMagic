@@ -1696,3 +1696,32 @@ not tried (109 GB does not fit beside the Studio's two models).
   VICE: the player walks between rooms, three red and two grey hearts, the room name, an enemy on screen. Rounds 4
   and 5 were not reached. Open: the tester still struggles to steer the player; the director should not change code
   itself at the end of a run.
+
+## 40. The Studio as a harness (2026-12-12, M4 Max)
+
+The owner asked for the Studio to become a real harness, after [best-of-Agent-Harnesses](https://github.com/RyanAlberts/best-of-Agent-Harnesses)
+(its pages on harness engineering and multi-agent orchestration). What was taken from it, each aimed at what went wrong in
+the runs of section 39:
+
+- **Learning** (Hashimoto's rule: a mistake made once gets a fix so it is never made again): `add_lesson` for every agent,
+  `LESSONS.md` in the project and one for every project in the Studio's folder. A new agent gets the newest lessons with
+  its task (not in the system prompt, which stays the same for the engine's cache). In section 39 a note in
+  MACAIMAGIC.md fixed a stuck agent within minutes each time; this makes that the team's own habit.
+- **Checking** ("start with checks that give the same answer every time"): `set_check` gives the project one command
+  (build, tests); the harness runs it after every agent that wrote a file or ran a command and puts PASSED or FAILED
+  with the output beside the report. A report "it works" no longer stands on its own.
+- **Best result and speed** (Symphony: run one task several times in isolation, keep the run that passes):
+  `start_agent attempts=2` puts two agents on one step, each in a git worktree of its own (outside the project folder),
+  the second on the other model. The harness commits each attempt, runs the check on it and says which passed;
+  `choose_attempt` merges the one kept and drops the rest. The attempts use slots that would otherwise be idle
+  (four slots write 162 tok/s together against 74 for one, section 39). Refused while the project has uncommitted work.
+- **State in files and git**: the Studio screen reads "Klaar als" from DESIGN.md, PASS/FAIL from TESTREPORT.md, the
+  rounds from git log and the lessons, every 4 seconds.
+
+**First run** (`StudioIntegrationTests`, a Python word counter with unittest, team Qwen4 with three slots, no second
+model, beside the owner's Splash engine with Qwen3.8-Flash-Next): the director made round 0, set the check itself in
+its first minute (`python3 -m unittest discover -v && python3 woordteller.py --help`, first result FAILED as it should
+be without code), and the designer wrote DESIGN.md with 12 checks under "Klaar als", which the screen showed. After two
+minutes the engine stopped: `kIOGPUCommandBufferCallbackErrorOutOfMemory`. Splash held 92 GB wired; the Studio does not
+fit beside it. Not yet seen in a run: lessons, attempts and choose_attempt with real models (they are covered by
+`StudioHarnessTests` with real git). That needs the owner's engine stopped for a run of a few hours.

@@ -118,7 +118,8 @@ final class StudioRoleTests: XCTestCase {
         let agent = StudioRun(role: roles[2], lead: UUID(), isLead: false)
         func names() -> Set<String> { Set(chat.currentTools.compactMap { ($0["function"] as? [String: Any])?["name"] as? String }) }
         ChatClient.$runStudio.withValue(lead) { XCTAssertTrue(names().isSuperset(of: StudioTools.names)) }
-        ChatClient.$runStudio.withValue(agent) { XCTAssertTrue(names().isDisjoint(with: StudioTools.names)) }
+        // an agent has only add_lesson of the Studio's tools: the lessons come from everyone
+        ChatClient.$runStudio.withValue(agent) { XCTAssertEqual(names().intersection(StudioTools.names), StudioTools.agentNames) }
         XCTAssertTrue(names().isDisjoint(with: StudioTools.names))
         XCTAssertTrue(lead.promptSection.contains("programmeur"), "the director knows its team")
         XCTAssertTrue(agent.promptSection.contains("src/*"), "an agent knows what it may write")
@@ -135,7 +136,7 @@ final class StudioRunTests: XCTestCase {
 
     private final class FakeStudio: StudioHandling {
         var calls: [String] = []
-        func handle(_ call: ToolCall, lead: Conversation.ID) async -> String {
+        func handle(_ call: ToolCall, lead: Conversation.ID, from: Conversation.ID) async -> String {
             calls.append(call.name)
             return call.name == StudioTools.start ? "programmeur-1 started." : "## programmeur-1\nKLAAR: src/main.asm geschreven."
         }

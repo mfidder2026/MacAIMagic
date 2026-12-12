@@ -471,7 +471,8 @@ final class ChatClient: ObservableObject {
                 let isSkill = call.name == Skills.toolName
                 let isSteps = call.name == WorkSteps.toolName
                 let isSchedule = call.name == TaskTool.toolName
-                let isStudio = StudioTools.names.contains(call.name) && Self.runStudio?.isLead == true
+                let isStudio = StudioTools.names.contains(call.name)
+                    && (Self.runStudio?.isLead == true || (Self.runStudio != nil && StudioTools.agentNames.contains(call.name)))
                 let isApp = AppTools.names.contains(call.name)
                 let isLoadConnector = call.name == MCPManager.loadTool
                 let connectorTool = MCPManager.shared.route(call.name)
@@ -496,7 +497,7 @@ final class ChatClient: ObservableObject {
                     text = "This tool is not available in a conversation from the shared chat page. Use the web, the browser or the files in the chosen folder, or tell the user it can only be done in MacAIMagic on the Mac itself."
                     activities[activities.count - 1].denied = true
                 } else if isStudio {
-                    text = await studio?.handle(call, lead: id) ?? "The Studio is not available."
+                    text = await studio?.handle(call, lead: Self.runStudio?.lead ?? id, from: id) ?? "The Studio is not available."
                 } else if isWorkspace, let studio = Self.runStudio, let refusal = studio.refusal(for: call) {
                     text = refusal
                     activities[activities.count - 1].denied = true
@@ -1112,6 +1113,7 @@ final class ChatClient: ObservableObject {
             if s.appTools, let control = appControl { tools += AppTools.definitions(skills: s.skills, settings: control.settingNames) }
         }
         if Self.runStudio?.isLead == true { tools += StudioTools.definitions }
+        else if Self.runStudio != nil { tools.append(StudioTools.lessonDefinition) }
         // connectors: only when one is switched on, and then the tools of those this conversation loaded
         let mcp = MCPManager.shared
         if !mcp.enabled.isEmpty {

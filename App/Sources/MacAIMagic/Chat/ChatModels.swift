@@ -107,6 +107,12 @@ struct Conversation: Codable, Identifiable, Hashable {
     var studioAgent: String? = nil
     /// What the director let this agent write (patterns in the project folder); nil: its role's own list.
     var studioWrites: [String]? = nil
+    /// An attempt (one of two or three at one step, StudioAttempts): its git branch; its worktree is `workspace`.
+    var studioAttempt: String? = nil
+    /// What became of an attempt: "chosen" (merged into the project) or "dropped".
+    var studioOutcome: String? = nil
+    /// The project's fixed check (the director's conversation): a command the harness runs after each agent.
+    var studioCheck: String? = nil
 
     /// A conversation of an older version keeps sending its older looks as text, as that version last did: otherwise
     /// the first question after the update would read the whole conversation again (Qwen3.6, 149K tokens: 11 minutes).

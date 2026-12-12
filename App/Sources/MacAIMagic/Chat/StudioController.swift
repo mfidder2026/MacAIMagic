@@ -205,13 +205,17 @@ final class StudioController: ObservableObject, StudioHandling {
 
     // MARK: - the director's tools
 
-    func handle(_ call: ToolCall, lead: Conversation.ID) async -> String {
+    /// The check results the harness already added to a report: per agent, the answer it checked and what it found.
+    private var checked: [Conversation.ID: (answer: UUID, text: String)] = [:]
+
+    func handle(_ call: ToolCall, lead: Conversation.ID, from: Conversation.ID) async -> String {
         let a = WorkspaceTools.args(call)
         switch call.name {
         case StudioTools.start:
             let files = (a["files"] as? [String]) ?? (a["files"] as? String).map { $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } }
+            let attempts = (a["attempts"] as? Int) ?? Int(a["attempts"] as? String ?? "") ?? 1
             return await startAgent(role: a["role"] as? String ?? "", task: a["task"] as? String ?? "", name: a["agent"] as? String,
-                                    files: files?.filter { !$0.isEmpty }, lead: lead)
+                                    files: files?.filter { !$0.isEmpty }, attempts: attempts, lead: lead)
         case StudioTools.wait:
             return await waitFor((a["agents"] as? [String]) ?? [], lead: lead)
         case StudioTools.stop:
@@ -220,12 +224,48 @@ final class StudioController: ObservableObject, StudioHandling {
             guard app.chat.isBusy(agent.id) else { return "\(name) is not working." }
             app.chat.stop(agent.id)
             return "\(name) is stopped. Its files stay as they are: look at git diff before the next agent continues."
+        case StudioTools.check:
+            let command = (a["command"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            app.store.update(lead) { $0.studioCheck = command.isEmpty ? nil : command }
+            guard !command.isEmpty, let folder = folder(of: lead) else { return "The check is off." }
+            let r = await StudioCheck.run(command, in: folder)
+            return "The check is set. It runs now as a first try:\n" + StudioCheck.report(r, command: command)
+        case StudioTools.choose:
+            return await choose(a["agent"] as? String ?? "", lead: lead)
+        case StudioTools.lesson:
+            return addLesson(a["lesson"] as? String ?? "", everywhere: a["all_projects"] as? Bool ?? false, lead: lead, from: from)
         default:
             return "Unknown Studio tool \(call.name)."
         }
     }
 
-    private func startAgent(role roleID: String, task: String, name: String?, files: [String]?, lead: Conversation.ID) async -> String {
+    private func folder(of lead: Conversation.ID) -> URL? {
+        guard let path = app.store.conversations.first(where: { $0.id == lead })?.workspace, !path.isEmpty else { return nil }
+        return URL(fileURLWithPath: path, isDirectory: true)
+    }
+
+    func checkCommand(_ lead: Conversation.ID) -> String? { app.store.conversations.first { $0.id == lead }?.studioCheck }
+
+    /// The project's check, set by the user on the Studio screen.
+    func setCheck(_ command: String, lead: Conversation.ID) {
+        let c = command.trimmingCharacters(in: .whitespacesAndNewlines)
+        app.store.update(lead) { $0.studioCheck = c.isEmpty ? nil : c }
+        app.store.save()
+    }
+
+    private func addLesson(_ lesson: String, everywhere: Bool, lead: Conversation.ID, from: Conversation.ID) -> String {
+        guard let folder = folder(of: lead) else { return "The project has no folder." }
+        let by = app.store.conversations.first { $0.id == from }?.studioAgent ?? StudioDefaults.lead
+        let url = everywhere ? StudioLessons.global : StudioLessons.file(in: folder)
+        let title = everywhere ? "Lessen van de Studio (elk project)" : "Lessen van het team"
+        guard StudioLessons.add(lesson, by: by, to: url, title: title) else {
+            return "Not added: the lesson is empty or the team already has it."
+        }
+        return "Lesson added. Every agent started from now on gets it with its task."
+    }
+
+    private func startAgent(role roleID: String, task: String, name: String?, files: [String]?, attempts: Int = 1,
+                            lead: Conversation.ID) async -> String {
         let id = roleID.lowercased().trimmingCharacters(in: .whitespaces)
         guard let leadConversation = app.store.conversations.first(where: { $0.id == lead }) else { return "The project is gone." }
         let existing = name.flatMap { n in agents(of: lead).first { $0.studioAgent == n } }
@@ -233,35 +273,65 @@ final class StudioController: ObservableObject, StudioHandling {
             return "There is no role \(roleID). Your team: " + roles.filter { $0.id != StudioDefaults.lead }.map(\.id).joined(separator: ", ")
         }
         guard !task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return "Give the agent a task." }
+        let projectFolder = URL(fileURLWithPath: leadConversation.workspace ?? "", isDirectory: true)
+        // the lessons go with the task, not in the system prompt: that stays the same, for the engine's cache
+        let fullTask = task + StudioLessons.forTask(folder: projectFolder)
+        if existing == nil, attempts >= 2 {
+            return await startAttempts(role: role, task: fullTask, files: files, count: min(3, attempts), lead: lead, folder: projectFolder)
+        }
         let conversation: Conversation.ID
         let agentName: String
         if let existing {
             if app.chat.isBusy(existing.id) { return "\(existing.studioAgent ?? "") is still working. Wait for it first (wait_for_agents)." }
+            if existing.studioOutcome == "dropped" { return "\(existing.studioAgent ?? "") was an attempt that was not chosen; its copy is gone. Start a new agent." }
             conversation = existing.id
             agentName = existing.studioAgent ?? role.id
             if let files, !files.isEmpty, let i = app.store.conversations.firstIndex(where: { $0.id == existing.id }) {
                 app.store.conversations[i].studioWrites = files
             }
         } else {
-            let n = agents(of: lead).filter { $0.studioRole == role.id }.count + 1
-            agentName = "\(role.id)-\(n)"
-            var c = Conversation()
-            c.title = "\(URL(fileURLWithPath: leadConversation.workspace ?? "").lastPathComponent) · \(agentName)"
-            c.workspace = leadConversation.workspace
-            c.studioRole = role.id
-            c.studioLead = lead
-            c.studioAgent = agentName
-            c.studioWrites = files.flatMap { $0.isEmpty ? nil : $0 }
-            // after the director, so the director stays on top of the list
-            let at = (app.store.conversations.firstIndex { $0.id == lead } ?? -1) + 1
-            app.store.conversations.insert(c, at: at)
-            conversation = c.id
+            agentName = "\(role.id)-\(nextNumber(role.id, lead: lead))"
+            conversation = newAgent(role: role, name: agentName, folder: leadConversation.workspace, files: files, lead: lead)
         }
+        let model = await run(role: role, task: fullTask, in: conversation, lead: lead, preferReview: role.onReviewModel)
+        let own = app.store.conversations.first { $0.id == conversation }?.studioWrites ?? role.writes
+        let may = own.isEmpty ? "any file" : own.joined(separator: ", ")
+        return "\(agentName) (\(role.title), \(model)) started. It may write: \(may). If the task names a file outside that, start it again with files. It works on its own now; call wait_for_agents for its report."
+    }
+
+    /// The number for a new agent of a role: one more than the highest so far (attempts "programmeur-3a" count as 3).
+    private func nextNumber(_ role: String, lead: Conversation.ID) -> Int {
+        let used = agents(of: lead).filter { $0.studioRole == role }.compactMap { c -> Int? in
+            let n = StudioAttempts.group(of: c.studioAgent ?? "").split(separator: "-").last.flatMap { Int($0) }
+            return n
+        }
+        return (used.max() ?? 0) + 1
+    }
+
+    private func newAgent(role: StudioRole, name: String, folder: String?, files: [String]?, lead: Conversation.ID,
+                          attempt: String? = nil) -> Conversation.ID {
+        let project = URL(fileURLWithPath: app.store.conversations.first { $0.id == lead }?.workspace ?? "").lastPathComponent
+        var c = Conversation()
+        c.title = "\(project) · \(name)"
+        c.workspace = folder
+        c.studioRole = role.id
+        c.studioLead = lead
+        c.studioAgent = name
+        c.studioWrites = files.flatMap { $0.isEmpty ? nil : $0 }
+        c.studioAttempt = attempt
+        // after the director, so the director stays on top of the list
+        let at = (app.store.conversations.firstIndex { $0.id == lead } ?? -1) + 1
+        app.store.conversations.insert(c, at: at)
+        return c.id
+    }
+
+    /// Sends the task to an agent on its model; returns the model's name.
+    private func run(role: StudioRole, task: String, in conversation: Conversation.ID, lead: Conversation.ID, preferReview: Bool) async -> String {
         if app.chat.isTrusted(lead) { app.chat.trust(conversation) }
         var engine: ChatClient.RunEngine?
         var base = app.engine.baseURL
         var model = app.selectedModel?.name ?? ""
-        if role.onReviewModel, let m = reviewModel {
+        if preferReview, let m = reviewModel {
             do {
                 try await startReview(m)
                 engine = ChatClient.RunEngine(model: m, seesImages: false, contextLimit: reviewContext, gate: reviewGate)
@@ -275,8 +345,59 @@ final class StudioController: ObservableObject, StudioHandling {
         if let writes = app.store.conversations.first(where: { $0.id == conversation })?.studioWrites { own.writes = writes }
         let run = StudioRun(role: own, lead: lead, isLead: false)
         app.chat.send(text: task, attachments: [], in: conversation, store: app.store, baseURL: base, engine: engine, studio: run)
-        let may = own.writes.isEmpty ? "any file" : own.writes.joined(separator: ", ")
-        return "\(agentName) (\(role.title), \(model)) started. It may write: \(may). If the task names a file outside that, start it again with files. It works on its own now; call wait_for_agents for its report."
+        return model
+    }
+
+    /// Two or three agents on one task, each in a worktree of its own; the second on the other model, so the attempts
+    /// differ in more than chance.
+    private func startAttempts(role: StudioRole, task: String, files: [String]?, count: Int, lead: Conversation.ID, folder: URL) async -> String {
+        if let why = await StudioAttempts.refusal(folder) { return why }
+        let group = "\(role.id)-\(nextNumber(role.id, lead: lead))"
+        var lines: [String] = []
+        for (i, letter) in ["a", "b", "c"].prefix(count).enumerated() {
+            let name = group + letter
+            do {
+                let w = try await StudioAttempts.create(folder, project: lead.uuidString.prefix(8).lowercased(), name: name)
+                let c = newAgent(role: role, name: name, folder: w.path.path, files: files, lead: lead, attempt: w.branch)
+                // a: the role's own model; b: the other one (when there is a second model); c: the role's own again
+                let other = i == 1 ? !role.onReviewModel : role.onReviewModel
+                let model = await run(role: role, task: task, in: c, lead: lead, preferReview: other)
+                lines.append("\(name) on \(model)")
+            } catch {
+                lines.append("\(name): could not start (\(error.localizedDescription))")
+            }
+        }
+        return "\(count) attempts at the same task started, each in its own copy of the project: " + lines.joined(separator: ", ")
+            + ". Call wait_for_agents; the harness then commits each attempt, runs the check on it and shows what it changed. Keep the best with choose_attempt."
+    }
+
+    private func choose(_ name: String, lead: Conversation.ID) async -> String {
+        guard let folder = folder(of: lead) else { return "The project has no folder." }
+        guard let chosen = agents(of: lead).first(where: { $0.studioAgent == name }), let branch = chosen.studioAttempt else {
+            return "\(name) is not an attempt. The attempts: " + agents(of: lead).filter { $0.studioAttempt != nil }.compactMap(\.studioAgent).joined(separator: ", ")
+        }
+        let group = StudioAttempts.group(of: name)
+        let siblings = agents(of: lead).filter { $0.studioAttempt != nil && StudioAttempts.group(of: $0.studioAgent ?? "") == group }
+        if let busy = siblings.first(where: { app.chat.isBusy($0.id) }) {
+            return "\(busy.studioAgent ?? "") is still working. Wait for it (wait_for_agents) or stop it (stop_agent) first."
+        }
+        if let path = chosen.workspace { _ = await StudioAttempts.commit(URL(fileURLWithPath: path), name: name) }
+        if let why = await StudioAttempts.merge(folder, branch: branch, name: name) { return why }
+        for s in siblings {
+            if let path = s.workspace, let b = s.studioAttempt { await StudioAttempts.remove(folder, path: URL(fileURLWithPath: path), branch: b) }
+            app.store.update(s.id) { c in
+                c.studioOutcome = c.id == chosen.id ? "chosen" : "dropped"
+                c.studioAttempt = nil
+                // the chosen one goes on in the project folder itself (start_agent agent=<name>)
+                c.workspace = folder.path
+            }
+        }
+        app.store.save()
+        var result = "\(name) is merged into the project folder; the other attempts are dropped. \(name) can go on with a follow-up (start_agent agent=\(name))."
+        if let command = checkCommand(lead) {
+            result += "\nThe check on the merged project: " + StudioCheck.report(await StudioCheck.run(command, in: folder), command: command)
+        }
+        return result
     }
 
     /// How long wait_for_agents waits before the director hears how far the agents are.
@@ -308,14 +429,65 @@ final class StudioController: ObservableObject, StudioHandling {
             if ContinuousClock.now >= deadline { return progress(of: wanted.filter { app.chat.isBusy($0.id) }) }
             try? await Task.sleep(for: .seconds(1))
         }
-        return wanted.map { c in
+        var parts: [String] = []
+        for c in wanted {
             let now = app.store.conversations.first { $0.id == c.id } ?? c
             let last = now.messages.last { $0.role == .assistant && !$0.text.isEmpty }
             let error = now.messages.last?.error
             var report = last?.text ?? "(no report)"
             if report.count > 6000 { report = String(report.prefix(2500)) + "\n…\n" + String(report.suffix(3000)) }
-            return "## \(now.studioAgent ?? "") (\(now.studioRole ?? ""))" + (error.map { "\nError: \($0)" } ?? "") + "\n" + report
-        }.joined(separator: "\n\n")
+            let harness = await harnessNote(now, lead: lead)
+            parts.append("## \(now.studioAgent ?? "") (\(now.studioRole ?? ""))" + (error.map { "\nError: \($0)" } ?? "") + "\n" + report
+                         + (harness.isEmpty ? "" : "\n\n" + harness))
+        }
+        var text = parts.joined(separator: "\n\n")
+        if let advice = attemptAdvice(wanted, lead: lead) { text += "\n\n" + advice }
+        return text
+    }
+
+    /// What the harness itself saw of an agent's work: for an attempt the commit and its change, and the project's check
+    /// when the agent changed files. Once per answer.
+    private func harnessNote(_ c: Conversation, lead: Conversation.ID) async -> String {
+        guard let answer = c.messages.last(where: { $0.role == .assistant })?.id else { return "" }
+        if let done = checked[c.id], done.answer == answer { return done.text }
+        var lines: [String] = []
+        let folder = c.workspace.map { URL(fileURLWithPath: $0, isDirectory: true) }
+        if c.studioAttempt != nil, let folder {
+            lines.append("Attempt, committed in its own copy. Changed:\n" + (await StudioAttempts.commit(folder, name: c.studioAgent ?? "")))
+        }
+        if let command = checkCommand(lead), let folder, c.studioAttempt != nil || Self.changedFiles(c) {
+            lines.append(StudioCheck.report(await StudioCheck.run(command, in: folder), command: command))
+        }
+        let text = lines.joined(separator: "\n")
+        checked[c.id] = (answer, text)
+        return text
+    }
+
+    /// Did the agent's last task write a file or run a command (which may write)?
+    static func changedFiles(_ c: Conversation) -> Bool {
+        guard let start = c.messages.lastIndex(where: { $0.role == .user }) else { return false }
+        return c.messages[start...].flatMap(\.toolCalls).contains { WorkspaceTools.right(for: $0.name) == .write || $0.name == "run_command" }
+    }
+
+    /// When all attempts at one step are done: which passed the check.
+    private func attemptAdvice(_ reported: [Conversation], lead: Conversation.ID) -> String? {
+        let groups = Set(reported.filter { $0.studioAttempt != nil }.map { StudioAttempts.group(of: $0.studioAgent ?? "") })
+        var out: [String] = []
+        for g in groups.sorted() {
+            let members = agents(of: lead).filter { $0.studioAttempt != nil && StudioAttempts.group(of: $0.studioAgent ?? "") == g }
+            guard !members.contains(where: { app.chat.isBusy($0.id) }) else { continue }
+            let passed = members.filter { checked[$0.id]?.text.contains(": PASSED") == true }.compactMap(\.studioAgent)
+            if checkCommand(lead) == nil {
+                out.append("Attempts \(g): there is no check set, so compare them yourself (or let the reviewer), then choose_attempt.")
+            } else if passed.count == 1 {
+                out.append("Attempts \(g): only \(passed[0]) passed the check. Keep it: choose_attempt agent=\(passed[0]).")
+            } else if passed.isEmpty {
+                out.append("Attempts \(g): none passed the check. Give the findings to the best one (start_agent agent=<name>) or try again smaller.")
+            } else {
+                out.append("Attempts \(g): \(passed.joined(separator: " and ")) passed the check. Choose the smaller, clearer change, or let the reviewer compare them first.")
+            }
+        }
+        return out.isEmpty ? nil : out.joined(separator: "\n")
     }
 }
 
