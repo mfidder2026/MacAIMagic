@@ -270,7 +270,8 @@ final class SlotKeeper {
 
     static var usedText: String {
         let k = all.compactMap(\.keeper).first { $0.folder == defaultFolder } ?? SlotKeeper(folder: defaultFolder)
-        return ByteCountFormatter.string(fromByteCount: Int64(k.used), countStyle: .file)
+        // the formatter says "Zero KB" in English, whatever the app's language
+        return k.used == 0 ? "0 GB" : ByteCountFormatter.string(fromByteCount: Int64(k.used), countStyle: .file)
     }
 
     // MARK: - the engine at an address

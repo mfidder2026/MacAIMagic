@@ -49,9 +49,7 @@ struct TasksSettingsView: View {
                 }
             }
             Section(L("Op de achtergrond")) {
-                Toggle(L("In de menubalk blijven als het venster dicht is"), isOn: $settings.stayInMenuBar)
-                Text(L("Alleen als er taken of een heartbeat aan staan. Dan kunnen ze doorgaan met het venster dicht; MacAIMagic staat dan rechtsboven in de menubalk."))
-                    .font(.caption).foregroundStyle(.secondary)
+                DetailToggle(L("In de menubalk blijven als het venster dicht is"), detail: L("Alleen als er taken of een heartbeat aan staan. Dan kunnen ze doorgaan met het venster dicht; MacAIMagic staat dan rechtsboven in de menubalk."), isOn: $settings.stayInMenuBar)
                 Toggle(L("Het model stoppen als het venster dicht gaat"), isOn: $settings.stopModelOnClose)
                     .disabled(!settings.stayInMenuBar)
                 Toggle(L("Start bij inloggen"), isOn: Binding(get: { atLogin }, set: { on in setLogin(on) }))
@@ -61,9 +59,7 @@ struct TasksSettingsView: View {
                 }
             }
             Section(L("Taken")) {
-                Toggle(L("Het model na een taak weer stoppen"), isOn: $settings.tasksStopModel)
-                Text(L("Als een taak het model laadde en jij het intussen niet gebruikte, stopt het weer als de taken klaar zijn, zodat het geheugen vrij is."))
-                    .font(.caption).foregroundStyle(.secondary)
+                DetailToggle(L("Het model na een taak weer stoppen"), detail: L("Als een taak het model laadde en jij het intussen niet gebruikte, stopt het weer als de taken klaar zijn, zodat het geheugen vrij is."), isOn: $settings.tasksStopModel)
             }
         }
     }

@@ -33,7 +33,11 @@ struct ConnectorsView: View {
             }
             Section(L("Connectors")) {
                 if mcp.servers.isEmpty {
-                    Text(L("Nog geen connectors. Begin met een voorbeeld, zoals Agenda en Herinneringen.")).foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        Image(systemName: "puzzlepiece.extension").font(.title2).foregroundStyle(Theme.mint.opacity(0.8))
+                        Text(L("Nog geen connectors. Begin met een voorbeeld, zoals Agenda en Herinneringen.")).foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 6)
                 }
                 ForEach(mcp.servers) { s in row(s) }
             }

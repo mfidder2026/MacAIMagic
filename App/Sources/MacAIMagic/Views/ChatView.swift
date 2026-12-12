@@ -18,12 +18,15 @@ struct ChatView: View {
     @AppStorage("filesPanel") private var showFiles = false
 
     var body: some View {
-        HStack(spacing: 0) {
-            chatColumn
-            // the working folder's files beside the chat (</> next to the folder)
-            if showFiles, settings.workspaceTools, let folder = conversation?.workspace, !folder.isEmpty {
-                FilesPanel(folder: URL(fileURLWithPath: folder, isDirectory: true))
-                    .transition(.move(edge: .trailing))
+        GeometryReader { geo in
+            HStack(spacing: 0) {
+                chatColumn
+                // the working folder's files beside the chat (</> next to the folder); never wider than leaves the chat
+                // 420 points, so on a small window the panel does not push its own buttons out of sight
+                if showFiles, settings.workspaceTools, let folder = conversation?.workspace, !folder.isEmpty {
+                    FilesPanel(folder: URL(fileURLWithPath: folder, isDirectory: true), maxWidth: max(240, geo.size.width - 420))
+                        .transition(.move(edge: .trailing))
+                }
             }
         }
         .navigationTitle(conversation?.displayTitle ?? "MacAIMagic")
@@ -333,6 +336,7 @@ private struct WorkspaceChip: View {
             }
             .buttonStyle(.plain)
             .help(showFiles ? L("Verberg de bestanden van de werkmap") : L("Toon de bestanden van de werkmap naast de chat"))
+            .accessibilityLabel(L("Bestanden van de werkmap"))
         }
     }
 }

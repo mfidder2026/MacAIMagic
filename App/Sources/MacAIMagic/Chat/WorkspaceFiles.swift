@@ -8,6 +8,7 @@ enum WorkspaceFiles {
         let name: String
         let isFolder: Bool
         let size: Int64
+        var modified: Date? = nil
         var id: URL { url }
     }
 
@@ -19,7 +20,7 @@ enum WorkspaceFiles {
     /// Folders first, then files, each in the Finder's order (file2 before file10). Hidden entries stay out, as in the
     /// Finder, and so does .git. `more` is how many did not fit.
     static func list(_ folder: URL) -> (entries: [Entry], more: Int) {
-        let keys: [URLResourceKey] = [.isDirectoryKey, .fileSizeKey, .isHiddenKey]
+        let keys: [URLResourceKey] = [.isDirectoryKey, .fileSizeKey, .isHiddenKey, .contentModificationDateKey]
         guard let urls = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles])
         else { return ([], 0) }
         var found: [Entry] = []
@@ -27,10 +28,34 @@ enum WorkspaceFiles {
             let v = try? url.resourceValues(forKeys: Set(keys))
             if v?.isHidden == true { continue }
             let dir = v?.isDirectory ?? false
-            found.append(Entry(url: url, name: url.lastPathComponent, isFolder: dir, size: dir ? 0 : Int64(v?.fileSize ?? 0)))
+            found.append(Entry(url: url, name: url.lastPathComponent, isFolder: dir, size: dir ? 0 : Int64(v?.fileSize ?? 0),
+                               modified: v?.contentModificationDate))
         }
         found.sort { $0.isFolder != $1.isFolder ? $0.isFolder : $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         return found.count > maxEntries ? (Array(found.prefix(maxEntries)), found.count - maxEntries) : (found, 0)
+    }
+
+    /// Pictures the panel shows as pictures, not as "no text file".
+    static let imageTypes: Set<String> = ["png", "jpg", "jpeg", "gif", "bmp", "tif", "tiff", "heic", "webp", "ico", "icns"]
+    static func isImage(_ url: URL) -> Bool { imageTypes.contains(url.pathExtension.lowercased()) }
+
+    /// An icon and a colour per kind of file, so a folder of code, pictures and builds reads at a glance.
+    static func icon(for name: String) -> (symbol: String, tint: String) {
+        let ext = (name as NSString).pathExtension.lowercased()
+        switch ext {
+        case _ where imageTypes.contains(ext): return ("photo", "pink")
+        case "swift", "py", "js", "ts", "c", "h", "cpp", "cs", "rs", "go", "java", "kt", "rb", "php", "lua": return ("chevron.left.forwardslash.chevron.right", "accent")
+        case "asm", "s", "inc", "a65", "sym", "lst": return ("cpu", "violet")
+        case "sh", "zsh", "bash", "command", "bat", "ps1": return ("terminal", "mint")
+        case "md", "txt", "rtf", "log": return (ext == "log" ? "list.bullet.rectangle" : "doc.plaintext", "secondary")
+        case "json", "yaml", "yml", "xml", "toml", "plist", "csv": return ("curlybraces", "amber")
+        case "html", "htm", "css": return ("globe", "cyan")
+        case "prg", "d64", "t64", "crt", "bin", "raw", "exe", "app", "o": return ("shippingbox", "amber")
+        case "zip", "gz", "tar", "7z", "dmg": return ("archivebox", "secondary")
+        case "pdf": return ("doc.richtext", "pink")
+        case "wav", "mp3", "sid", "mod", "aiff", "m4a": return ("waveform", "cyan")
+        default: return ("doc", "secondary")
+        }
     }
 
     struct Content: Equatable {

@@ -76,9 +76,7 @@ struct TelegramSettingsView: View {
             }
 
             Section(L("Meldingen")) {
-                Toggle(L("Taken en heartbeat ook naar Telegram"), isOn: $settings.telegramNotify)
-                Text(L("Naar het eerst gekoppelde account: een taak klaar of gestopt, wat de heartbeat vond, en een goedkeuring die een taak nodig heeft (met knoppen). Beheerdersrechten keur je altijd op de Mac goed."))
-                    .font(.caption).foregroundStyle(.secondary)
+                DetailToggle(L("Taken en heartbeat ook naar Telegram"), detail: L("Naar het eerst gekoppelde account: een taak klaar of gestopt, wat de heartbeat vond, en een goedkeuring die een taak nodig heeft (met knoppen). Beheerdersrechten keur je altijd op de Mac goed."), isOn: $settings.telegramNotify)
             }
 
             if !service.log.isEmpty {

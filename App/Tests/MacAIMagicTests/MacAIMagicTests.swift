@@ -328,7 +328,7 @@ final class LocalizationTests: XCTestCase {
     func testTranslatesWithValues() {
         let n = 12
         with(.en) { XCTAssertEqual(L("\(n) lagen CPU"), "12 layers on CPU") }
-        with(.de) { XCTAssertEqual(L("Temperatuur \(0.7, specifier: "%.1f")"), "Temperatur 0.7") }
+        with(.de) { XCTAssertEqual(L("nog ongeveer \(7) min"), "noch etwa 7 Min.") }
         with(.fr) { XCTAssertEqual(L("Nieuw gesprek"), "Nouvelle conversation") }
         with(.nl) { XCTAssertEqual(L("Bij \(80)% wordt het begin automatisch samengevat; de berichten blijven zichtbaar."),
                                    "Bij 80% wordt het begin automatisch samengevat; de berichten blijven zichtbaar.") }

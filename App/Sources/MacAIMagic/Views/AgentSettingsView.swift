@@ -20,15 +20,11 @@ struct AgentSettingsView: View {
             }
 
             Section(L("E-mail")) {
-                Toggle(L("E-mail via de Mail-app"), isOn: $settings.featureMail)
-                Text(L("Het model leest, zoekt en vat je mail samen in de accounts van de Mail-app; MacAIMagic krijgt geen wachtwoord. Een concept opent in Mail na een kaart; versturen vraagt altijd, ook na 'Altijd in dit gesprek'. macOS vraagt de eerste keer of MacAIMagic Mail mag bedienen."))
-                    .font(.caption).foregroundStyle(.secondary)
+                DetailToggle(L("E-mail via de Mail-app"), detail: L("Het model leest, zoekt en vat je mail samen in de accounts van de Mail-app; MacAIMagic krijgt geen wachtwoord. Een concept opent in Mail na een kaart; versturen vraagt altijd, ook na 'Altijd in dit gesprek'. macOS vraagt de eerste keer of MacAIMagic Mail mag bedienen."), isOn: $settings.featureMail)
             }
 
             Section(L("Browser")) {
-                Toggle(L("Browser in een eigen venster"), isOn: $settings.featureBrowser)
-                Text(L("Het model surft in een eigen venster van MacAIMagic dat je kunt meekijken, met eigen cookies, los van Safari en Chrome. Inloggen doe je zelf in dat venster. Een klik op een knop vraagt eerst; versturen, kopen, plaatsen of verwijderen vraagt elke keer. Wachtwoord- en betaalvelden vult het model nooit in."))
-                    .font(.caption).foregroundStyle(.secondary)
+                DetailToggle(L("Browser in een eigen venster"), detail: L("Het model surft in een eigen venster van MacAIMagic dat je kunt meekijken, met eigen cookies, los van Safari en Chrome. Inloggen doe je zelf in dat venster. Een klik op een knop vraagt eerst; versturen, kopen, plaatsen of verwijderen vraagt elke keer. Wachtwoord- en betaalvelden vult het model nooit in."), isOn: $settings.featureBrowser)
             }
 
             Section(L("Apps besturen")) {
