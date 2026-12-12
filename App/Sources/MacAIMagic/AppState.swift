@@ -164,8 +164,11 @@ final class AppState: ObservableObject {
     /// The chosen context, at most what the model was made for, and on a Mac with little memory at most what leaves
     /// the model its room in memory (a cluster gives this Mac room, so there the setting decides).
     func contextSize(_ index: GGUFIndex) -> Int {
-        let one = index.contextLength > 0 ? min(Settings.shared.contextSize, index.contextLength) : Settings.shared.contextSize
-        // the Studio's agents share one context in the engine: each gets the chosen size
+        var one = index.contextLength > 0 ? min(Settings.shared.contextSize, index.contextLength) : Settings.shared.contextSize
+        // the Studio's agents share one context in the engine: each gets the chosen size, at most 65,536 tokens (as on
+        // the second engine). Five agents at 262,144 reserved 1.3 million tokens and left the second model no room: it
+        // ran out of GPU memory on its first answer (2026-12-12, Qwen3-Coder-Next beside Qwen4)
+        if studioSlots > 1 { one = min(one, Self.studioAgentContext) }
         let chosen = one * max(1, studioSlots)
         guard cluster.helperBudgets.isEmpty,
               let room = MemoryPlanner.contextRoom(index: index, system: system, vision: useVision(index)) else { return chosen }
@@ -179,6 +182,9 @@ final class AppState: ObservableObject {
         guard MemoryPlanner.fitsWhole(index: index, system: system) else { return system.physicalMemory >= MemoryPlanner.roomyMemory }
         return (MemoryPlanner.contextRoom(index: index, system: system, vision: true) ?? 0) >= 16_384
     }
+
+    /// The most context one Studio agent gets on the team's engine.
+    static let studioAgentContext = 65_536
 
     var canStart: Bool { !images.busy && chatModelReady }
 

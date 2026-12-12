@@ -1255,6 +1255,14 @@ final class ChatClient: ObservableObject {
     /// How often the text of an answer goes into the conversation while it is written (seconds).
     nonisolated static let showEvery: TimeInterval = 0.1
 
+
+    /// The message of an error the engine sends inside the stream (`{"error": {"message": …}}`), or nil.
+    nonisolated static func streamError(_ json: [String: Any]) -> String? {
+        guard json["choices"] == nil, let e = json["error"] else { return nil }
+        if let d = e as? [String: Any] { return (d["message"] as? String) ?? "\(d)" }
+        return "\(e)"
+    }
+
     /// What a tool call that is still being written will do, from its name and the arguments so far (which are not
     /// whole JSON yet): "Schrijft bestand demo.bas · 1.240 tekens".
     /// "Leest het gesprek… 61%": only for a long read (over 8,000 tokens not in the engine's memory), with what is
@@ -1424,6 +1432,11 @@ final class ChatClient: ObservableObject {
             let payload = line.dropFirst(6)
             if payload == "[DONE]" { break }
             guard let json = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any] else { continue }
+            // an error after the answer began (llama-server: "Compute error." when the GPU ran out of memory): an error,
+            // not an empty answer that reads as a model that stopped without working
+            if let message = Self.streamError(json) {
+                throw NSError(domain: "MacAIMagic", code: 500, userInfo: [NSLocalizedDescriptionKey: L("Engine gaf een fout: \(message)")])
+            }
             if let u = json["usage"] as? [String: Any], let total = u["total_tokens"] as? Int, total > 0 {
                 result.contextTokens = total
             }

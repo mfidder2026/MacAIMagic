@@ -1332,5 +1332,11 @@
  "%@ op %@: open het gesprek": "%@ auf %@: Gespräch öffnen",
  "Kies een model": "Wähle ein Modell",
  "Studio: de regisseur": "Studio: der Regisseur",
- "Studio: een agent van de regisseur": "Studio: ein Agent des Regisseurs"
+ "Studio: een agent van de regisseur": "Studio: ein Agent des Regisseurs",
+ "Engine gaf een fout: %@": "Die Engine meldete einen Fehler: %@",
+ "Teammodel %@ laden": "Teammodell %@ wird geladen",
+ "Tweede model %@ laden": "Zweites Modell %@ wird geladen",
+ "na het teammodel": "nach dem Teammodell",
+ "start zo": "startet gleich",
+ "%@%% · nog ongeveer %@ s": "%@%% · noch etwa %@ s"
 }

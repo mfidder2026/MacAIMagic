@@ -17,6 +17,8 @@ struct StudioView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 header
+                StudioEnginesStrip(team: app.engine, second: studio.reviewEngine, secondModel: studio.reviewModel,
+                                   teamModel: app.selectedModel, busy: studio.preparing)
                 pillars
                 if showNew || studio.projects.isEmpty {
                     NewStudioProject(studio: studio, open: open, done: { showNew = false })

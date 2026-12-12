@@ -179,8 +179,13 @@ final class StudioController: ObservableObject, StudioHandling {
         max(2, min(4, roles.filter(\.onReviewModel).count))
     }
 
+    /// True while the Studio loads its models for a start or a resume: the screen shows both loads.
+    @Published private(set) var preparing = false
+
     /// The team's engine with a slot per agent, and the review model on the second engine.
     private func prepareEngines() async throws {
+        preparing = true
+        defer { preparing = false }
         guard app.selectedModel != nil, app.canStart else { throw StudioError(L("Download eerst een model onder Modellen.")) }
         if app.studioSlots != slots || app.engine.parallel != slots || !(app.engine.state.isRunning || app.engine.state.isStarting) {
             app.studioSlots = slots

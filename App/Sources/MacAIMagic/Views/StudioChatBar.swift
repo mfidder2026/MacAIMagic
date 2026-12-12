@@ -44,6 +44,8 @@ struct StudioChatBar: View {
                     .controlSize(.small)
                     .help(L("Het overzicht van het project: team, controles, lessen en rondes"))
             }
+            StudioEnginesStrip(team: app.engine, second: studio.reviewEngine, secondModel: studio.reviewModel,
+                               teamModel: app.selectedModel, busy: chat.isBusy(lead?.id ?? conversation.id))
             if isLead {
                 let agents = studio.agents(of: conversation.id)
                 if !agents.isEmpty {
@@ -90,5 +92,85 @@ struct StudioChatBar: View {
     private func show(_ id: Conversation.ID) {
         store.selection = id
         AppNavigator.shared.pane = .chat(id)
+    }
+}
+
+/// While the Studio's engines load: which model, how far, and that the team waits for it. The team's model loads first
+/// and the second model after it; without this the Studio looked idle for minutes while the second one loaded.
+struct StudioEnginesStrip: View {
+    @ObservedObject var team: EngineController
+    @ObservedObject var second: EngineController
+    /// The second model when one is chosen: it loads after the team's.
+    let secondModel: ModelInfo?
+    let teamModel: ModelInfo?
+    /// A project is working: the second model is wanted now, also once the team's model is there.
+    var busy = false
+
+    var body: some View {
+        let rows = rowsNow
+        if !rows.isEmpty {
+            TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(rows, id: \.label) { r in row(r, now: ctx.date) }
+                }
+                .padding(.horizontal, 10).padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Theme.amber.opacity(0.08)))
+            }
+        }
+    }
+
+    private struct Row { let label: String; let engine: EngineController?; let note: String }
+
+    private var rowsNow: [Row] {
+        var rows: [Row] = []
+        let teamLoading: Bool = { if case .starting = team.state { return true }; return false }()
+        if teamLoading {
+            rows.append(Row(label: L("Teammodel \(teamModel?.name ?? "") laden"), engine: team, note: phase(team)))
+        }
+        if let secondModel {
+            switch second.state {
+            case .starting:
+                rows.append(Row(label: L("Tweede model \(secondModel.name) laden"), engine: second, note: phase(second)))
+            case .running where second.model?.id == secondModel.id:
+                break
+            default:
+                // after the team's model: say that it comes, so a still Studio is not mistaken for a stuck one
+                if teamLoading || busy { rows.append(Row(label: L("Tweede model \(secondModel.name) laden"), engine: nil, note: teamLoading ? L("na het teammodel") : L("start zo"))) }
+            }
+        }
+        return rows
+    }
+
+    private func phase(_ e: EngineController) -> String {
+        if case .starting(let what) = e.state { return what }
+        return ""
+    }
+
+    private func row(_ r: Row, now: Date) -> some View {
+        HStack(spacing: 8) {
+            if let e = r.engine {
+                ProgressView().controlSize(.small)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack {
+                        Text(r.label).font(.caption.weight(.medium))
+                        Spacer()
+                        Text(remaining(e, now: now)).font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                    ProgressView(value: e.phaseFraction(at: now)).tint(Theme.amber)
+                    if !r.note.isEmpty { Text(r.note).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+                }
+            } else {
+                Image(systemName: "hourglass").foregroundStyle(.secondary).frame(width: 16)
+                Text(r.label).font(.caption.weight(.medium))
+                Text(r.note).font(.caption2).foregroundStyle(.secondary)
+                Spacer()
+            }
+        }
+    }
+
+    private func remaining(_ e: EngineController, now: Date) -> String {
+        let pct = Int((e.phaseFraction(at: now) * 100).rounded())
+        if let left = e.phaseRemaining(at: now), left >= 1 { return L("\(pct)% · nog ongeveer \(left) s") }
+        return "\(pct)%"
     }
 }
