@@ -344,7 +344,7 @@ private struct StudioProjectCard: View {
     private var team: some View {
         section(L("Team"), symbol: "person.3.fill") {
             agentRow(project, name: L("Regisseur"), role: StudioDefaults.lead,
-                     model: model(for: project, role: studio.roles.first { $0.id == StudioDefaults.lead }))
+                     model: studio.modelName(of: project))
             ForEach(agents) { c in
                 let role = studio.roles.first { $0.id == c.studioRole }
                 agentRow(c, name: c.studioAgent ?? "", role: c.studioRole, model: model(for: c, role: role))
@@ -355,12 +355,7 @@ private struct StudioProjectCard: View {
         }
     }
 
-    private func model(for c: Conversation, role: StudioRole?) -> String {
-        // the second attempt runs on the other model
-        var onReview = role?.onReviewModel == true
-        if c.studioAttempt != nil || c.studioOutcome != nil, c.studioAgent?.hasSuffix("b") == true { onReview.toggle() }
-        return onReview ? (studio.reviewModel?.name ?? app.selectedModel?.name ?? "") : (app.selectedModel?.name ?? "")
-    }
+    private func model(for c: Conversation, role: StudioRole?) -> String { studio.modelName(of: c) }
 
     private func agentRow(_ c: Conversation, name: String, role: String?, model: String) -> some View {
         Button { store.selection = c.id; open(.chat(c.id)) } label: {
@@ -520,9 +515,18 @@ private struct StudioTeamSheet: View {
             .padding(.horizontal, 22).padding(.top, 18).padding(.bottom, 4)
             Form {
                 Section {
-                    LabeledContent(L("Teammodel")) {
-                        Text(app.selectedModel?.name ?? L("Geen model")).foregroundStyle(.secondary)
+                    // the team model is the app's chat model: choosing it here is the same as under Modellen
+                    Picker(L("Teammodel"), selection: Binding(get: { app.selectedModelID },
+                                                             set: { id in Task { await app.select(id) } })) {
+                        // the chat's model when it is not downloaded yet: say so instead of an empty choice
+                        if !app.models.status(app.selectedModelID).isComplete {
+                            Text(L("Kies een model")).tag(app.selectedModelID)
+                        }
+                        ForEach(app.models.catalog.models.filter { app.models.status($0.id).isComplete }) { m in
+                            Text(m.name).tag(m.id)
+                        }
                     }
+                    .disabled(studio.projects.contains { app.chat.isBusy($0.id) })
                     Picker(L("Tweede model"), selection: Binding(get: { studio.reviewModelID }, set: { studio.reviewModelID = $0 })) {
                         Text(L("Geen")).tag("")
                         ForEach(studio.reviewChoices) { m in Text(m.name).tag(m.id) }
@@ -534,7 +538,7 @@ private struct StudioTeamSheet: View {
                 } header: {
                     Text(L("Modellen"))
                 } footer: {
-                    Text(L("Het teammodel kies je onder Modellen; daarop werken meerdere agents tegelijk. Het tweede model draait ernaast en maakt andere fouten: goed voor het ontwerp, de review en de tweede poging van een lastige stap. Op deze Mac gemeten: een tweede MoE-model is snel genoeg, een dicht 27B-model houdt het team op."))
+                    Text(L("Het teammodel is ook het model van de chat; daarop werken meerdere agents tegelijk. Het tweede model draait ernaast en maakt andere fouten: goed voor het ontwerp, de review en de tweede poging van een lastige stap. Op deze Mac gemeten: een tweede MoE-model is snel genoeg, een dicht 27B-model houdt het team op."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Section {

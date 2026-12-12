@@ -35,6 +35,8 @@ struct ChatView: View {
     private var chatColumn: some View {
         VStack(spacing: 0) {
             LiveStrip()
+            // a Studio conversation says so: who writes here, on which model, in which project
+            if let c = conversation, c.studioRole != nil { StudioChatBar(conversation: c) }
             if let c = conversation, !c.messages.isEmpty {
                 ScrollViewReader { proxy in
                     ScrollView {

@@ -151,6 +151,10 @@ struct Sidebar: View {
                     HStack(spacing: 6) {
                         if c.web != nil {
                             Image(systemName: "globe").font(.caption).foregroundStyle(.secondary).help(L("Van de gedeelde chatpagina"))
+                        } else if c.studioRole != nil {
+                            Image(systemName: StudioLook.symbol(c.studioRole)).font(.caption)
+                                .foregroundStyle(StudioLook.color(c.studioRole)).frame(width: 14)
+                                .help(c.studioLead == nil ? L("Studio: de regisseur") : L("Studio: een agent van de regisseur"))
                         }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(c.displayTitle).lineLimit(1)

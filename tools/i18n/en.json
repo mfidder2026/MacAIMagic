@@ -1293,7 +1293,7 @@
  "Elke ronde die bouwt en getest is, legt de regisseur vast in git.": "The director commits every round that builds and is tested to git.",
  "Geen tweede model": "No second model",
  "Gepauzeerd": "Paused",
- "Het teammodel kies je onder Modellen; daarop werken meerdere agents tegelijk. Het tweede model draait ernaast en maakt andere fouten: goed voor het ontwerp, de review en de tweede poging van een lastige stap. Op deze Mac gemeten: een tweede MoE-model is snel genoeg, een dicht 27B-model houdt het team op.": "You choose the team model under Models; several agents work on it at once. The second model runs beside it and makes other mistakes: good for the design, the review and the second attempt at a hard step. Measured on this Mac: a second MoE model is fast enough, a dense 27B model holds the team up.",
+ "Het teammodel is ook het model van de chat; daarop werken meerdere agents tegelijk. Het tweede model draait ernaast en maakt andere fouten: goed voor het ontwerp, de review en de tweede poging van een lastige stap. Op deze Mac gemeten: een tweede MoE-model is snel genoeg, een dicht 27B-model houdt het team op.": "The team model is also the chat's model; several agents work on it at once. The second model runs beside it and makes other mistakes: good for the design, the review and the second attempt at a hard step. Measured on this Mac: a second MoE model is fast enough, a dense 27B model holds the team up.",
  "Kies een map voor het project": "Choose a folder for the project",
  "Klaar": "Done",
  "Klaar als": "Done when",
@@ -1325,5 +1325,12 @@
  "en nog %@": "and %@ more",
  "gekozen": "chosen",
  "poging": "attempt",
- "vervallen": "dropped"
+ "vervallen": "dropped",
+ "Studio-project %@": "Studio project %@",
+ "Naar het gesprek van de regisseur": "To the director's conversation",
+ "Het overzicht van het project: team, controles, lessen en rondes": "The project's overview: team, checks, lessons and rounds",
+ "%@ op %@: open het gesprek": "%@ on %@: open the conversation",
+ "Kies een model": "Choose a model",
+ "Studio: de regisseur": "Studio: the director",
+ "Studio: een agent van de regisseur": "Studio: one of the director's agents"
 }

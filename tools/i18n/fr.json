@@ -1293,7 +1293,7 @@
  "Elke ronde die bouwt en getest is, legt de regisseur vast in git.": "Le directeur enregistre dans git chaque tour qui compile et est testé.",
  "Geen tweede model": "Pas de second modèle",
  "Gepauzeerd": "En pause",
- "Het teammodel kies je onder Modellen; daarop werken meerdere agents tegelijk. Het tweede model draait ernaast en maakt andere fouten: goed voor het ontwerp, de review en de tweede poging van een lastige stap. Op deze Mac gemeten: een tweede MoE-model is snel genoeg, een dicht 27B-model houdt het team op.": "Le modèle d'équipe se choisit sous Modèles ; plusieurs agents y travaillent à la fois. Le second modèle tourne à côté et fait d'autres erreurs : idéal pour la conception, la relecture et la seconde tentative d'une étape difficile. Mesuré sur ce Mac : un second modèle MoE est assez rapide, un modèle dense de 27B ralentit l'équipe.",
+ "Het teammodel is ook het model van de chat; daarop werken meerdere agents tegelijk. Het tweede model draait ernaast en maakt andere fouten: goed voor het ontwerp, de review en de tweede poging van een lastige stap. Op deze Mac gemeten: een tweede MoE-model is snel genoeg, een dicht 27B-model houdt het team op.": "Le modèle d'équipe est aussi celui du chat ; plusieurs agents y travaillent à la fois. Le second modèle tourne à côté et fait d'autres erreurs : idéal pour la conception, la relecture et la seconde tentative d'une étape difficile. Mesuré sur ce Mac : un second modèle MoE est assez rapide, un modèle dense de 27B ralentit l'équipe.",
  "Kies een map voor het project": "Choisissez un dossier pour le projet",
  "Klaar": "Terminé",
  "Klaar als": "Terminé quand",
@@ -1325,5 +1325,12 @@
  "en nog %@": "et %@ de plus",
  "gekozen": "choisie",
  "poging": "tentative",
- "vervallen": "abandonnée"
+ "vervallen": "abandonnée",
+ "Studio-project %@": "Projet Studio %@",
+ "Naar het gesprek van de regisseur": "Vers la conversation du directeur",
+ "Het overzicht van het project: team, controles, lessen en rondes": "La vue d'ensemble du projet : équipe, contrôles, leçons et tours",
+ "%@ op %@: open het gesprek": "%@ sur %@ : ouvrir la conversation",
+ "Kies een model": "Choisis un modèle",
+ "Studio: de regisseur": "Studio : le directeur",
+ "Studio: een agent van de regisseur": "Studio : un agent du directeur"
 }

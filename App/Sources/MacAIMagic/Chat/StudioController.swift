@@ -92,6 +92,20 @@ final class StudioController: ObservableObject, StudioHandling {
         }
     }
 
+    /// The model a Studio conversation writes on: its role's, and the other one for a second attempt ("…b").
+    func modelName(of c: Conversation) -> String {
+        let role = roles.first { $0.id == c.studioRole }
+        var onReview = role?.onReviewModel == true
+        if c.studioAttempt != nil || c.studioOutcome != nil, c.studioAgent?.hasSuffix("b") == true { onReview.toggle() }
+        let team = app.selectedModel?.name ?? ""
+        return onReview ? (reviewModel?.name ?? team) : team
+    }
+
+    /// The role's title as the user named it ("Programmeur"), or its id.
+    func roleTitle(_ id: String?) -> String {
+        roles.first { $0.id == id }?.title ?? id ?? ""
+    }
+
     // MARK: - projects
 
     /// The directors' conversations, newest first.

@@ -1293,7 +1293,7 @@
  "Elke ronde die bouwt en getest is, legt de regisseur vast in git.": "Jede Runde, die baut und getestet ist, hält der Regisseur in git fest.",
  "Geen tweede model": "Kein zweites Modell",
  "Gepauzeerd": "Pausiert",
- "Het teammodel kies je onder Modellen; daarop werken meerdere agents tegelijk. Het tweede model draait ernaast en maakt andere fouten: goed voor het ontwerp, de review en de tweede poging van een lastige stap. Op deze Mac gemeten: een tweede MoE-model is snel genoeg, een dicht 27B-model houdt het team op.": "Das Teammodell wählst du unter Modelle; darauf arbeiten mehrere Agenten gleichzeitig. Das zweite Modell läuft daneben und macht andere Fehler: gut für den Entwurf, die Prüfung und den zweiten Versuch eines schwierigen Schritts. Auf diesem Mac gemessen: ein zweites MoE-Modell ist schnell genug, ein dichtes 27B-Modell bremst das Team.",
+ "Het teammodel is ook het model van de chat; daarop werken meerdere agents tegelijk. Het tweede model draait ernaast en maakt andere fouten: goed voor het ontwerp, de review en de tweede poging van een lastige stap. Op deze Mac gemeten: een tweede MoE-model is snel genoeg, een dicht 27B-model houdt het team op.": "Das Teammodell ist auch das Modell des Chats; darauf arbeiten mehrere Agenten gleichzeitig. Das zweite Modell läuft daneben und macht andere Fehler: gut für den Entwurf, die Prüfung und den zweiten Versuch eines schwierigen Schritts. Auf diesem Mac gemessen: ein zweites MoE-Modell ist schnell genug, ein dichtes 27B-Modell bremst das Team.",
  "Kies een map voor het project": "Wähle einen Ordner für das Projekt",
  "Klaar": "Fertig",
  "Klaar als": "Fertig, wenn",
@@ -1325,5 +1325,12 @@
  "en nog %@": "und %@ weitere",
  "gekozen": "gewählt",
  "poging": "Versuch",
- "vervallen": "verworfen"
+ "vervallen": "verworfen",
+ "Studio-project %@": "Studio-Projekt %@",
+ "Naar het gesprek van de regisseur": "Zum Gespräch des Regisseurs",
+ "Het overzicht van het project: team, controles, lessen en rondes": "Die Übersicht des Projekts: Team, Prüfungen, Lektionen und Runden",
+ "%@ op %@: open het gesprek": "%@ auf %@: Gespräch öffnen",
+ "Kies een model": "Wähle ein Modell",
+ "Studio: de regisseur": "Studio: der Regisseur",
+ "Studio: een agent van de regisseur": "Studio: ein Agent des Regisseurs"
 }
