@@ -196,25 +196,31 @@ final class StudioController: ObservableObject, StudioHandling {
         let reserve = drawingModel != nil ? ImagePlanner.wholeBytes(ImageSize(width: 512, height: 512)) + ImagePlanner.wholeMargin : 0
         return Self.contexts(team: team, teamSlots: slots, teamExtra: vision ? 1_500_000_000 : 0,
                              review: reviewModel == nil ? nil : loadedReviewIndex(), reviewSlots: reviewSlots,
-                             physical: app.system.physicalMemory, reserve: reserve)
+                             physical: app.system.physicalMemory, gpuLimit: app.system.effectiveGPULimit, reserve: reserve)
     }
 
     /// Every agent gets its model's whole context when the weights, the contexts, macOS and `reserve` (the image model)
     /// fit in memory together; otherwise every agent gets the same number of tokens, never below 16,384.
     /// A model that does not fit whole, or of unknown length, keeps 65,536. Before this every agent had 65,536 at most,
     /// after five agents at 262,144 left the second model no room (2026-12-12): now the second model is counted in.
+    /// Two limits hold: what the GPU may keep (Metal's working set, 112 of 128 GB on the M4 Max), which the weights, the
+    /// contexts and the image model share, and the whole memory, where macOS and each engine's prompt cache in RAM come
+    /// on top. Counting only the whole memory put 9 GB more on the GPU than it allows: the second engine ran out of GPU
+    /// memory after an hour and answered only "Compute error." (2026-12-13).
     nonisolated static func contexts(team: GGUFIndex?, teamSlots: Int, teamExtra: UInt64 = 0, review: GGUFIndex?, reviewSlots: Int,
-                                     physical: UInt64, reserve: UInt64) -> (team: Int, review: Int) {
+                                     physical: UInt64, gpuLimit: UInt64 = 0, reserve: UInt64) -> (team: Int, review: Int) {
         let fallback = AppState.studioAgentContext
         func most(_ i: GGUFIndex?) -> Int { (i?.contextLength ?? 0) > 0 ? i!.contextLength : fallback }
         guard let team, team.kvBytesPerToken > 0 else { return (min(most(team), fallback), min(most(review), fallback)) }
         func weights(_ i: GGUFIndex) -> UInt64 { i.denseBytes + i.expertBytesPerLayer.values.reduce(0, +) + MemoryPlanner.minimumOverhead + 400_000_000 }
-        let fixed = weights(team) + teamExtra + (review.map(weights) ?? 0) + MemoryPlanner.osHeadroom + reserve
+        let onGPU = weights(team) + teamExtra + (review.map(weights) ?? 0) + reserve
+        let inRAM = onGPU + MemoryPlanner.osHeadroom + promptCache * (review == nil ? 1 : 2)
+        let gpu = gpuLimit > 0 ? min(gpuLimit, physical) : physical
         let (tMax, rMax) = (most(team), most(review))
-        guard fixed < physical else { return (min(tMax, fallback), min(rMax, fallback)) }
+        guard onGPU < gpu, inRAM < physical else { return (min(tMax, fallback), min(rMax, fallback)) }
         // every agent the same number of tokens, as many as fit, up to what its model was made for: a model made for a
         // million tokens (Qwen4) does not take the team's room
-        let room = Double(physical - fixed)
+        let room = Double(min(gpu - onGPU, physical - inRAM))
         func bytes(_ t: Int) -> Double {
             Double(team.kvBytesPerToken) * Double(min(t, tMax) * teamSlots)
                 + Double(review?.kvBytesPerToken ?? 0) * Double(min(t, rMax) * (review == nil ? 0 : reviewSlots))
@@ -228,6 +234,10 @@ final class StudioController: ObservableObject, StudioHandling {
         let t = low / 4096 * 4096
         return (min(tMax, max(16_384, t)), min(rMax, max(16_384, t)))
     }
+
+    /// llama-server keeps finished prompts in RAM to take up again (--cache-ram, 8 GiB by default): seen at 4-5 GB
+    /// an entry in the Studio's logs.
+    nonisolated static let promptCache: UInt64 = 8 << 30
 
     /// Answers the second engine writes at once: one per role on it (the designer and the reviewer, and the director
     /// when it runs there), at least 2.

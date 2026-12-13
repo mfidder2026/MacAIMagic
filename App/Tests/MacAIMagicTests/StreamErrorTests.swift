@@ -29,8 +29,8 @@ final class StreamErrorTests: XCTestCase {
     }
 
     func testEveryStudioAgentGetsTheModelsWholeContextWhenItFits() {
-        // 128 GiB: two models of 20 GB, four agents and three, the image model beside them
-        let c = StudioController.contexts(team: model(), teamSlots: 4, review: model(), reviewSlots: 3,
+        // 128 GiB: two models of 12 GB, four agents and three, the image model and two prompt caches beside them
+        let c = StudioController.contexts(team: model(12), teamSlots: 4, review: model(12), reviewSlots: 3,
                                           physical: 137_438_953_472, reserve: 9_000_000_000)
         XCTAssertEqual(c.team, 262_144)
         XCTAssertEqual(c.review, 262_144)
@@ -44,6 +44,7 @@ final class StreamErrorTests: XCTestCase {
         XCTAssertEqual(c.team % 4096, 0)
         // what they take fits in what is left
         let fixed = 2 * (20_000_000_000 + MemoryPlanner.minimumOverhead + 400_000_000) + MemoryPlanner.osHeadroom + 9_000_000_000
+            + 2 * StudioController.promptCache
         XCTAssertLessThanOrEqual(UInt64(36_000 * c.team * 7), 96_000_000_000 - fixed)
         // without a second model the team gets more
         let alone = StudioController.contexts(team: model(), teamSlots: 4, review: nil, reviewSlots: 3,
@@ -53,11 +54,31 @@ final class StreamErrorTests: XCTestCase {
 
     func testAMillionTokenModelDoesNotTakeTheTeamsRoom() {
         // Qwen4 is made for 1,048,576 tokens: the team keeps its whole 262,144 when the rest fits
-        let c = StudioController.contexts(team: model(), teamSlots: 4, review: model(context: 1_048_576), reviewSlots: 3,
+        let c = StudioController.contexts(team: model(12), teamSlots: 4, review: model(12, context: 1_048_576), reviewSlots: 3,
                                           physical: 137_438_953_472, reserve: 9_000_000_000)
         XCTAssertEqual(c.team, 262_144)
         XCTAssertGreaterThanOrEqual(c.review, 262_144)
         XCTAssertLessThan(c.review, 1_048_576)
+    }
+
+    /// The GPU may keep less than the whole memory (Metal's working set): the contexts fit in that, not in the 128 GB.
+    /// The Studio's second engine ran out of GPU memory with 147,456 tokens per agent and answered only "Compute
+    /// error." (2026-12-13).
+    func testTheContextsFitWhatTheGPUMayKeep() {
+        let physical: UInt64 = 137_438_953_472, gpu: UInt64 = 100_000_000_000
+        let c = StudioController.contexts(team: model(30), teamSlots: 5, review: model(30), reviewSlots: 3,
+                                          physical: physical, gpuLimit: gpu, reserve: 9_000_000_000)
+        let onGPU = 2 * (30_000_000_000 + MemoryPlanner.minimumOverhead + 400_000_000) + 9_000_000_000
+        XCTAssertLessThanOrEqual(UInt64(36_000 * c.team * 8) + onGPU, gpu)
+        let whole = StudioController.contexts(team: model(30), teamSlots: 5, review: model(30), reviewSlots: 3,
+                                              physical: physical, reserve: 9_000_000_000)
+        XCTAssertLessThan(c.team, whole.team)
+    }
+
+    func testABrokenGPUBackendIsSeen() {
+        XCTAssertTrue(EngineController.backendBroken("E ggml_metal_graph_compute: backend is in error state from a previous command buffer failure - recreate the backend to recover"))
+        XCTAssertTrue(EngineController.backendBroken("E error: Insufficient Memory (00000008:kIOGPUCommandBufferCallbackErrorOutOfMemory)"))
+        XCTAssertFalse(EngineController.backendBroken("I srv  update_slots: all slots are idle"))
     }
 
     func testAModelThatDoesNotFitKeeps64K() {

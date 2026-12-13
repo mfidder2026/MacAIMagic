@@ -229,6 +229,7 @@ final class EngineController: ObservableObject {
             return
         }
         self.kind = .llama
+        lastLaunch = Launch(model: model, shards: shards, plan: plan, vision: vision, draft: draft, rpc: rpc)
         guard let bin = Paths.engineBinary("llama-server") else {
             state = .failed(L("Engine niet gevonden. Bouw hem met scripts/build_engine.sh."))
             return
@@ -373,6 +374,7 @@ final class EngineController: ObservableObject {
     }
 
     func stop() {
+        restartAfterStop = false
         // the conversation in the engine is saved first, so it continues after a restart without reading it all again
         if process != nil, state == .running, !stopping, slots.hasUnsaved {
             stopping = true
@@ -389,6 +391,7 @@ final class EngineController: ObservableObject {
 
     /// For quitting the app: the save blocks (nothing async runs any more), then the engine stops.
     func stopForQuit() {
+        restartAfterStop = false
         if process != nil {
             if state == .running { slots.saveBlocking() }
             else { writeLog("MacAIMagic: afsluiten, engine niet klaar (\(state)): niets bewaard") }
@@ -414,6 +417,32 @@ final class EngineController: ObservableObject {
             || line.range(of: "maya", options: .caseInsensitive) != nil)
     }
 
+    /// How the running llama-server was started, to start it again the same way after its GPU backend broke.
+    private struct Launch { var model: ModelInfo; var shards: [URL]; var plan: MemoryPlan; var vision: URL?; var draft: URL?; var rpc: String? }
+    private var lastLaunch: Launch?
+    /// The GPU ran out of memory once: llama-server's Metal backend stays broken ("Compute error." to every request
+    /// after), while the process lives on. The engine is stopped and started again (2026-12-13: the Studio's second
+    /// engine answered nothing but errors for an hour).
+    private var restartAfterStop = false
+    /// Restarts in a row without a good answer in between, so a model that never fits does not loop.
+    private var gpuRestarts: [Date] = []
+
+    nonisolated static func backendBroken(_ line: Substring) -> Bool {
+        line.contains("backend is in error state") || line.contains("kIOGPUCommandBufferCallbackErrorOutOfMemory")
+    }
+
+    private func gpuFailed() {
+        guard kind == .llama, process != nil, !stopping, !restartAfterStop, lastLaunch != nil else { return }
+        gpuRestarts = gpuRestarts.filter { Date().timeIntervalSince($0) < 3600 } + [Date()]
+        guard gpuRestarts.count <= 3 else {
+            writeLog("MacAIMagic: het GPU-geheugen raakte opnieuw op; de engine wordt niet nog eens gestart")
+            return
+        }
+        writeLog("MacAIMagic: het GPU-geheugen raakte op en de engine rekent niet meer; hij start opnieuw")
+        restartAfterStop = true
+        stopNow()
+    }
+
     private func consume(_ text: String, raw: Data) {
         // whole lines only: a chunk can end halfway a line
         logPending += text
@@ -431,6 +460,7 @@ final class EngineController: ObservableObject {
             if line.contains("warming up") { state = .starting(L("Opwarmen…")); loadProgress = 0.95 }
             if line.contains("lazy read enabled") { state = .starting(L("Engram-tabellen koppelen…")) }
             if kind == .splash { splashProgress(line) }
+            if Self.backendBroken(line) { gpuFailed() }
         }
         if text.allSatisfy({ $0 == "." || $0 == "\n" }) { loadProgress = min(0.9, loadProgress + 0.002 * Double(text.count)) }
         if logTail.count > 400 { logTail.removeFirst(logTail.count - 400) }
@@ -453,7 +483,11 @@ final class EngineController: ObservableObject {
         }
         phaseStart = nil
         // Splash: 0 a stop, 130/143 a stop before it served; 1 a failed start, 2 refused arguments, 69 gave up
-        if Self.cleanExit(code, kind: kind) || asked {
+        if restartAfterStop, let l = lastLaunch {
+            restartAfterStop = false
+            state = .stopped
+            start(model: l.model, shards: l.shards, plan: l.plan, vision: l.vision, draft: l.draft, rpc: l.rpc)
+        } else if Self.cleanExit(code, kind: kind) || asked {
             state = .stopped
         } else {
             let last = logTail.last(where: { $0.localizedCaseInsensitiveContains("error") || $0.contains("failed") }) ?? logTail.last ?? ""
