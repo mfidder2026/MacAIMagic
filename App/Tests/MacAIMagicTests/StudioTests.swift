@@ -26,6 +26,19 @@ final class StudioRoleTests: XCTestCase {
         XCTAssertTrue(lead.prompt.contains("pas door als je hem zelf in de huidige code hebt gelezen of nagemeten"))
     }
 
+    /// The director's shell may build, run and read, but not change code in place (RIVER: sed -i on main.asm).
+    func testTheDirectorsShellChangesNoCode() {
+        for c in ["sed -i '' 's/lda #0$/lda scrollAcc/' main.asm", "perl -pi -e 's/a/b/' main.asm", "sed -E -i '' 's/x/y/' tools/mkmap.py",
+                  "cat > main.asm <<'EOF'\nx\nEOF", "python3 gen.py >> figuren.asm", "echo x | tee main.asm"] {
+            XCTAssertTrue(StudioRole.leadEditsCode(c), c)
+        }
+        for c in ["./build.sh main.asm 2>&1 | tail -3", "sed -n '284,302p' main.asm", "git diff main.asm > /dev/null",
+                  "python3 \"$R\" build/main.prg --shot build/x.png > /tmp/run.txt 2>&1", "git log --oneline > notes.txt",
+                  "grep -n x main.asm 2> err.log", "echo ok >&2"] {
+            XCTAssertFalse(StudioRole.leadEditsCode(c), c)
+        }
+    }
+
     func testARoleFileReadsBack() throws {
         let r = StudioRole(id: "tester", title: "Tester", model: "team", writes: ["tests/*", "TESTREPORT.md"],
                            summary: "speelt het", prompt: "Je bent de tester.\nTweede regel.")

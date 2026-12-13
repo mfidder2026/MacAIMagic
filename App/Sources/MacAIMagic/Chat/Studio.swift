@@ -30,6 +30,25 @@ struct StudioRole: Equatable, Identifiable {
         return ["md", "txt"].contains(ext)
     }
 
+    /// Does a shell command change a code or data file in place (sed -i, perl -i, a redirect or tee into one)?
+    static func leadEditsCode(_ command: String) -> Bool {
+        if command.range(of: #"\b(sed|perl|gsed)\s+(-[A-Za-z]*\s+)*-[A-Za-z]*i"#, options: .regularExpression) != nil { return true }
+        // > file, >> file or tee file, for a file that is not a note, a log or /dev/null
+        let pattern = #"(>>?|\btee\s+(-a\s+)?)\s*["']?([^\s"'|;&>]+)"#
+        guard let re = try? NSRegularExpression(pattern: pattern) else { return false }
+        let ns = command as NSString
+        for m in re.matches(in: command, range: NSRange(location: 0, length: ns.length)) {
+            let start = m.range.location
+            if start > 0, "0123456789&".contains(Character(ns.substring(with: NSRange(location: start - 1, length: 1)))) { continue }
+            let target = ns.substring(with: m.range(at: 3))
+            if target.hasPrefix("&") || target.hasPrefix("/dev/") { continue }
+            let ext = (target as NSString).pathExtension.lowercased()
+            if ["md", "txt", "log", "png", ""].contains(ext) || target.hasPrefix("/tmp/") || target.contains("/T/") { continue }
+            return true
+        }
+        return false
+    }
+
     /// Front matter (`key: value` lines between `---`) and the text after it.
     static func parse(_ text: String, id: String) -> StudioRole? {
         var lines = text.components(separatedBy: "\n")
@@ -88,6 +107,11 @@ struct StudioRun {
            !StudioRole.leadMayWrite(path) {
             // In RIVER (13 Dec 2026) the director spent 75 of 200 minutes repairing code itself, against its prompt
             return "As director you do not write code or data yourself: give it to an agent with start_agent (the file, the routine, what is wrong and how you saw it). You write only notes (*.md)."
+        }
+        if isLead, call.name == "run_command", let command = WorkspaceTools.args(call)["command"] as? String,
+           StudioRole.leadEditsCode(command) {
+            // In RIVER (13 Dec 2026) the director, refused edit_file, repaired main.asm with sed -i instead
+            return "As director you do not change code or data, also not with sed -i, perl -i or a redirect into a file: give it to an agent with start_agent. Reading, building, running and git stay yours."
         }
         guard !isLead, WorkspaceTools.right(for: call.name) == .write || call.name == StudioTools.draw, !role.writes.isEmpty else { return nil }
         let path = WorkspaceTools.args(call)["path"] as? String ?? ""
