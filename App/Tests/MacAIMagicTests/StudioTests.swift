@@ -105,7 +105,8 @@ final class StudioRoleTests: XCTestCase {
     func testTheDirectorCanStopAStuckAgent() {
         XCTAssertTrue(StudioTools.names.contains(StudioTools.stop))
         let names = StudioTools.definitions.compactMap { ($0["function"] as? [String: Any])?["name"] as? String }
-        XCTAssertEqual(Set(names), StudioTools.names)
+        // draw_image is the agents' own, not the director's
+        XCTAssertEqual(Set(names), StudioTools.names.subtracting([StudioTools.draw]))
         let director = StudioDefaults.roles.first { $0.id == StudioDefaults.lead }!
         XCTAssertTrue(director.prompt.contains("stop_agent"))
         XCTAssertGreaterThanOrEqual(StudioController.waitLimit, .seconds(60))
@@ -117,9 +118,18 @@ final class StudioRoleTests: XCTestCase {
         let lead = StudioRun(role: roles[0], lead: UUID(), isLead: true, team: Array(roles.dropFirst()))
         let agent = StudioRun(role: roles[2], lead: UUID(), isLead: false)
         func names() -> Set<String> { Set(chat.currentTools.compactMap { ($0["function"] as? [String: Any])?["name"] as? String }) }
-        ChatClient.$runStudio.withValue(lead) { XCTAssertTrue(names().isSuperset(of: StudioTools.names)) }
+        ChatClient.$runStudio.withValue(lead) {
+            XCTAssertTrue(names().isSuperset(of: StudioTools.names.subtracting([StudioTools.draw])))
+            XCTAssertFalse(names().contains(StudioTools.draw), "the director hands drawing to the designer")
+        }
         // an agent has only add_lesson of the Studio's tools: the lessons come from everyone
-        ChatClient.$runStudio.withValue(agent) { XCTAssertEqual(names().intersection(StudioTools.names), StudioTools.agentNames) }
+        ChatClient.$runStudio.withValue(agent) { XCTAssertEqual(names().intersection(StudioTools.names), [StudioTools.lesson]) }
+        // and draw_image when there is an image model
+        let drawing = StudioRun(role: roles[2], lead: UUID(), isLead: false, imageModel: "FLUX.2 klein 4B")
+        ChatClient.$runStudio.withValue(drawing) { XCTAssertEqual(names().intersection(StudioTools.names), StudioTools.agentNames) }
+        let leadWithImages = StudioRun(role: roles[0], lead: UUID(), isLead: true, team: Array(roles.dropFirst()), imageModel: "FLUX.2 klein 4B")
+        XCTAssertTrue(leadWithImages.promptSection.contains("draw_image"), "the director knows the team can draw")
+        XCTAssertFalse(lead.promptSection.contains("draw_image"))
         XCTAssertTrue(names().isDisjoint(with: StudioTools.names))
         XCTAssertTrue(lead.promptSection.contains("programmeur"), "the director knows its team")
         XCTAssertTrue(agent.promptSection.contains("src/*"), "an agent knows what it may write")

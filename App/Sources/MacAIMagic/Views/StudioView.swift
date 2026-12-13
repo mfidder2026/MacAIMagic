@@ -533,6 +533,11 @@ private struct StudioTeamSheet: View {
                         Text(L("Geen")).tag("")
                         ForEach(studio.reviewChoices) { m in Text(m.name).tag(m.id) }
                     }
+                    // the third model: the agents draw with it (draw_image), the same one as under Afbeeldingen
+                    LabeledContent(L("Beeldmodel")) {
+                        Text(studio.drawingModel?.name ?? L("Geen: download er een onder Modellen"))
+                            .foregroundStyle(studio.drawingModel == nil ? .secondary : .primary)
+                    }
                     Stepper(L("Tegelijk aan het werk: \(studio.slots)"), value: Binding(get: { studio.slots }, set: { studio.slots = $0 }), in: 2...6)
                     DetailToggle(L("Agents werken zonder te vragen in de projectmap"),
                                  detail: L("Aan: schrijven en opdrachten draaien in de projectmap gaan zonder kaart, zodat het team doorwerkt als je weg bent (wat je onder Instellingen → Rechten verbiedt, blijft verboden). Uit: elke agent vraagt het jou op een kaart."),
@@ -540,7 +545,7 @@ private struct StudioTeamSheet: View {
                 } header: {
                     Text(L("Modellen"))
                 } footer: {
-                    Text(L("Het teammodel is ook het model van de chat; daarop werken meerdere agents tegelijk. Het tweede model draait ernaast en maakt andere fouten: goed voor het ontwerp, de review en de tweede poging van een lastige stap. Op deze Mac gemeten: een tweede MoE-model is snel genoeg, een dicht 27B-model houdt het team op."))
+                    Text(L("Het teammodel is ook het model van de chat; daarop werken meerdere agents tegelijk. Het tweede model draait ernaast en maakt andere fouten: goed voor het ontwerp, de review en de tweede poging van een lastige stap. Op deze Mac gemeten: een tweede MoE-model is snel genoeg, een dicht 27B-model houdt het team op.") + " " + L("Met het beeldmodel tekenen de agents figuren en sprites; de app maakt er zelf een sprite van."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Section {

@@ -56,6 +56,8 @@ struct StudioRun {
     var team: [StudioRole] = []
     /// The models, for the director's overview: (team, review).
     var models: (team: String, review: String?) = ("", nil)
+    /// The image model the agents draw with (draw_image), when it is downloaded.
+    var imageModel: String?
 
     var promptSection: String {
         var text = role.prompt
@@ -65,6 +67,9 @@ struct StudioRun {
                 return "- \(r.id) (\(r.title), \(model)): \(r.summary)"
             }.joined(separator: "\n")
             text += "\n\n" + L("Je team (start_agent met de naam links):") + "\n" + list
+            if let imageModel {
+                text += "\n" + L("Beeldmodel: \(imageModel). Elke agent kan ermee tekenen (draw_image), ook een C64-sprite; geef tekenwerk aan de vormgever.")
+            }
         } else if !role.writes.isEmpty {
             text += "\n\n" + L("Je mag in de projectmap alleen deze bestanden schrijven of wijzigen: \(role.writes.joined(separator: ", ")). Andere bestanden lees je alleen; heb je daar een wijziging nodig, zeg dat dan in je verslag.")
         }
@@ -73,7 +78,7 @@ struct StudioRun {
 
     /// Why a write tool may not run for this role, or nil when it may.
     @MainActor func refusal(for call: ToolCall) -> String? {
-        guard !isLead, WorkspaceTools.right(for: call.name) == .write, !role.writes.isEmpty else { return nil }
+        guard !isLead, WorkspaceTools.right(for: call.name) == .write || call.name == StudioTools.draw, !role.writes.isEmpty else { return nil }
         let path = WorkspaceTools.args(call)["path"] as? String ?? ""
         guard let url = try? WorkspaceTools.resolve(path), let root = WorkspaceTools.workspace else { return nil }
         let rootPath = root.standardizedFileURL.path
@@ -92,9 +97,23 @@ enum StudioTools {
     static let check = "set_check"
     static let choose = "choose_attempt"
     static let lesson = "add_lesson"
-    static let names: Set<String> = [start, wait, stop, check, choose, lesson]
+    static let draw = "draw_image"
+    static let names: Set<String> = [start, wait, stop, check, choose, lesson, draw]
     /// What every agent has, not only the director.
-    static let agentNames: Set<String> = [lesson]
+    static let agentNames: Set<String> = [lesson, draw]
+
+    /// draw_image, for the agents when an image model is there: FLUX draws, and for a sprite the harness turns the
+    /// picture into a grid that the agent cleans up (RESEARCH section 42).
+    static let drawDefinition: [String: Any] = ["type": "function", "function": [
+        "name": draw,
+        "description": "Draw a picture with the image model (FLUX), about 15 seconds. For a sprite, pass sprite: the picture is also turned into a sprite grid of that format (cropped, fitted, the nearest palette colours), saved beside it as <name>-sprite.png (the sprite as the C64 shows it) and <name>-sprite.txt (the grid, its colours and its 63 bytes), and the grid comes back to you. The image model draws far better than you can by hand, and loose pixels are already removed: use the grid as it is and change at most a few pixels where something is clearly wrong (look at both pictures with view_image if you can); never redraw it. Not good enough: draw again with another seed. Then write it in the project's own format. Describe one object in English, its colours and its pose; for more frames of one figure, keep the description the same and change only the pose.",
+        "parameters": ["type": "object", "properties": [
+            "description": ["type": "string", "description": "What to draw, in English: one object, e.g. 'a small knight with a red cape and a silver helmet, seen from the side, walking'."],
+            "path": ["type": "string", "description": "Where the picture goes in the project folder, a .png, e.g. gfx/hero-walk1.png."],
+            "sprite": ["type": "string", "enum": ["c64-multicolor", "c64-hires"], "description": "Optional: also make a sprite of it. c64-multicolor: 12 x 21 double-wide pixels, 3 colours; c64-hires: 24 x 21, 1 colour."],
+            "seed": ["type": "integer", "description": "Optional: the same seed and description give the same picture; another seed another one."],
+        ], "required": ["description", "path"]],
+    ]]
 
     /// add_lesson, for every role.
     static let lessonDefinition: [String: Any] = ["type": "function", "function": [
@@ -159,6 +178,7 @@ enum StudioTools {
         if call.name == check { return L("Controle instellen: \(a["command"] as? String ?? "")") }
         if call.name == choose { return L("Poging kiezen: \(a["agent"] as? String ?? "")") }
         if call.name == lesson { return L("Les: \(String((a["lesson"] as? String ?? "").prefix(80)))") }
+        if call.name == draw { return L("Tekenen: \(String((a["description"] as? String ?? "").prefix(80)))") }
         let names = (a["agents"] as? [String]) ?? []
         return names.isEmpty ? L("Wachten op de agents") : L("Wachten op \(names.joined(separator: ", "))")
     }
@@ -238,7 +258,7 @@ Eindig met KLAAR en een kort verslag: welke bestanden en routines, wat je zag to
 Je maakt de vormgeving van het project: beeld, figuren, kaarten of schermen, teksten, muziek en geluid.
 
 \(skills)
-De skill zegt in welke vorm het project beeld en geluid wil en met welk gereedschap je ze maakt; maak waar het kan een bronbestand en laat het bouwscript de data eruit maken. Eigen figuren en kaarten, niets uit bestaande producten. Bouw na elke wijziging en kijk naar het resultaat (een screenshot met view_image): iets is pas goed als je het hebt gezien. Eindig met KLAAR en een verslag: welke bestanden, en welke namen, nummers of labels de programmeur gebruikt.
+De skill zegt in welke vorm het project beeld en geluid wil en met welk gereedschap je ze maakt; maak waar het kan een bronbestand en laat het bouwscript de data eruit maken. Eigen figuren en kaarten, niets uit bestaande producten. Heb je draw_image, teken figuren en sprites daar dan mee: het beeldmodel tekent veel beter dan jij met de hand. Gebruik het raster zoals het is (hooguit een paar pixels verbeteren, nooit overtekenen; niet goed: teken opnieuw met een andere seed) en zet het in de vorm die het project wil. Bouw na elke wijziging en kijk naar het resultaat (een screenshot met view_image): iets is pas goed als je het hebt gezien. Eindig met KLAAR en een verslag: welke bestanden, en welke namen, nummers of labels de programmeur gebruikt.
 """),
         StudioRole(id: "tester", title: L("Tester"), model: "team", writes: ["tests/*", "TESTREPORT.md"],
                    summary: L("bouwt, draait het, PASS of FAIL per controle"),

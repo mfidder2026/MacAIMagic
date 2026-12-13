@@ -496,6 +496,9 @@ final class ChatClient: ObservableObject {
                 if Self.runWeb && !Self.webAllows(call.name) {
                     text = "This tool is not available in a conversation from the shared chat page. Use the web, the browser or the files in the chosen folder, or tell the user it can only be done in MacAIMagic on the Mac itself."
                     activities[activities.count - 1].denied = true
+                } else if isStudio, let run = Self.runStudio, let refusal = run.refusal(for: call) {
+                    text = refusal
+                    activities[activities.count - 1].denied = true
                 } else if isStudio {
                     text = await studio?.handle(call, lead: Self.runStudio?.lead ?? id, from: id) ?? "The Studio is not available."
                 } else if isWorkspace, let studio = Self.runStudio, let refusal = studio.refusal(for: call) {
@@ -1113,7 +1116,10 @@ final class ChatClient: ObservableObject {
             if s.appTools, let control = appControl { tools += AppTools.definitions(skills: s.skills, settings: control.settingNames) }
         }
         if Self.runStudio?.isLead == true { tools += StudioTools.definitions }
-        else if Self.runStudio != nil { tools.append(StudioTools.lessonDefinition) }
+        else if let run = Self.runStudio {
+            tools.append(StudioTools.lessonDefinition)
+            if run.imageModel != nil { tools.append(StudioTools.drawDefinition) }
+        }
         // connectors: only when one is switched on, and then the tools of those this conversation loaded
         let mcp = MCPManager.shared
         if !mcp.enabled.isEmpty {

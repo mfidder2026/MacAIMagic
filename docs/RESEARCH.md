@@ -1741,3 +1741,34 @@ Qwen3.8-Flash-Next (109 GB) does not fit beside any architect in 128 GB; Qwen3.8
   window), each after a defect it found; the programmer fixed both. Agents started later got them with their task.
 - No attempts (attempts=2): nothing failed twice, so the director had no reason to.
 - Checked here afterwards: 33 tests OK, overlap refused with exit 1, a bad date gives exit 2 without a traceback.
+
+## 42. Which model draws a C64 sprite best (2026-12-12/13, M4 Max)
+
+On the owner's request: which model makes the nicest 12 x 21 multicolour C64 sprite, and if FLUX is best, FLUX in the
+Studio as a third model for graphics. Subject: a small Zelda-like adventure hero (green tunic, pointed cap, blond hair,
+sword and shield), front and side. Each model on its own engine, nothing else running.
+
+| Model | Result | Time per sprite |
+|---|---|---|
+| FLUX.2 klein 4B, 512 x 512, then converted | the best picture by far; after conversion recognisable, but noisy | 11 s |
+| Qwen3.8-Flash-Next, thinking (32k) | clean, readable sprites, every size right | 5-10 min |
+| Qwen3.8-27B, no thinking | right size, a green blob with a cap | 10 s |
+| Qwen3.6 Heretic, thinking | 1 of 3 right, messy | 1.5-6 min |
+| Qwen3-Coder-Next, Ministral-3-8B | wrong widths, nothing recognisable | 2-3 s |
+| Ling-3.0-tiny, Qwen4-35B-A3B, thinking | empty after 4-8 minutes of thinking | - |
+
+The converter (`SpriteConverter`): the background is the median of the corners (FLUX is asked for magenta), the object
+is cropped and fitted (centred, on the bottom), a cell with 45% of the object is solid, the colours are the
+combination of 3 of the 16 (560 tried) nearest to the object's pixels, and a cell takes the colour most of its pixels
+have. Then `tidy`: a pixel without neighbours goes, a hole is filled, a speck inside one colour takes that colour. The
+Swift version gives the same grid as the Python one it was tried with.
+
+A model cleaning up the converted grid does not help. Qwen3.8-Flash-Next with thinking took 8 minutes per sprite and
+gave nothing (2 of 2 empty); without thinking 4 s, but it redrew 2 of 4 heroes into a blob. So draw_image hands the agent
+the tidied grid with the instruction to change at most a few pixels, or to draw again with another seed.
+
+In the Studio: `draw_image` (agents only, when the image model is downloaded) draws at 512 x 512 beside the team's
+engines, copies the picture into the project, and for `sprite: c64-multicolor|c64-hires` writes `<name>-sprite.png`
+and `<name>-sprite.txt` (grid, colours, 63 bytes) beside it. Nothing is stopped for it; without
+`ImagePlanner.wholeBytes + margin + osHeadroom` free (some 13 GB), the agent hears why. Not yet run in a whole Studio
+project with real models.

@@ -170,7 +170,13 @@ final class StudioController: ObservableObject, StudioHandling {
 
     private func leadRun(_ role: StudioRole, lead: Conversation.ID) -> StudioRun {
         StudioRun(role: role, lead: lead, isLead: true, team: roles.filter { $0.id != StudioDefaults.lead },
-                  models: (app.selectedModel?.name ?? "", reviewModel?.name))
+                  models: (app.selectedModel?.name ?? "", reviewModel?.name), imageModel: drawingModel?.name)
+    }
+
+    /// The image model the agents draw with: the one chosen under Modellen, once all its files are there.
+    var drawingModel: ModelInfo? {
+        guard let m = app.imageModel, app.models.status(m.id).isComplete else { return nil }
+        return m
     }
 
     /// Answers the second engine writes at once: one per role on it (the designer and the reviewer, and the director
@@ -270,9 +276,74 @@ final class StudioController: ObservableObject, StudioHandling {
             return await choose(a["agent"] as? String ?? "", lead: lead)
         case StudioTools.lesson:
             return addLesson(a["lesson"] as? String ?? "", everywhere: a["all_projects"] as? Bool ?? false, lead: lead, from: from)
+        case StudioTools.draw:
+            guard from != lead else { return "Drawing is the designer's work: give it to the vormgever with start_agent." }
+            let seed = (a["seed"] as? Int) ?? Int(a["seed"] as? String ?? "")
+            return await draw(a["description"] as? String ?? "", path: a["path"] as? String ?? "",
+                              sprite: (a["sprite"] as? String).flatMap { $0.isEmpty ? nil : $0 }, seed: seed)
         default:
             return "Unknown Studio tool \(call.name)."
         }
+    }
+
+    /// draw_image: the image model draws, beside the team's engines, and a sprite is made of the picture. Nothing is
+    /// stopped for it: the agents need their engines, so without the room the agent hears why.
+    func draw(_ description: String, path: String, sprite: String?, seed: Int?) async -> String {
+        let what = description.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !what.isEmpty else { return "Say what to draw in description." }
+        guard let m = drawingModel else { return "There is no image model on this Mac (Modellen → Afbeeldingen). Make the graphics by hand." }
+        var format: SpriteFormat?
+        if let sprite {
+            guard let f = SpriteFormat.named(sprite) else {
+                return "Unknown sprite format \(sprite); use \(SpriteFormat.all.map(\.name).joined(separator: " or "))."
+            }
+            format = f
+        }
+        let target: URL
+        do { target = try WorkspaceTools.resolve(path.lowercased().hasSuffix(".png") ? path : path + ".png") } catch {
+            return "Cannot write \(path): \(error.localizedDescription)"
+        }
+        // another agent, or the user on Afbeeldingen, may be drawing: one picture at a time
+        let started = Date()
+        while app.images.busy {
+            if Date().timeIntervalSince(started) > 600 { return "The image model has been busy for 10 minutes. Try again later." }
+            try? await Task.sleep(for: .seconds(1))
+            if Task.isCancelled { return "Stopped." }
+        }
+        let size = ImageSize(width: 512, height: 512)
+        let need = ImagePlanner.wholeBytes(size) + ImagePlanner.wholeMargin + MemoryPlanner.osHeadroom
+        if SystemInfo.availableMemory() < need {
+            return String(format: "Not enough free memory beside the team's models to draw (%.1f GB free, %.1f GB needed). Make the graphics by hand.",
+                          Double(SystemInfo.availableMemory()) / 1e9, Double(need) / 1e9)
+        }
+        let prompt = format.map { SpriteConverter.prompt(what, format: $0) } ?? what
+        let files = app.models.shardURLs(m).map(\.path)
+        guard let made = await app.images.make(prompt: prompt, size: size, system: app.system, files: files, seed: seed, drawer: m.shortName) else {
+            return "The image model did not draw it: \(app.images.error ?? "stopped")."
+        }
+        let fm = FileManager.default
+        try? fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? fm.removeItem(at: target)
+        do { try fm.copyItem(at: URL(fileURLWithPath: made.path), to: target) } catch {
+            return "The picture was made (\(made.path)) but could not be copied to \(path): \(error.localizedDescription)"
+        }
+        let rel = WorkspaceTools.relative(target)
+        var out = String(format: "Drawn in %.0f s (seed %d): \(rel), 512 x 512.", made.seconds, made.seed)
+        guard let format else { return out }
+        guard let picture = SpriteConverter.Picture(url: target), let s = SpriteConverter.convert(picture, format: format).map(SpriteConverter.tidy) else {
+            return out + " No object could be found on its background, so there is no sprite; try another seed or a simpler description."
+        }
+        let base = target.deletingPathExtension().lastPathComponent
+        let png = target.deletingLastPathComponent().appendingPathComponent(base + "-sprite.png")
+        let txt = target.deletingLastPathComponent().appendingPathComponent(base + "-sprite.txt")
+        try? SpriteConverter.png(s)?.write(to: png)
+        let bytes = s.bytes.map { String(format: "$%02x", $0) }
+        let rowsOfBytes = stride(from: 0, to: bytes.count, by: 3).map { bytes[$0..<min($0 + 3, bytes.count)].joined(separator: ",") }
+        let file = "\(format.name) sprite of \(rel), seed \(made.seed)\n\(s.text)\n\nbytes (3 per row):\n" + rowsOfBytes.joined(separator: "\n") + "\n"
+        try? file.write(to: txt, atomically: true, encoding: .utf8)
+        out += "\nSprite (\(format.columns) x \(format.rows), \(format.name)): \(WorkspaceTools.relative(png)) and \(WorkspaceTools.relative(txt)).\n"
+        out += s.text + "\n\nLoose pixels are already gone. Use it as it is: change at most a few pixels where something is clearly wrong, never redraw it (a model that redrew it made it worse). Then write it in the project's own format."
+        return out
     }
 
     private func folder(of lead: Conversation.ID) -> URL? {
@@ -379,7 +450,7 @@ final class StudioController: ObservableObject, StudioHandling {
         }
         var own = role
         if let writes = app.store.conversations.first(where: { $0.id == conversation })?.studioWrites { own.writes = writes }
-        let run = StudioRun(role: own, lead: lead, isLead: false)
+        let run = StudioRun(role: own, lead: lead, isLead: false, imageModel: drawingModel?.name)
         app.chat.send(text: task, attachments: [], in: conversation, store: app.store, baseURL: base, engine: engine, studio: run)
         return model
     }

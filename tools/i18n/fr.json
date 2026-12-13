@@ -1338,5 +1338,10 @@
  "Tweede model %@ laden": "Chargement du second modèle %@",
  "na het teammodel": "après le modèle d'équipe",
  "start zo": "démarre bientôt",
- "%@%% · nog ongeveer %@ s": "%@%% · encore environ %@ s"
+ "%@%% · nog ongeveer %@ s": "%@%% · encore environ %@ s",
+ "Beeldmodel": "Modèle d’image",
+ "Geen: download er een onder Modellen": "Aucun : télécharges-en un sous Modèles",
+ "Met het beeldmodel tekenen de agents figuren en sprites; de app maakt er zelf een sprite van.": "Avec le modèle d’image, les agents dessinent figures et sprites ; l’app en fait elle-même un sprite.",
+ "Beeldmodel: %@. Elke agent kan ermee tekenen (draw_image), ook een C64-sprite; geef tekenwerk aan de vormgever.": "Modèle d’image : %@. Chaque agent peut dessiner avec (draw_image), aussi un sprite C64 ; confie le dessin au graphiste.",
+ "Tekenen: %@": "Dessin : %@"
 }
