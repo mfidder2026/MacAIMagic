@@ -366,16 +366,24 @@ final class ChatClient: ObservableObject {
             noteChanges(id, store: store)
             // the last round is complete here (its results, a picture it looked at): on disk before the next one starts
             store.saveOnTheWay()
-            if let used = store.conversations.first(where: { $0.id == id })?.contextTokens,
-               Double(used) > Double(contextLimit) * Self.compactAt,
-               !trimOldResults(id, store: store, used: used) {
-                await compact(id, store: store, baseURL: baseURL)
-            }
             // each round keeps its own steps, so the chat shows thinking, text and steps in the order they came
             if !activities.isEmpty { tookSteps = true }
             activities = []
             let reply = ChatMessage(role: .assistant, text: "", activities: activities, sources: sources)
             store.update(id) { $0.messages.append(reply) }
+            if let used = store.conversations.first(where: { $0.id == id })?.contextTokens,
+               Double(used) > Double(contextLimit) * Self.compactAt,
+               !trimOldResults(id, store: store, used: used) {
+                // the summary takes a while and the engine reads the conversation anew after it: the chat says so,
+                // in the answer that comes after it, instead of standing still (the Studio's director, 2026-12-13)
+                store.update(id) { c in
+                    if let i = c.messages.lastIndex(where: { $0.id == reply.id }) { c.messages[i].preparing = L("Het gesprek wordt samengevat, zodat het weer in de context past…") }
+                }
+                await compact(id, store: store, baseURL: baseURL, excluding: reply.id)
+                store.update(id) { c in
+                    if let i = c.messages.lastIndex(where: { $0.id == reply.id }) { c.messages[i].preparing = L("Samengevat; het model leest het gesprek opnieuw…") }
+                }
+            }
 
             var result = StreamResult()
             var retried = false
