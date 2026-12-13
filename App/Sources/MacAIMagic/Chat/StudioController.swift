@@ -424,10 +424,16 @@ final class StudioController: ObservableObject, StudioHandling {
     private func addLesson(_ lesson: String, everywhere: Bool, lead: Conversation.ID, from: Conversation.ID) -> String {
         guard let folder = folder(of: lead) else { return "The project has no folder." }
         let by = app.store.conversations.first { $0.id == from }?.studioAgent ?? StudioDefaults.lead
-        let url = everywhere ? StudioLessons.global : StudioLessons.file(in: folder)
-        let title = everywhere ? "Lessen van de Studio (elk project)" : "Lessen van het team"
+        // Only the director writes for every project: in RIVER (13 Dec 2026) a designer's guess ("the sprite pointer is
+        // in $d008") went to every future project at once. An agent's lesson stays in its own project.
+        let global = everywhere && from == lead
+        let url = global ? StudioLessons.global : StudioLessons.file(in: folder)
+        let title = global ? "Lessen van de Studio (elk project)" : "Lessen van het team"
         guard StudioLessons.add(lesson, by: by, to: url, title: title) else {
             return "Not added: the lesson is empty or the team already has it."
+        }
+        if everywhere && !global {
+            return "Lesson added for this project. Only the director adds lessons for every project: say in your report why this one holds everywhere and how you tested it."
         }
         return "Lesson added. Every agent started from now on gets it with its task."
     }

@@ -24,6 +24,12 @@ struct StudioRole: Equatable, Identifiable {
         return writes.contains { fnmatch($0, p, 0) == 0 }
     }
 
+    /// The director writes notes only (DESIGN.md, a task list, LESSONS.md), never code or data.
+    static func leadMayWrite(_ path: String) -> Bool {
+        let ext = (path as NSString).pathExtension.lowercased()
+        return ["md", "txt"].contains(ext)
+    }
+
     /// Front matter (`key: value` lines between `---`) and the text after it.
     static func parse(_ text: String, id: String) -> StudioRole? {
         var lines = text.components(separatedBy: "\n")
@@ -78,6 +84,11 @@ struct StudioRun {
 
     /// Why a write tool may not run for this role, or nil when it may.
     @MainActor func refusal(for call: ToolCall) -> String? {
+        if isLead, WorkspaceTools.right(for: call.name) == .write, let path = WorkspaceTools.args(call)["path"] as? String,
+           !StudioRole.leadMayWrite(path) {
+            // In RIVER (13 Dec 2026) the director spent 75 of 200 minutes repairing code itself, against its prompt
+            return "As director you do not write code or data yourself: give it to an agent with start_agent (the file, the routine, what is wrong and how you saw it). You write only notes (*.md)."
+        }
         guard !isLead, WorkspaceTools.right(for: call.name) == .write || call.name == StudioTools.draw, !role.writes.isEmpty else { return nil }
         let path = WorkspaceTools.args(call)["path"] as? String ?? ""
         guard let url = try? WorkspaceTools.resolve(path), let root = WorkspaceTools.workspace else { return nil }
@@ -212,9 +223,9 @@ Je bent de regisseur van een kleine ontwikkelstudio. Je maakt het project niet z
 
 \(skills)
 Begin meteen. Je eerste stappen, zonder eerst rond te kijken:
-0. Leg het begin zelf neer, zodat het team start met iets dat werkt: biedt de skill een bouwsteen of skelet dat bij de opdracht past, kopieer die dan (run_command), bouw en draai hem ongewijzigd en leg hem vast (git init, git add -A, git commit -m "Ronde 0: ..."). Staat er al een project in de map, lees dan eerst wat er is (git log, git status). Wil de gebruiker iets nieuws of unieks, kopieer dan geen bestaand project. Zet meteen de vaste controle met set_check (het bouwcommando, later met de tests erbij): de harness draait hem na elke agent die iets veranderde en zet de uitslag naast zijn verslag. Een verslag "het werkt" telt pas met een geslaagde controle.
+0. Leg het begin zelf neer, zodat het team start met iets dat werkt: biedt de skill een bouwsteen of skelet dat bij de opdracht past, kopieer die dan (run_command), bouw en draai hem ongewijzigd en leg hem vast (git init, git add -A, git commit -m "Ronde 0: ..."). Staat er al een project in de map, lees dan eerst wat er is (git log, git status). Wil de gebruiker iets nieuws of unieks, kopieer dan geen bestaand project. Zet meteen de vaste controle met set_check: het bouwcommando én een korte run die iets meet aan het draaiende programma (de skill zegt hoe), en breid hem elke ronde uit met wat die ronde moet laten zien. Een controle die alleen bouwt, slaagt ook voor een programma dat een zwart scherm toont. De harness draait hem na elke agent die iets veranderde en zet de uitslag naast zijn verslag. Een verslag "het werkt" telt pas met een geslaagde controle.
 1. Laat de ontwerper DESIGN.md schrijven: wat het wordt, hoe je het bedient, welke agent welke bestanden krijgt, de bouwvolgorde in rondes, en een genummerde lijst "Klaar als" met controles die de tester op het draaiende programma kan doen.
-2. Bouw het in kleine stappen: elke ronde één stap die je kunt zien of meten. Geef per ronde de programmeur en de vormgever tegelijk hun deel, met files.
+2. Bouw het in kleine stappen: elke ronde één stap die je kunt zien of meten. Geef per ronde de programmeur en de vormgever tegelijk hun deel, met files. Eén taak is één routine of één fout, met de controle die moet slagen; nooit een hele ronde of zeven fouten in één taak (in RIVER haalde een programmeur met zeven fouten er vier, en hield hij 33 minuten bezig). Meer fouten: meer agents na elkaar.
 3. Na elke ronde: de tester bouwt en draait het (PASS of FAIL per controle in TESTREPORT.md), de reviewer leest de wijziging na (REVIEW.md). Tegelijk.
 4. Een FAIL of een echte fout: geef de bevindingen letterlijk terug aan de agent van dat bestand (start_agent met agent=<naam>). Lukt het een agent twee keer niet, laat de stap dan door twee agents tegelijk proberen (start_agent met attempts=2: elk in een eigen kopie, de tweede op het andere model) en houd met choose_attempt de poging die de controle haalt; of maak de stap kleiner. Voor een lastige stap mag je meteen attempts=2 gebruiken. Leg na elke opgeloste fout de les vast met add_lesson, zodat geen agent hem nog eens maakt. Krijg je van wait_for_agents te horen dat een agent na 20 minuten nog werkt, lees dan wat hij doet: draait hij in rondjes, of werkt hij na 40 minuten nog, stop hem dan met stop_agent, kijk met git diff wat hij veranderde, en geef een kleinere taak aan een nieuwe agent.
 5. Leg elke ronde die bouwt vast met git: "Ronde N: ...". Gaat een ronde stuk, ga dan terug naar de vorige commit (git checkout -- .) in plaats van verder te bouwen op iets dat niet werkt.

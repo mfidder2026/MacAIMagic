@@ -6,6 +6,25 @@ private let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent
 /// The Studio's roles, what they may write, and the model gate with several slots.
 @MainActor
 final class StudioRoleTests: XCTestCase {
+    /// The director writes notes, never code: in RIVER it repaired main.asm itself for 75 minutes (13 Dec 2026).
+    func testTheDirectorWritesNoCode() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("lead-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let lead = StudioDefaults.roles.first { $0.id == StudioDefaults.lead }!
+        let run = StudioRun(role: lead, lead: UUID(), isLead: true, imageModel: nil)
+        func call(_ tool: String, _ path: String) -> ToolCall {
+            ToolCall(id: "1", name: tool, arguments: "{\"path\":\"\(path)\",\"content\":\"x\"}")
+        }
+        WorkspaceTools.$current.withValue(folder.path) {
+            XCTAssertNotNil(run.refusal(for: call("write_file", "main.asm")))
+            XCTAssertNotNil(run.refusal(for: call("edit_file", "tools/mkmap.py")))
+            XCTAssertNil(run.refusal(for: call("write_file", "DESIGN.md")))
+            XCTAssertNil(run.refusal(for: call("read_file", "main.asm")))
+        }
+        XCTAssertTrue(lead.prompt.contains("iets meet aan het draaiende programma"))
+    }
+
     func testARoleFileReadsBack() throws {
         let r = StudioRole(id: "tester", title: "Tester", model: "team", writes: ["tests/*", "TESTREPORT.md"],
                            summary: "speelt het", prompt: "Je bent de tester.\nTweede regel.")
