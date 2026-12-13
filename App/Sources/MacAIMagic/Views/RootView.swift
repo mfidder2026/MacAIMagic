@@ -247,7 +247,10 @@ struct Sidebar: View {
 
     /// The first line of an agent's latest task, without the line that says the previous one is over.
     static func agentTask(_ a: Conversation) -> String {
-        guard let text = a.messages.last(where: { $0.role == .user })?.text else { return "" }
+        // the task is the first message or a later "Nieuwe taak;": the app's own notes in between ("Je antwoord werd te
+        // lang…") are not one
+        let asks = a.messages.filter { $0.role == .user }
+        guard let text = (asks.last { $0.text.hasPrefix("Nieuwe taak;") } ?? asks.first)?.text else { return "" }
         let line = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
             .first { !$0.isEmpty && !$0.hasPrefix("Nieuwe taak;") && !$0.allSatisfy { "#-*=".contains($0) } }
         return String((line ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "#* ")).prefix(80))
