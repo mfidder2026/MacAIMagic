@@ -310,6 +310,8 @@ final class StudioController: ObservableObject, StudioHandling {
 
     /// The check results the harness already added to a report: per agent, the answer it checked and what it found.
     private var checked: [Conversation.ID: (answer: UUID, text: String)] = [:]
+    /// Agents the director stopped: the next task of their role goes to another one.
+    private var stopped: Set<Conversation.ID> = []
 
     func handle(_ call: ToolCall, lead: Conversation.ID, from: Conversation.ID) async -> String {
         let a = WorkspaceTools.args(call)
@@ -317,8 +319,9 @@ final class StudioController: ObservableObject, StudioHandling {
         case StudioTools.start:
             let files = (a["files"] as? [String]) ?? (a["files"] as? String).map { $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } }
             let attempts = (a["attempts"] as? Int) ?? Int(a["attempts"] as? String ?? "") ?? 1
+            let fresh = (a["fresh"] as? Bool) ?? ((a["fresh"] as? String).map { $0 == "true" } ?? false)
             return await startAgent(role: a["role"] as? String ?? "", task: a["task"] as? String ?? "", name: a["agent"] as? String,
-                                    files: files?.filter { !$0.isEmpty }, attempts: attempts, lead: lead)
+                                    files: files?.filter { !$0.isEmpty }, attempts: attempts, fresh: fresh, lead: lead)
         case StudioTools.wait:
             return await waitFor((a["agents"] as? [String]) ?? [], lead: lead)
         case StudioTools.stop:
@@ -326,6 +329,7 @@ final class StudioController: ObservableObject, StudioHandling {
             guard let agent = agents(of: lead).first(where: { $0.studioAgent == name }) else { return "There is no agent called \(name)." }
             guard app.chat.isBusy(agent.id) else { return "\(name) is not working." }
             app.chat.stop(agent.id)
+            stopped.insert(agent.id)   // a stopped agent ran in circles: its memory is not handed the next task
             return "\(name) is stopped. Its files stay as they are: look at git diff before the next agent continues."
         case StudioTools.check:
             let command = (a["command"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -439,17 +443,24 @@ final class StudioController: ObservableObject, StudioHandling {
     }
 
     private func startAgent(role roleID: String, task: String, name: String?, files: [String]?, attempts: Int = 1,
-                            lead: Conversation.ID) async -> String {
+                            fresh: Bool = false, lead: Conversation.ID) async -> String {
         let id = roleID.lowercased().trimmingCharacters(in: .whitespaces)
         guard let leadConversation = app.store.conversations.first(where: { $0.id == lead }) else { return "The project is gone." }
-        let existing = name.flatMap { n in agents(of: lead).first { $0.studioAgent == n } }
+        var existing = name.flatMap { n in agents(of: lead).first { $0.studioAgent == n } }
+        // No name: a free agent of the role that worked before gets the task. In RIVER (13 Dec 2026) every small fix
+        // made a new agent, eleven programmers in an hour, and the owner found the list unreadable.
+        if existing == nil, name?.isEmpty ?? true, !fresh, attempts < 2 {
+            existing = freeAgent(role: roleID.lowercased().trimmingCharacters(in: .whitespaces), lead: lead)
+        }
+        let reused = existing != nil && (name?.isEmpty ?? true)
         guard let role = roles.first(where: { $0.id == (existing?.studioRole ?? id) }), role.id != StudioDefaults.lead else {
             return "There is no role \(roleID). Your team: " + roles.filter { $0.id != StudioDefaults.lead }.map(\.id).joined(separator: ", ")
         }
         guard !task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return "Give the agent a task." }
         let projectFolder = URL(fileURLWithPath: leadConversation.workspace ?? "", isDirectory: true)
         // the lessons go with the task, not in the system prompt: that stays the same, for the engine's cache
-        let fullTask = task + StudioLessons.forTask(folder: projectFolder)
+        let fullTask = (reused ? "Nieuwe taak; je vorige taak is af. Lees de bestanden opnieuw: ze kunnen sindsdien veranderd zijn.\n\n" : "")
+            + task + StudioLessons.forTask(folder: projectFolder)
         if existing == nil, attempts >= 2 {
             return await startAttempts(role: role, task: fullTask, files: files, count: min(3, attempts), lead: lead, folder: projectFolder)
         }
@@ -471,6 +482,13 @@ final class StudioController: ObservableObject, StudioHandling {
         let own = app.store.conversations.first { $0.id == conversation }?.studioWrites ?? role.writes
         let may = own.isEmpty ? "any file" : own.joined(separator: ", ")
         return "\(agentName) (\(role.title), \(model)) started. It may write: \(may). If the task names a file outside that, start it again with files. It works on its own now; call wait_for_agents for its report."
+    }
+
+    /// The agent of `role` that worked last and is free now: not busy, not stopped, not an attempt.
+    func freeAgent(role: String, lead: Conversation.ID) -> Conversation? {
+        agents(of: lead).filter {
+            $0.studioRole == role && $0.studioAttempt == nil && $0.studioOutcome == nil && !stopped.contains($0.id) && !app.chat.isBusy($0.id)
+        }.max { $0.updated < $1.updated }
     }
 
     /// The number for a new agent of a role: one more than the highest so far (attempts "programmeur-3a" count as 3).

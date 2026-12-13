@@ -147,7 +147,11 @@ struct Sidebar: View {
                 }
                 .buttonStyle(.plain)
                 .help(L("Nieuw gesprek (⌘N)"))
-                ForEach(store.conversations.filter { $0.hidden != true }) { c in
+                // a Studio's agents are not listed here: they are under their director (its header and the Studio
+                // page). Eleven programmers in an hour made the list unreadable (RIVER, 13 Dec 2026).
+                ForEach(store.conversations.filter { $0.hidden != true && $0.studioLead == nil }) { c in
+                    let team = c.studioRole != nil ? store.conversations.filter { $0.studioLead == c.id } : []
+                    let working = team.filter { chat.isBusy($0.id) }.count
                     HStack(spacing: 6) {
                         if c.web != nil {
                             Image(systemName: "globe").font(.caption).foregroundStyle(.secondary).help(L("Van de gedeelde chatpagina"))
@@ -158,13 +162,18 @@ struct Sidebar: View {
                         }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(c.displayTitle).lineLimit(1)
-                            Text(c.updated, style: .relative).font(.caption).foregroundStyle(.secondary)
+                            if team.isEmpty {
+                                Text(c.updated, style: .relative).font(.caption).foregroundStyle(.secondary)
+                            } else {
+                                Text(working > 0 ? L("\(team.count) agents, \(working) bezig") : L("\(team.count) agents"))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                         Spacer(minLength: 0)
                         // at work, or waiting for the user's approval
                         if chat.approvals[c.id] != nil {
                             Circle().fill(Theme.amber).frame(width: 7, height: 7).help(L("Wacht op jouw goedkeuring"))
-                        } else if chat.isBusy(c.id) {
+                        } else if chat.isBusy(c.id) || working > 0 {
                             ProgressView().controlSize(.mini).help(L("Bezig"))
                         } else if hovered == c.id {
                             Button { deleting = c } label: { Image(systemName: "trash").foregroundStyle(.secondary) }

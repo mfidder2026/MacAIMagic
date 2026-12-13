@@ -1345,5 +1345,7 @@
  "Beeldmodel: %@. Elke agent kan ermee tekenen (draw_image), ook een C64-sprite; geef tekenwerk aan de vormgever.": "Image model: %@. Every agent can draw with it (draw_image), also a C64 sprite; give drawing work to the designer.",
  "Tekenen: %@": "Drawing: %@",
  "Het gesprek wordt samengevat, zodat het weer in de context past…": "Summarizing the conversation so it fits in the context again…",
- "Samengevat; het model leest het gesprek opnieuw…": "Summarized; the model reads the conversation again…"
+ "Samengevat; het model leest het gesprek opnieuw…": "Summarized; the model reads the conversation again…",
+ "%@ agents": "%@ agents",
+ "%@ agents, %@ bezig": "%@ agents, %@ working"
 }
