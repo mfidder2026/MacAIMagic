@@ -1472,7 +1472,7 @@ final class ChatClient: ObservableObject {
                 pending.content += d.content
                 pending.reasoning += d.reasoning
                 if Date().timeIntervalSince(shown) >= Self.showEvery { flush() }
-                metrics?.addTokens(1)   // the server streams one token per chunk
+                metrics?.addTokens(1, port: baseURL.port)   // the server streams one token per chunk
             }
             for tc in delta["tool_calls"] as? [[String: Any]] ?? [] {
                 let idx = tc["index"] as? Int ?? 0
@@ -1490,7 +1490,7 @@ final class ChatClient: ObservableObject {
                     flush()
                     onDelta(Delta(preparing: Self.preparing(name: call.name, arguments: call.arguments)))
                 }
-                metrics?.addTokens(1)
+                metrics?.addTokens(1, port: baseURL.port)
             }
         }
         result.toolCalls = calls.sorted { $0.key < $1.key }.map { k, v in

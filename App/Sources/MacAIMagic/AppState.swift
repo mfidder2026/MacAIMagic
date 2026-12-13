@@ -114,6 +114,14 @@ final class AppState: ObservableObject {
             default: metrics?.fastPort = nil
             }
         }
+        // and the Studio's second engine (the director, the design, the review)
+        let studioPort = studio.reviewEngine.baseURL.port
+        studio.reviewEngine.onStateChange = { [weak metrics] state in
+            switch state {
+            case .running, .starting: metrics?.studioPort = studioPort
+            default: metrics?.studioPort = nil
+            }
+        }
         images.onRate = { [weak metrics] rate in metrics?.imageRate = rate }
         if Settings.shared.fastModel == selectedModelID { Settings.shared.fastModel = "" }   // a choice from before that rule
         loadIndex()

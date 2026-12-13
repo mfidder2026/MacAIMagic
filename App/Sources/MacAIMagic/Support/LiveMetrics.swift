@@ -19,13 +19,17 @@ final class LiveMetrics: ObservableObject {
     static let window: TimeInterval = 90
     @Published private(set) var samples: [Sample] = []
     @Published private(set) var current: Sample?
-    /// Tokens streamed since the last sample (the chat client adds to it).
-    private var tokenCount = 0
+    /// Tokens streamed since the last sample (the chat client adds to it), per engine port (0: not said).
+    private var streamed: [Int: Int] = [:]
+    /// The engines whose /slots answered at the last poll: their own count stands for what they wrote. Splash has none,
+    /// so what the app streamed from it counts instead.
+    private var counted: Set<Int> = []
     private var lastTokenRate = 0.0
     private var lastStreamDate = Date.distantPast
 
     /// The engine's own count of tokens written in the current answer (llama-server /slots), whoever asked for it.
-    private var lastDecoded: [Int: Int] = [:]
+    /// Per slot ("port/id"): the Studio writes several answers at once on one engine.
+    private var lastDecoded: [String: Int] = [:]
     /// The engine is answering a request (from this app or from another client, such as the API).
     @Published private(set) var engineBusy = false
     private var engineRate: Double?
@@ -48,6 +52,11 @@ final class LiveMetrics: ObservableObject {
         didSet { if (fastPort == nil) != (oldValue == nil) { schedule() } }
     }
 
+    /// The port of the Studio's second engine while it runs (the director, the design and the review); nil otherwise.
+    var studioPort: Int? {
+        didSet { if (studioPort == nil) != (oldValue == nil) { schedule() } }
+    }
+
     var imageRate: Double? {
         didSet { if (imageRate == nil) != (oldValue == nil) { schedule() } }
     }
@@ -57,12 +66,13 @@ final class LiveMetrics: ObservableObject {
     func forgetEngines() {
         engineRate = nil
         lastDecoded = [:]
+        counted = []
         if engineBusy { engineBusy = false }
     }
 
     /// Tests: what the engines said last.
     var engineRateForTests: Double? { engineRate }
-    func setEngineRateForTests(_ rate: Double) { engineRate = rate; lastDecoded = [8080: 100] }
+    func setEngineRateForTests(_ rate: Double) { engineRate = rate; lastDecoded = ["8080/0": 100] }
 
     /// The top of a speed scale: `base` for text, a round number above the speeds of the last minute and a half otherwise.
     func scale(base: Double) -> Double {
@@ -75,14 +85,30 @@ final class LiveMetrics: ObservableObject {
 
     private func schedule() {
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: fast || fastPort != nil || imageRate != nil ? 0.5 : 2, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: fast || fastPort != nil || studioPort != nil || imageRate != nil ? 0.5 : 2, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.sample() }
         }
     }
 
-    func addTokens(_ n: Int) {
-        tokenCount += n
+    func addTokens(_ n: Int, port: Int? = nil) {
+        streamed[port ?? 0, default: 0] += n
         lastStreamDate = Date()
+    }
+
+    /// Tokens per second: the engines' own counts, and what the app streamed from an engine without one (Splash). Tokens
+    /// of no named engine (port 0) count only when no engine counts.
+    nonisolated static func rate(engine: Double?, streamed: [Int: Int], counted: Set<Int>, dt: Double) -> Double {
+        guard let engine else { return Double(streamed.values.reduce(0, +)) / dt }
+        return engine + Double(streamed.filter { $0.key != 0 && !counted.contains($0.key) }.values.reduce(0, +)) / dt
+    }
+
+    /// n_decoded of every slot that writes, as "port/id": the Studio's agents write at once, each in a slot of its own.
+    nonisolated static func decoding(_ slots: [[String: Any]], port: Int) -> [String: Int] {
+        var out: [String: Int] = [:]
+        for (i, slot) in slots.enumerated() where (slot["is_processing"] as? Bool) == true {
+            out["\(port)/\(slot["id"] as? Int ?? i)"] = ((slot["next_token"] as? [[String: Any]])?.first?["n_decoded"] as? Int) ?? 0
+        }
+        return out
     }
 
     private func sample() {
@@ -104,10 +130,10 @@ final class LiveMetrics: ObservableObject {
         // smooth the token rate a little; drop to zero shortly after the stream stops
         // the engine's own count when it answers (any client: this app, the API, tools), else the tokens this app streamed
         // an engine that stopped says nothing any more: its last speed must not stay on the gauge
-        if fast || fastPort != nil { pollEngine(dt: dt) } else { forgetEngines() }
-        let inst = imageRate ?? engineRate ?? Double(tokenCount) / dt
-        tokenCount = 0
-        let idle = imageRate.map { $0 == 0 } ?? engineRate.map { $0 == 0 } ?? (now.timeIntervalSince(lastStreamDate) > 1.5)
+        if fast || fastPort != nil || studioPort != nil { pollEngine(dt: dt) } else { forgetEngines() }
+        let inst = imageRate ?? Self.rate(engine: engineRate, streamed: streamed, counted: counted, dt: dt)
+        streamed = [:]
+        let idle = imageRate.map { $0 == 0 } ?? (inst == 0 && now.timeIntervalSince(lastStreamDate) > 1.5)
         lastTokenRate = idle ? 0 : (lastTokenRate * 0.6 + inst * 0.4)
 
         let mem = Self.memory()
@@ -127,12 +153,14 @@ final class LiveMetrics: ObservableObject {
         var ports: [(host: String, port: Int)] = []
         if fast { ports.append((st.host == "0.0.0.0" ? "127.0.0.1" : st.host, st.port)) }
         if let fastPort { ports.append(("127.0.0.1", fastPort)) }
+        if let studioPort { ports.append(("127.0.0.1", studioPort)) }
         guard !ports.isEmpty else { engineRate = nil; return }
         polling = true
         let mainPort = st.port, key = st.apiKey
         Task { [weak self] in
             var answered = false, mainBusy = false
-            var decodedNow: [Int: Int] = [:]
+            var answeredPorts: Set<Int> = []
+            var decodedNow: [String: Int] = [:]
             for (host, port) in ports {
                 var req = URLRequest(url: EngineController.url(host: host, port: port).appendingPathComponent("slots"))
                 req.timeoutInterval = 1
@@ -140,19 +168,21 @@ final class LiveMetrics: ObservableObject {
                 guard let (data, resp) = try? await URLSession.shared.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200,
                       let slots = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { continue }
                 answered = true
-                let busy = slots.first { ($0["is_processing"] as? Bool) == true }
-                if port == mainPort { mainBusy = busy != nil }
-                if let busy { decodedNow[port] = ((busy["next_token"] as? [[String: Any]])?.first?["n_decoded"] as? Int) ?? 0 }
+                answeredPorts.insert(port)
+                let writing = Self.decoding(slots, port: port)
+                if port == mainPort { mainBusy = slots.contains { ($0["is_processing"] as? Bool) == true } }
+                decodedNow.merge(writing) { a, _ in a }
             }
             await MainActor.run {
                 guard let self else { return }
                 defer { self.polling = false }
                 if self.engineBusy != mainBusy { self.engineBusy = mainBusy }
+                self.counted = answeredPorts
                 guard answered else { self.engineRate = nil; self.lastDecoded = [:]; return }
                 var total = 0
-                for (port, decoded) in decodedNow {
+                for (slot, decoded) in decodedNow {
                     // a new answer starts again from 0
-                    if let last = self.lastDecoded[port] { total += decoded >= last ? decoded - last : decoded }
+                    if let last = self.lastDecoded[slot] { total += decoded >= last ? decoded - last : decoded }
                 }
                 self.engineRate = Double(total) / dt
                 self.lastDecoded = decodedNow
