@@ -132,6 +132,10 @@ final class ChatClient: ObservableObject {
     private var workspaceActive: Bool { Settings.shared.workspaceTools && WorkspaceTools.workspace != nil }
     /// How many times in a row the model is told to go on without it doing anything in between.
     private static let maxNudges = 3
+    /// Answers cut off for length in one run without a file written in between: then the model goes in circles. In
+    /// RIVER (13 Dec 2026) an agent was cut off five times in 16 minutes, read one file between each, and ended up
+    /// writing the same sentence until it was stopped by hand; the nudge counter reset at each read.
+    static let maxCutOffs = 3
     /// What the model gets for a tool call the user stopped.
     static let stoppedResult = "Stopped by the user."
 
@@ -348,6 +352,7 @@ final class ChatClient: ObservableObject {
         var activities: [ToolActivity] = []
         var sources: [Source] = []
         var nudges = 0
+        var cutOffs = 0
         // only work in a folder needs the model's own KLAAR to end: an answer after reading the system or the web is
         // finished when it does not announce a next step
         var changedFiles = false
@@ -450,6 +455,16 @@ final class ChatClient: ObservableObject {
                     }
                     return
                 }
+                if cutOff { cutOffs += 1 }
+                guard cutOffs < Self.maxCutOffs else {
+                    store.update(id) { c in
+                        if let i = c.messages.lastIndex(where: { $0.id == reply.id }) {
+                            c.messages[i].cutOff = true
+                            c.messages[i].error = L("Het antwoord werd \(Self.maxCutOffs) keer te lang zonder dat er een bestand veranderde: het model draait in een kringetje en is gestopt. Geef een kleinere taak met de oplossing erin.")
+                        }
+                    }
+                    return
+                }
                 nudges += 1
                 store.update(id) { c in
                     if cutOff, let i = c.messages.lastIndex(where: { $0.id == reply.id }) { c.messages[i].cutOff = true }
@@ -477,6 +492,7 @@ final class ChatClient: ObservableObject {
             for (place, call) in result.toolCalls.enumerated() {
                 let isWorkspace = WorkspaceTools.names.contains(call.name)
                 if isWorkspace { changedFiles = true }
+                if WorkspaceTools.right(for: call.name) == .write { cutOffs = 0 }
                 let isSystem = SystemTools.names.contains(call.name)
                 let isSkill = call.name == Skills.toolName
                 let isSteps = call.name == WorkSteps.toolName

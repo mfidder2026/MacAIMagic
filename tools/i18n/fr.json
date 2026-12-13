@@ -1347,5 +1347,6 @@
  "Het gesprek wordt samengevat, zodat het weer in de context past…": "Résumé de la conversation pour qu’elle tienne à nouveau dans le contexte…",
  "Samengevat; het model leest het gesprek opnieuw…": "Résumé fait ; le modèle relit la conversation…",
  "%@ agents": "%@ agents",
- "%@ agents, %@ bezig": "%@ agents, %@ au travail"
+ "%@ agents, %@ bezig": "%@ agents, %@ au travail",
+ "Het antwoord werd %@ keer te lang zonder dat er een bestand veranderde: het model draait in een kringetje en is gestopt. Geef een kleinere taak met de oplossing erin.": "La réponse a été trop longue %@ fois sans qu'aucun fichier ne change : le modèle tourne en rond et a été arrêté. Donne une tâche plus petite avec la solution dedans."
 }

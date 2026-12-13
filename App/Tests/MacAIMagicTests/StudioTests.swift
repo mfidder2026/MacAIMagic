@@ -26,6 +26,12 @@ final class StudioRoleTests: XCTestCase {
         XCTAssertTrue(lead.prompt.contains("pas door als je hem zelf in de huidige code hebt gelezen of nagemeten"))
     }
 
+    /// An agent cut off for length three times without writing a file stops: it goes in circles (RIVER, 13 Dec 2026).
+    func testAnAgentCutOffThreeTimesStops() {
+        XCTAssertEqual(ChatClient.maxCutOffs, 3)
+        XCTAssertFalse(L("Het antwoord werd \(ChatClient.maxCutOffs) keer te lang zonder dat er een bestand veranderde: het model draait in een kringetje en is gestopt. Geef een kleinere taak met de oplossing erin.").isEmpty)
+    }
+
     /// The director's shell may build, run and read, but not change code in place (RIVER: sed -i on main.asm).
     func testTheDirectorsShellChangesNoCode() {
         for c in ["sed -i '' 's/lda #0$/lda scrollAcc/' main.asm", "perl -pi -e 's/a/b/' main.asm", "sed -E -i '' 's/x/y/' tools/mkmap.py",

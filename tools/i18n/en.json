@@ -1347,5 +1347,6 @@
  "Het gesprek wordt samengevat, zodat het weer in de context past…": "Summarizing the conversation so it fits in the context again…",
  "Samengevat; het model leest het gesprek opnieuw…": "Summarized; the model reads the conversation again…",
  "%@ agents": "%@ agents",
- "%@ agents, %@ bezig": "%@ agents, %@ working"
+ "%@ agents, %@ bezig": "%@ agents, %@ working",
+ "Het antwoord werd %@ keer te lang zonder dat er een bestand veranderde: het model draait in een kringetje en is gestopt. Geef een kleinere taak met de oplossing erin.": "The answer got too long %@ times without a file changing: the model is going in circles and has stopped. Give a smaller task with the solution in it."
 }
