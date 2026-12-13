@@ -219,6 +219,15 @@ struct Composer: View {
             attachments = []
             return
         }
+        if let c = store.conversations.first(where: { $0.id == conversationID }), c.studioRole == StudioDefaults.lead, c.studioLead == nil {
+            // a director goes on as the Studio's director: its tools, its rules and both engines. Sent as a plain chat
+            // it had none of them, and wrote main.asm itself (RIVER, 13 Dec 2026)
+            let said = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            text = ""
+            attachments = []
+            Task { await app.studio.resume(conversationID, text: said) }
+            return
+        }
         guard engine.state.isRunning else {
             // load the model first; the question waits in the field and goes as soon as the model is there
             waitingForModel = true
