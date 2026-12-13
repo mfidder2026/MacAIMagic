@@ -23,6 +23,7 @@ final class StudioRoleTests: XCTestCase {
             XCTAssertNil(run.refusal(for: call("read_file", "main.asm")))
         }
         XCTAssertTrue(lead.prompt.contains("iets meet aan het draaiende programma"))
+        XCTAssertTrue(lead.prompt.contains("pas door als je hem zelf in de huidige code hebt gelezen of nagemeten"))
     }
 
     func testARoleFileReadsBack() throws {
