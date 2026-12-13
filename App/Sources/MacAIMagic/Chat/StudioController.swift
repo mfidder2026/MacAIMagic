@@ -329,7 +329,7 @@ final class StudioController: ObservableObject, StudioHandling {
             guard let agent = agents(of: lead).first(where: { $0.studioAgent == name }) else { return "There is no agent called \(name)." }
             guard app.chat.isBusy(agent.id) else { return "\(name) is not working." }
             app.chat.stop(agent.id)
-            stopped.insert(agent.id)   // a stopped agent ran in circles: its memory is not handed the next task
+            stopped.insert(agent.id)   // its next task says the stopped one is dropped
             return "\(name) is stopped. Its files stay as they are: look at git diff before the next agent continues."
         case StudioTools.check:
             let command = (a["command"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -459,7 +459,9 @@ final class StudioController: ObservableObject, StudioHandling {
         guard !task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return "Give the agent a task." }
         let projectFolder = URL(fileURLWithPath: leadConversation.workspace ?? "", isDirectory: true)
         // the lessons go with the task, not in the system prompt: that stays the same, for the engine's cache
-        let fullTask = (reused ? "Nieuwe taak; je vorige taak is af. Lees de bestanden opnieuw: ze kunnen sindsdien veranderd zijn.\n\n" : "")
+        let wasStopped = existing.map { stopped.remove($0.id) != nil } ?? false
+        let fullTask = (reused ? (wasStopped ? "Nieuwe taak; je vorige taak is gestopt, laat die rusten." : "Nieuwe taak; je vorige taak is af.")
+                         + " Lees de bestanden opnieuw: ze kunnen sindsdien veranderd zijn.\n\n" : "")
             + task + StudioLessons.forTask(folder: projectFolder)
         if existing == nil, attempts >= 2 {
             return await startAttempts(role: role, task: fullTask, files: files, count: min(3, attempts), lead: lead, folder: projectFolder)
@@ -487,7 +489,8 @@ final class StudioController: ObservableObject, StudioHandling {
     /// The agent of `role` that worked last and is free now: not busy, not stopped, not an attempt.
     func freeAgent(role: String, lead: Conversation.ID) -> Conversation? {
         agents(of: lead).filter {
-            $0.studioRole == role && $0.studioAttempt == nil && $0.studioOutcome == nil && !stopped.contains($0.id) && !app.chat.isBusy($0.id)
+            // a stopped agent is free again too: the owner wants the team he knows, not a new name for every task
+            $0.studioRole == role && $0.studioAttempt == nil && $0.studioOutcome == nil && !app.chat.isBusy($0.id)
         }.max { $0.updated < $1.updated }
     }
 

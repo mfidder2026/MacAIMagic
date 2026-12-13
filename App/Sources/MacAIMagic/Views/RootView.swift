@@ -147,8 +147,8 @@ struct Sidebar: View {
                 }
                 .buttonStyle(.plain)
                 .help(L("Nieuw gesprek (⌘N)"))
-                // a Studio's agents are not listed here: they are under their director (its header and the Studio
-                // page). Eleven programmers in an hour made the list unreadable (RIVER, 13 Dec 2026).
+                // a Studio's agents are listed indented under their director, not as conversations of their own:
+                // eleven programmers in an hour made the list unreadable (RIVER, 13 Dec 2026)
                 ForEach(store.conversations.filter { $0.hidden != true && $0.studioLead == nil }) { c in
                     let team = c.studioRole != nil ? store.conversations.filter { $0.studioLead == c.id } : []
                     let working = team.filter { chat.isBusy($0.id) }.count
@@ -187,6 +187,10 @@ struct Sidebar: View {
                         if chat.isBusy(c.id) { Button(L("Stoppen")) { chat.stop(c.id) } }
                         Button(L("Verwijderen"), role: .destructive) { deleting = c }.disabled(chat.isBusy(c.id))
                     }
+                    // the director's team, under it: who it is, what it does now, busy or not
+                    ForEach(team.sorted { (chat.isBusy($0.id) ? 1 : 0, $0.updated) > (chat.isBusy($1.id) ? 1 : 0, $1.updated) }) { a in
+                        agentRow(a)
+                    }
                 }
             } header: {
                 Text(L("Gesprekken"))
@@ -212,6 +216,41 @@ struct Sidebar: View {
         .safeAreaInset(edge: .bottom) {
             MiniDashboard { pane = .live }.padding(.horizontal, 10).padding(.bottom, 10)
         }
+    }
+
+    /// One agent of a director, indented under it: its name, its task now, and whether it works.
+    private func agentRow(_ a: Conversation) -> some View {
+        let busy = chat.isBusy(a.id)
+        return HStack(spacing: 6) {
+            Image(systemName: StudioLook.symbol(a.studioRole)).font(.caption2)
+                .foregroundStyle(StudioLook.color(a.studioRole)).frame(width: 12)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(a.studioAgent ?? a.displayTitle).font(.callout).lineLimit(1)
+                Text(Self.agentTask(a)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            if chat.approvals[a.id] != nil {
+                Circle().fill(Theme.amber).frame(width: 6, height: 6).help(L("Wacht op jouw goedkeuring"))
+            } else if busy {
+                ProgressView().controlSize(.mini).help(L("Bezig"))
+            } else if a.messages.last?.error != nil {
+                Circle().fill(.red).frame(width: 6, height: 6)
+            }
+        }
+        .padding(.leading, 18)
+        .opacity(busy || a.studioOutcome == "chosen" ? 1 : 0.7)
+        .tag(Pane.chat(a.id))
+        .contextMenu {
+            if busy { Button(L("Stoppen")) { chat.stop(a.id) } }
+        }
+    }
+
+    /// The first line of an agent's latest task, without the line that says the previous one is over.
+    static func agentTask(_ a: Conversation) -> String {
+        guard let text = a.messages.last(where: { $0.role == .user })?.text else { return "" }
+        let line = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty && !$0.hasPrefix("Nieuwe taak;") && !$0.allSatisfy { "#-*=".contains($0) } }
+        return String((line ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "#* ")).prefix(80))
     }
 }
 
