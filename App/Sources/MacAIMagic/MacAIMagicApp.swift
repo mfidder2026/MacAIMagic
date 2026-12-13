@@ -100,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             app?.documents.save()
             MCPManager.shared.stopAll()
         }
+        BackgroundPrograms.stopStudio()
         Portable.finish()
     }
 

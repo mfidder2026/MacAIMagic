@@ -300,12 +300,13 @@ enum WorkspaceTools {
     /// Runs in the workspace with the user's login shell environment; output is capped so it fits the context.
     @MainActor static func runCommand(_ command: String, timeout: Int) async throws -> String {
         guard let root = workspace else { throw ToolError.noWorkspace }
-        return await runShell(command, in: root, timeout: timeout)
+        return await runShell(command, in: root, timeout: timeout, owner: ChatClient.runConversation, studio: ChatClient.runStudio != nil)
     }
 
     /// A zsh command line in a folder, stopped after the timeout or when the user presses stop. Also used by the
     /// system tools, which work in the home folder.
-    static func runShell(_ command: String, in root: URL, timeout: Int, executable: String = "/bin/zsh", arguments: [String]? = nil) async -> String {
+    static func runShell(_ command: String, in root: URL, timeout: Int, executable: String = "/bin/zsh", arguments: [String]? = nil,
+                         owner: Conversation.ID? = nil, studio: Bool = false) async -> String {
         let stopped = StopFlag()
         return await withTaskCancellationHandler(operation: { await withCheckedContinuation { cont in
             DispatchQueue.global().async {
@@ -339,6 +340,9 @@ enum WorkspaceTools {
                 while p.isRunning && Date() < grace { Thread.sleep(forTimeInterval: 0.1) }
                 if p.isRunning { stopTree(p.processIdentifier, signal: SIGKILL) }
                 p.waitUntilExit()
+                // what the command started with & lives on in its process group (the shell led it): remembered, so it
+                // is stopped later and does not pile up (the Studio's agents left ten emulators open)
+                let leftover = BackgroundPrograms.register(group: p.processIdentifier, owner: owner, studio: studio)
                 // a program started with & keeps this pipe open: what it writes later is read and dropped, so it keeps
                 // running and the command is over now
                 Thread.sleep(forTimeInterval: 0.1)
@@ -350,7 +354,10 @@ enum WorkspaceTools {
                 lock.unlock()
                 if text.count > 30_000 { text = String(text.prefix(12_000)) + "\n… (\(text.count - 24_000) characters cut) …\n" + String(text.suffix(12_000)) }
                 let status = timedOut ? "stopped after \(timeout) s (timeout)" : stopped.isSet ? "stopped by the user" : "exit code \(p.terminationStatus)"
-                cont.resume(returning: (text.isEmpty ? "(no output)" : text) + "\n[\(status)]")
+                let note = !leftover ? "" : studio
+                    ? "\n[the program started in the background keeps running until you start the next one in the background, or your task ends; start at most one emulator and reuse it]"
+                    : "\n[the program started in the background keeps running until you start the next one in the background]"
+                cont.resume(returning: (text.isEmpty ? "(no output)" : text) + note + "\n[\(status)]")
             }
         } }, onCancel: { stopped.set() })
     }
@@ -377,5 +384,60 @@ enum WorkspaceTools {
             for child in out.split(separator: "\n").compactMap({ pid_t($0) }) { stopTree(child, signal: signal) }
         }
         kill(pid, signal)
+    }
+}
+
+/// Programs a command left running in the background (`x64sc … &`), with the conversation that started them. A
+/// conversation keeps one: its next background program stops the one before. What a Studio agent leaves is stopped
+/// when its task ends; in an ordinary chat the program stays for the user to use.
+enum BackgroundPrograms {
+    private struct Group { var id: pid_t; var owner: Conversation.ID?; var studio: Bool }
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var groups: [Group] = []
+
+    /// After a command: is anything of its process group still running? Then it is remembered, and what the same
+    /// conversation left running before is stopped.
+    static func register(group: pid_t, owner: Conversation.ID?, studio: Bool) -> Bool {
+        guard alive(group) else { return false }
+        lock.lock()
+        groups.removeAll { !alive($0.id) }
+        let older = owner == nil ? [] : groups.filter { $0.owner == owner }.map(\.id)
+        groups.removeAll { owner != nil && $0.owner == owner }
+        groups.append(Group(id: group, owner: owner, studio: studio))
+        lock.unlock()
+        older.forEach { stop($0) }
+        return true
+    }
+
+    /// Stops what this conversation left running (a Studio agent whose task is done).
+    static func stop(owner: Conversation.ID) {
+        lock.lock()
+        let mine = groups.filter { $0.owner == owner }.map(\.id)
+        groups.removeAll { $0.owner == owner }
+        lock.unlock()
+        mine.forEach { stop($0) }
+    }
+
+    /// The app quits: what the Studio left running goes with it.
+    static func stopStudio() {
+        lock.lock()
+        let studio = groups.filter(\.studio).map(\.id)
+        groups.removeAll(where: \.studio)
+        lock.unlock()
+        studio.forEach { stop($0, wait: false) }
+    }
+
+    static var count: Int { lock.lock(); defer { lock.unlock() }; return groups.filter { alive($0.id) }.count }
+
+    static func alive(_ group: pid_t) -> Bool { group > 1 && kill(-group, 0) == 0 }
+
+    /// The whole group: a polite stop, and after 2 s one it cannot ignore.
+    static func stop(_ group: pid_t, wait: Bool = true) {
+        guard alive(group) else { return }
+        kill(-group, SIGTERM)
+        guard wait else { return }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
+            if alive(group) { kill(-group, SIGKILL) }
+        }
     }
 }
