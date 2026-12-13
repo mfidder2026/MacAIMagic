@@ -449,8 +449,12 @@ final class StudioController: ObservableObject, StudioHandling {
         var existing = name.flatMap { n in agents(of: lead).first { $0.studioAgent == n } }
         // No name: a free agent of the role that worked before gets the task. In RIVER (13 Dec 2026) every small fix
         // made a new agent, eleven programmers in an hour, and the owner found the list unreadable.
-        if existing == nil, name?.isEmpty ?? true, !fresh, attempts < 2 {
-            existing = freeAgent(role: roleID.lowercased().trimmingCharacters(in: .whitespaces), lead: lead)
+        // fresh only replaces an agent that went wrong (stopped, or ended on an error): after one loop the director in
+        // RIVER asked fresh for every task, and the team grew again (13 Dec 2026)
+        if existing == nil, name?.isEmpty ?? true, attempts < 2,
+           let free = freeAgent(role: roleID.lowercased().trimmingCharacters(in: .whitespaces), lead: lead),
+           !fresh || !wentWrong(free) {
+            existing = free
         }
         let reused = existing != nil && (name?.isEmpty ?? true)
         guard let role = roles.first(where: { $0.id == (existing?.studioRole ?? id) }), role.id != StudioDefaults.lead else {
@@ -487,6 +491,11 @@ final class StudioController: ObservableObject, StudioHandling {
     }
 
     /// The agent of `role` that worked last and is free now: not busy, not stopped, not an attempt.
+    /// The agent's last task went wrong: it was stopped, or its run ended on an error.
+    func wentWrong(_ c: Conversation) -> Bool {
+        stopped.contains(c.id) || app.store.conversations.first { $0.id == c.id }?.messages.last?.error != nil
+    }
+
     func freeAgent(role: String, lead: Conversation.ID) -> Conversation? {
         agents(of: lead).filter {
             // a stopped agent is free again too: the owner wants the team he knows, not a new name for every task
