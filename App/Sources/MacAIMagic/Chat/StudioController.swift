@@ -179,6 +179,56 @@ final class StudioController: ObservableObject, StudioHandling {
         return m
     }
 
+    /// The second model's index, read once per model.
+    private var reviewIndex: (id: String, index: GGUFIndex)?
+
+    private func loadedReviewIndex() -> GGUFIndex? {
+        guard let m = reviewModel else { return nil }
+        if let r = reviewIndex, r.id == m.id { return r.index }
+        guard let index = try? GGUFIndex.load(shards: app.models.shardURLs(m), sizes: m.files.map(\.size)) else { return nil }
+        reviewIndex = (m.id, index)
+        return index
+    }
+
+    /// The context of one agent on each engine: what its model was made for, as far as memory goes with the second model
+    /// and the image model beside it.
+    func agentContexts(team: GGUFIndex?, vision: Bool) -> (team: Int, review: Int) {
+        let reserve = drawingModel != nil ? ImagePlanner.wholeBytes(ImageSize(width: 512, height: 512)) + ImagePlanner.wholeMargin : 0
+        return Self.contexts(team: team, teamSlots: slots, teamExtra: vision ? 1_500_000_000 : 0,
+                             review: reviewModel == nil ? nil : loadedReviewIndex(), reviewSlots: reviewSlots,
+                             physical: app.system.physicalMemory, reserve: reserve)
+    }
+
+    /// Every agent gets its model's whole context when the weights, the contexts, macOS and `reserve` (the image model)
+    /// fit in memory together; otherwise every agent gets the same number of tokens, never below 16,384.
+    /// A model that does not fit whole, or of unknown length, keeps 65,536. Before this every agent had 65,536 at most,
+    /// after five agents at 262,144 left the second model no room (2026-12-12): now the second model is counted in.
+    nonisolated static func contexts(team: GGUFIndex?, teamSlots: Int, teamExtra: UInt64 = 0, review: GGUFIndex?, reviewSlots: Int,
+                                     physical: UInt64, reserve: UInt64) -> (team: Int, review: Int) {
+        let fallback = AppState.studioAgentContext
+        func most(_ i: GGUFIndex?) -> Int { (i?.contextLength ?? 0) > 0 ? i!.contextLength : fallback }
+        guard let team, team.kvBytesPerToken > 0 else { return (min(most(team), fallback), min(most(review), fallback)) }
+        func weights(_ i: GGUFIndex) -> UInt64 { i.denseBytes + i.expertBytesPerLayer.values.reduce(0, +) + MemoryPlanner.minimumOverhead + 400_000_000 }
+        let fixed = weights(team) + teamExtra + (review.map(weights) ?? 0) + MemoryPlanner.osHeadroom + reserve
+        let (tMax, rMax) = (most(team), most(review))
+        guard fixed < physical else { return (min(tMax, fallback), min(rMax, fallback)) }
+        // every agent the same number of tokens, as many as fit, up to what its model was made for: a model made for a
+        // million tokens (Qwen4) does not take the team's room
+        let room = Double(physical - fixed)
+        func bytes(_ t: Int) -> Double {
+            Double(team.kvBytesPerToken) * Double(min(t, tMax) * teamSlots)
+                + Double(review?.kvBytesPerToken ?? 0) * Double(min(t, rMax) * (review == nil ? 0 : reviewSlots))
+        }
+        var low = 16_384, high = max(tMax, review == nil ? 0 : rMax)
+        if bytes(high) <= room { low = high }
+        while high - low > 4096 {
+            let mid = (low + high) / 2
+            if bytes(mid) <= room { low = mid } else { high = mid }
+        }
+        let t = low / 4096 * 4096
+        return (min(tMax, max(16_384, t)), min(rMax, max(16_384, t)))
+    }
+
     /// Answers the second engine writes at once: one per role on it (the designer and the reviewer, and the director
     /// when it runs there), at least 2.
     private var reviewSlots: Int {
@@ -217,7 +267,8 @@ final class StudioController: ObservableObject, StudioHandling {
             let rest = SystemInfo(chip: s.chip, physicalMemory: s.physicalMemory - min(taken, s.physicalMemory),
                                   performanceCores: s.performanceCores, gpuWorkingSet: s.effectiveGPULimit - min(taken, s.effectiveGPULimit),
                                   wiredLimitMB: 0, freeDisk: s.freeDisk)
-            let context = min(index.contextLength > 0 ? index.contextLength : 65_536, 65_536) * reviewGate.capacity
+            reviewIndex = (m.id, index)
+            let context = agentContexts(team: app.index, vision: app.index.map(app.useVision) ?? false).review * reviewGate.capacity
             let plan = MemoryPlanner.plan(index: index, system: rest, contextSize: context, vision: false)
             guard plan.fitsInMemory else {
                 throw StudioError(L("\(m.name) past niet meer naast \(app.selectedModel?.name ?? "het teammodel"). Kies onder Studio een kleiner tweede model, of geen."))
