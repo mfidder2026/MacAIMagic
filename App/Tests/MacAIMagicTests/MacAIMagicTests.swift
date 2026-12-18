@@ -31,6 +31,33 @@ final class MemoryPlannerTests: XCTestCase {
         XCTAssertFalse(p.warnings.isEmpty, "should suggest raising the wired limit")
     }
 
+    /// DeepSeek-V4.1-Flash-1214 Compact as in the catalog (7.15 GB dense, 40 layers of 2.88 GB experts) on the M4 Max
+    /// (128 GB, GPU limit 114,688 MB). The GPU held this much with vision and every expert off it (docs/RESEARCH.md
+    /// section 44): the plan's experts on the GPU plus that must stay under the limit. With the old 5,600 bytes per token
+    /// a 1M setting gave 460K of context and 4 layers on the processor: 7 GB over the limit, 0.45 tokens/s.
+    func testDeepSeekContextStaysUnderTheGPULimit() throws {
+        var idx = GGUFIndex()
+        idx.metadata["general.architecture"] = "deepseek41"
+        idx.metadata["deepseek41.block_count"] = UInt64(40)
+        idx.tensors.append(.init(name: "token_embd.weight", bytes: 7_150_453_184))
+        for il in 0..<40 { idx.tensors.append(.init(name: "blk.\(il).ffn_gate_up_exps.weight", bytes: 2_880_700_416)) }
+        idx.tensors.append(.init(name: "blk.1.engram_embd.weight", bytes: 110_600_000_000))
+        let m4 = SystemInfo(chip: "Apple M4 Max", physicalMemory: 137_438_953_472, performanceCores: 12,
+                            gpuWorkingSet: 103_000_000_000, wiredLimitMB: 114_688, freeDisk: 1_000_000_000_000)
+        let measuredWithoutExperts: [Int: UInt64] = [65_536: 10_870_000_000, 131_072: 11_540_000_000, 262_144: 13_970_000_000,
+                                                     471_040: 19_050_000_000, 1_048_576: 31_650_000_000]
+        for (context, measured) in measuredWithoutExperts {
+            let p = MemoryPlanner.plan(index: idx, system: m4, contextSize: context, vision: true)
+            XCTAssertLessThanOrEqual(p.gpuExperts + measured, p.gpuLimit, "\(context): \(p.cpuMoELayers) layers on the processor")
+        }
+        // 64K keeps the 3 layers on the processor it was measured with (23.4 tokens/s)
+        XCTAssertEqual(MemoryPlanner.plan(index: idx, system: m4, contextSize: 65_536, vision: true).cpuMoELayers, 3)
+        // a 1M setting: the app takes what the model leaves of the Mac's memory, no longer 460K
+        let room = try XCTUnwrap(MemoryPlanner.contextRoom(index: idx, system: m4, vision: true))
+        XCTAssertLessThanOrEqual(room, 131_072)
+        XCTAssertGreaterThanOrEqual(room, 65_536)
+    }
+
     func testRaisedLimitMovesMoreToGPU() {
         let low = MemoryPlanner.plan(index: compactDeepSeek(), system: mac(limitMB: 0), contextSize: 65_536, vision: true)
         let high = MemoryPlanner.plan(index: compactDeepSeek(), system: mac(limitMB: 123_000), contextSize: 65_536, vision: true)

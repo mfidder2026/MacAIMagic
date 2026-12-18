@@ -320,7 +320,7 @@ struct SettingsView: View {
                         Text("512K").tag(524_288); Text("1M").tag(1_048_576)
                     }
                     .pickerStyle(.segmented)
-                    Text(L("Meer context kost geheugen (KV-cache): bij 1M ~6 GB voor DeepSeek, ~20 GB voor GLM. Qwen gaat tot 256K. Een vol gesprek wordt automatisch samengevat."))
+                    Text(L("Meer context kost geheugen (KV-cache en rekenbuffers): bij 1M ~23 GB voor DeepSeek, ~20 GB voor GLM. Qwen gaat tot 256K. Een vol gesprek wordt automatisch samengevat."))
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 DetailToggle(L("Afbeeldingen (vision, 1 GB extra)"), isOn: $settings.vision)

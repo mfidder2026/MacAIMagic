@@ -139,7 +139,8 @@ enum MemoryPlanner {
                      helpers: [UInt64] = [], inUse: UInt64? = nil) -> MemoryPlan {
         let perLayer = index.expertBytesPerLayer
         let layers = max(index.layerCount, (perLayer.keys.max() ?? -1) + 1)
-        // KV per model (DeepSeek's compressed attention ~0.7 GB per 128K, GLM ~2.6 GB); compute buffers ~2.5 GB at ubatch 1024
+        // memory per token of context (DeepSeek: its KV cache and the compute buffers that grow with it, ~2.8 GB per 128K;
+        // GLM's KV ~2.6 GB per 128K); the compute buffers' fixed part ~2.5 GB at ubatch 1024
         let kv = index.kvBytesPerToken * UInt64(contextSize) + 400_000_000
         let overhead = kv + (index.isPlain ? plainBuffers : 2_500_000_000) + (vision ? 1_500_000_000 : 0)
         let physical = system.physicalMemory

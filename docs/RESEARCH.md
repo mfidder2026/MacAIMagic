@@ -1823,3 +1823,49 @@ holds; DwarfStar streams them from the SSD. The owner removed it afterwards.
 
 Not measured: contexts above a few thousand tokens, a long agent task or the Studio with 1214, all experts on the GPU
 with a raised limit, a Mac with less than 128 GB (it does not fit there and would stream), a cluster.
+
+## 44. DeepSeek's context costs four times what the planner counted (2026-12-18, M4 Max)
+
+The owner ran 1214 in the app with the context set to 1M and got less than 1 token/s. The app had taken 471,040 tokens
+of context (what the model leaves of the Mac's memory at 5,600 bytes per token) and put 4 expert layers on the processor;
+its plan put 117.9 GB on the GPU. The GPU had 126.6 GB allocated against a limit of 120.3 GB (114,688 MB), 108.9 GB of
+it resident: macOS moved buffers in and out for every token. Measured: 9 tokens in 20 s (0.45 tok/s), after reading the
+17,452-token prompt at 104 tok/s.
+
+**What a context costs**, measured with the app's arguments (vision on, ubatch 1024), every expert on the processor
+(`--n-cpu-moe 40`) so that the GPU holds only the dense weights, the vision model, the KV cache and the compute
+buffers; GPU memory from `ioreg` (`Alloc system memory`) above the 1.8 GB before the start, after a short request:
+
+| Context | KV cache (engine log) | Compute buffer (engine log) | GPU in all |
+|---|---|---|---|
+| 64K | 250 MiB | 2,520 MiB | 10.87 GB |
+| 128K | 450 MiB | 3,198 MiB | 11.54 GB |
+| 256K | 850 MiB | 5,246 MiB | 13.97 GB |
+| 460K (471,040) | 1,488 MiB | 9,433 MiB | 19.05 GB |
+| 1M | 3,250 MiB | 19,584 MiB | 31.65 GB |
+
+The compressed KV cache is small (~3,300 bytes per token); llama.cpp's compute buffer for DeepSeek's attention grows
+with the context, ~17,500 bytes per token. Together: 21,100 bytes per token from 64K to 1M.
+`GGUFIndex.kvBytesPerToken` for `deepseek41` goes from 5,600 to 21,500; with the planner's fixed 4.4 GB (0.4 GB KV
+base, 2.5 GB compute, 1.5 GB vision) and the dense weights that covers every row above with 2.1-3.2 GB to spare. A test
+(`testDeepSeekContextStaysUnderTheGPULimit`) checks the plan against these five measurements; with 5,600 it fails at
+460K and 1M, as on the owner's Mac.
+
+**After the change**, the app built from it and started from the owner's own settings (context 1M, 1214, vision):
+122,880 tokens of context (what the model leaves of the 128 GB), 4 expert layers on the processor, 117.7 GB allocated
+on the GPU and 116.5 GB resident, no swap. Through the app's engine:
+
+| Request | Prompt | Writing |
+|---|---|---|
+| A story of 300 tokens | 22 tokens | 23.7 tok/s |
+| Five conclusions from 62,000 characters of this file | 20,004 tokens at 163 tok/s | 22.4 tok/s |
+| The story again | 21 tokens | 23.8 tok/s |
+
+At 64K (the default) the plan is unchanged: 3 layers on the processor, 23.4 tok/s (section 43).
+
+- 1017 has the same architecture, so the same buffers: with a context setting of 256K or more it will have had the same
+  trouble. Not run here (the owner asked for 1214 only). On 128 GB it now gets at most ~450K.
+- The settings text said "at 1M ~6 GB for DeepSeek"; it now says ~23 GB (KV cache and compute buffers).
+- Not measured: ubatch 4096, which the app uses for a model larger than memory (DeepSeek Q4 streaming): its compute
+  buffer is probably larger still. GLM's buffers at long contexts (its 20,000 bytes per token are its KV cache). A
+  raised GPU limit with a long context.

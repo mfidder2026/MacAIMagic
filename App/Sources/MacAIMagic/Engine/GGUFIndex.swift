@@ -61,7 +61,11 @@ struct GGUFIndex {
 
     var kvBytesPerToken: UInt64 {
         switch architecture {
-        case "deepseek41", "deepseek4": return 5_600
+        // DeepSeek's compressed attention keeps ~3,300 bytes of KV per token, but llama.cpp's compute buffers (ubatch 1024)
+        // grow with the context as well. Measured on an M4 Max with 1214 and vision, experts off the GPU: 10.9 GB at 64K,
+        // 19.1 GB at 460K, 31.7 GB at 1M, so 21,100 bytes per token from 64K on. With 5,600 here a 1M setting gave 460K
+        // of context, 7 GB more on the GPU than its limit, and 0.45 tokens/s (docs/RESEARCH.md section 44).
+        case "deepseek41", "deepseek4": return 21_500
         case "glm5-next": return 20_000
         case "qwen4exp": return 36_000
         // 34 layers without compressed attention, measured on the Windows version's test PC

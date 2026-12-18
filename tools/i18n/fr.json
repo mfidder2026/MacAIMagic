@@ -298,7 +298,7 @@
  "Markdown": "Markdown",
  "Maximaal": "Maximal",
  "Maximaal nadenken": "Réflexion maximale",
- "Meer context kost geheugen (KV-cache): bij 1M ~6 GB voor DeepSeek, ~20 GB voor GLM. Qwen gaat tot 256K. Een vol gesprek wordt automatisch samengevat.": "Plus de contexte coûte de la mémoire (cache KV) : à 1M ~6 Go pour DeepSeek, ~20 Go pour GLM. Qwen va jusqu'à 256K. Une conversation pleine est résumée automatiquement.",
+ "Meer context kost geheugen (KV-cache en rekenbuffers): bij 1M ~23 GB voor DeepSeek, ~20 GB voor GLM. Qwen gaat tot 256K. Een vol gesprek wordt automatisch samengevat.": "Plus de contexte coûte de la mémoire (cache KV et tampons de calcul) : à 1M ~23 Go pour DeepSeek, ~20 Go pour GLM. Qwen va jusqu'à 256K. Une conversation pleine est résumée automatiquement.",
  "Met Thunderbolt 5 aan beide kanten gebruikt de verbinding RDMA (sneller); anders gewone TCP over de kabel. Per woord gaat er maar enkele tientallen KB over de kabel, dus ook Thunderbolt 4 is ruim genoeg.": "Avec Thunderbolt 5 des deux côtés, la connexion utilise RDMA (plus rapide) ; sinon du TCP simple sur le câble. Seules quelques dizaines de Ko passent par token, donc Thunderbolt 4 suffit largement.",
  "Met een limiet van %@ houdt de GPU meer van het model in het snelle geheugen. Vraagt je wachtwoord; geldt tot de Mac herstart.": "Avec une limite de %@, le GPU garde davantage du modèle en mémoire rapide. Demande votre mot de passe ; vaut jusqu'au redémarrage du Mac.",
  "Met het snelle model, op de selectie of anders op de sectie waar de cursor staat.": "Avec le modèle rapide, sur la sélection ou sinon sur la section où se trouve le curseur.",
