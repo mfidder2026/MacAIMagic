@@ -44,6 +44,49 @@
       "speedOn32GB": "~5"
     },
     {
+      "id": "deepseek-v4.1-flash-1214-compact",
+      "name": "DeepSeek-V4.1-Flash-1214 Compact",
+      "family": "deepseek",
+      "summary": "748B MoE · december 2026, sterker in programmeren en zelfstandig werken · experts 1,7 bit, 122 GB in het geheugen",
+      "vision": "deepseek-v4.1-1214",
+      "files": [
+        {
+          "local": "deepseek-v4.1-flash-1214-compact-00001-of-00005.gguf",
+          "size": 5782365,
+          "sha256": "db57d7c49eae10aeb69c8b15ebfe103716b22e8bebe247de19456f3396f8c6e8",
+          "url": "https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/d84dcdef7b153330554f89c54070152486b12b8f/UD-IQ1_S/DeepSeek-V4.1-Flash-1214-UD-IQ1_S-00001-of-00005.gguf"
+        },
+        {
+          "local": "deepseek-v4.1-flash-1214-compact-00002-of-00005.gguf",
+          "size": 49120285760,
+          "sha256": "ca57e3c3ff9bb4181b349c55e8da6ccba8ee25fa8ae5366801a3c35d227a95c5",
+          "url": "https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/d84dcdef7b153330554f89c54070152486b12b8f/UD-IQ1_S/DeepSeek-V4.1-Flash-1214-UD-IQ1_S-00002-of-00005.gguf"
+        },
+        {
+          "local": "deepseek-v4.1-flash-1214-compact-00003-of-00005.gguf",
+          "size": 48899707968,
+          "sha256": "dc2afbeda2a6ffc1fa8a214efd8517c7f0a709885e1ae9cd8357dc29183231ce",
+          "url": "https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/d84dcdef7b153330554f89c54070152486b12b8f/UD-IQ1_S/DeepSeek-V4.1-Flash-1214-UD-IQ1_S-00003-of-00005.gguf"
+        },
+        {
+          "local": "deepseek-v4.1-flash-1214-compact-00004-of-00005.gguf",
+          "size": 24358546240,
+          "sha256": "389ee98fcaa99d103585c9bd869b8fbf9469b968697466a9b74333a79948481c",
+          "url": "https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/d84dcdef7b153330554f89c54070152486b12b8f/UD-IQ1_S/DeepSeek-V4.1-Flash-1214-UD-IQ1_S-00004-of-00005.gguf"
+        },
+        {
+          "local": "deepseek-v4.1-flash-1214-compact-00005-of-00005.gguf",
+          "size": 110595290592,
+          "sha256": "64315411878314acf0910127e2c8693ad854d37517953218bf9570ac8bff5371",
+          "url": "https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/d84dcdef7b153330554f89c54070152486b12b8f/UD-IQ1_S/DeepSeek-V4.1-Flash-1214-UD-IQ1_S-00005-of-00005.gguf"
+        }
+      ],
+      "mtp": "none",
+      "memory": 122378469824,
+      "dense": 7150453184,
+      "recommend": false
+    },
+    {
       "id": "deepseek-v4.1-flash-q4",
       "name": "DeepSeek-V4.1-Flash Q4",
       "family": "deepseek",
@@ -504,6 +547,13 @@
       "size": 971004064,
       "sha256": "dad8ad13f1d9a25757e121592d7b4f8ca83620d1172048004998b7c0b964b18e",
       "url": "https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF/resolve/2688c0c3c2c3b052ec4f6d10a8417b0ef7ee4eba/mmproj-F16.gguf"
+    },
+    {
+      "id": "deepseek-v4.1-1214",
+      "local": "deepseek-v4.1-1214-vision.gguf",
+      "size": 971004064,
+      "sha256": "d3db8c80ef06a912622e9560d4a72e68f226a4c08e0c4779d475fbb001d7b24e",
+      "url": "https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/d84dcdef7b153330554f89c54070152486b12b8f/mmproj-F16.gguf"
     },
     {
       "id": "glm-5.3",

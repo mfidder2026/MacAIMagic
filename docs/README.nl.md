@@ -18,6 +18,7 @@ De Engelse [README](../README.md) is de volledige versie; dit is een samenvattin
 | **Qwen3.8-Flash-Next Q4**: 180B, 6B actief, 4 bit, MTP | 116 GB | past (83 GB) | **33 tok/s, 40–55 met MTP** | ~440 tok/s |
 | **GLM-5.3-Flash Compact**: experts 2–3 bit, MTP | 110 GB | past (109 GB) | **20 tok/s, 25–29 met MTP** | ~175–185 tok/s |
 | **DeepSeek-V4.1-Flash Compact**: experts 1,6 bit, attention 8 bit | 278 GB | past (115 GB) | **19,6–20,1 tok/s** | ~160–175 tok/s |
+| **DeepSeek-V4.1-Flash-1214 Compact**: hetzelfde model na de update van december 2026, experts 1,7 bit; een keuze, niet de aanbeveling³ | 234 GB | past (122 GB; 3 van de 40 expertlagen op de processor) | **23 tok/s**³ | ~190 tok/s³ |
 | **GLM-5.3-Flash Q4**: 4 bit | 201 GB | ~95 GB experts in de GPU-cache, de rest van de SSD | **5–6 tok/s** | ~70–100 tok/s |
 | **DeepSeek-V4.1-Flash Q4**: 4 bit, vrijwel gelijk aan het origineel | 460 GB | ~95 GB experts in de GPU-cache, de rest van de SSD | **7–8,5 tok/s** | ~65–95 tok/s |
 | **Qwen3.6-35B-A3B Q4**: 35B, 3B actief, 4 bit; het model voor een Mac met 32 GB | 23 GB | past (22 GB) | **60–67 tok/s** | ~180 tok/s (korte prompt) |
@@ -28,6 +29,8 @@ De Engelse [README](../README.md) is de volledige versie; dit is een samenvattin
 ¹ Gemeten in de app, in een gesprek met tools (een prompt van 2.831 tokens), nog niet met de benchmark van de andere regels.
 ² Gemeten met `llama-bench` (prompt van 3.100 tokens, 300 tokens geschreven). Met alle experts op de processor, zoals een
 Mac met 8 GB het draait, schreef de M3 Max 39,5 tok/s; een echte Mac met 8 GB is niet gemeten.
+³ Gemeten op een M4 Max (128 GB) met de benchmark van de app, niet op de M3 Max van de regel van 1017 erboven; de twee
+zijn dus niet te vergelijken (docs/RESEARCH.md sectie 43).
 
 ## Eén kaart per antwoord
 
@@ -262,4 +265,4 @@ ANTHROPIC_BASE_URL=http://127.0.0.1:8080 claude
 
 ## Licenties
 
-MacAIMagic: MIT. llama.cpp: MIT. DeepSeek-V4.1-Flash-1017 en GLM-5.3-Flash (en hun gequantiseerde bestanden): MIT. Qwen3.8-Flash-Next: Qwen-licentie.
+MacAIMagic: MIT. llama.cpp: MIT. DeepSeek-V4.1-Flash-1017, DeepSeek-V4.1-Flash-1214 en GLM-5.3-Flash (en hun gequantiseerde bestanden): MIT. Qwen3.8-Flash-Next: Qwen-licentie.

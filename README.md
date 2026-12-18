@@ -20,6 +20,7 @@ from Claude Code).
 | **Qwen3.8-Flash-Next Q4**: 180B MoE, 6B active, 4 bit, MTP | 116 GB | fits (83 GB) | **33 tok/s, 40–55 with MTP** | ~440 tok/s |
 | **GLM-5.3-Flash Compact**: 321B MoE, experts 2–3 bit, MTP | 110 GB | fits (109 GB) | **20 tok/s, 25–29 with MTP** | ~175–185 tok/s |
 | **DeepSeek-V4.1-Flash Compact**: 748B MoE, experts 1.6 bit, attention 8 bit | 278 GB | fits (115 GB) | **19.6–20.1 tok/s** | ~160–175 tok/s |
+| **DeepSeek-V4.1-Flash-1214 Compact**: the same model after DeepSeek's December 2026 update, experts 1.7 bit; a choice, not the recommendation⁶ | 234 GB | fits (122 GB; 3 of its 40 expert layers on the processor) | **23 tok/s**⁶ | ~190 tok/s⁶ |
 | **GLM-5.3-Flash Q4**: 4 bit | 201 GB | ~95 GB of experts cached on the GPU, the rest read from the SSD | **5–6 tok/s** | ~70–100 tok/s |
 | **DeepSeek-V4.1-Flash Q4**: 4 bit, close to the original FP4 experts | 460 GB | ~95 GB of experts cached on the GPU, the rest read from the SSD | **7–8.5 tok/s** | ~65–95 tok/s |
 | **Qwen3.8-27B Q8**: 27B, all weights active, 8 bit, close to the original, MTP; a choice for programming³ | 31 GB | fits (29 GB) | **8–11 tok/s, 16–24 with MTP** (75 changing code) | – |
@@ -42,6 +43,9 @@ Dutch prose about 8% slower and its code and thinking 21-35% faster. 11.5 GB of 
 stay on the SSD: the engine reads the few rows a token needs. On a 32 GB Mac it misses fitting whole by 1.3 GB and streams.
 ⁵ Measured on the M4 Max with `tools/c64_bench.py` (docs/RESEARCH.md section 39), alone on the GPU. It is fast, but for
 Commodore 64 code it kept writing another assembler's syntax; it is in the catalog for other programming work.
+⁶ Measured on the M4 Max with the app's own benchmark (docs/RESEARCH.md section 43), not on the M3 Max of the 1017 row
+above, so the two rows cannot be compared. With macOS's default GPU memory limit the app keeps 3 of its 40 expert layers
+on the processor. Its Engram tables (111 GB) stay on the SSD, as with 1017.
 
 Measured on a MacBook Pro **M3 Max, 128 GB**, macOS 27, with 64K context, vision on, and the default macOS GPU memory
 limit. *Writing* is decode speed. *Prompt reading* is prefill speed on a 2,500-token prompt. The MTP ranges go from
@@ -568,6 +572,7 @@ MacAIMagic is MIT-licensed (see [LICENSE](LICENSE)). It builds on:
 
 - [llama.cpp / ggml](https://github.com/ggml-org/llama.cpp) (MIT): the inference engine, bundled in the release build
 - [DeepSeek-V4.1-Flash-1017](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017) (MIT), by DeepSeek
+- [DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214) (MIT), by DeepSeek, quantized by Unsloth
 - [GLM-5.3-Flash](https://huggingface.co/zai-org/GLM-5.3-Flash) (MIT), by Z.ai
 - [Qwen3.8-Flash-Next](https://huggingface.co/Qwen/Qwen3.8-Flash-Next), by Qwen (its own license, see the model page)
 - [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) (Apache 2.0), by Qwen, quantized by unsloth

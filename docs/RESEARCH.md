@@ -1772,3 +1772,54 @@ engines, copies the picture into the project, and for `sprite: c64-multicolor|c6
 and `<name>-sprite.txt` (grid, colours, 63 bytes) beside it. Nothing is stopped for it; without
 `ImagePlanner.wholeBytes + margin + osHeadroom` free (some 13 GB), the agent hears why. Not yet run in a whole Studio
 project with real models.
+
+## 43. DeepSeek-V4.1-Flash-1214 Compact on an M4 Max (2026-12-18)
+
+DeepSeek released 1214 on 12 December 2026 (MIT) as an update of 1017: the same architecture and config.json, new
+weights; DeepSeek's own benchmarks put it ahead on programming and agent work (Terminal-Bench 4.1 39.2 → 61.1, not
+measured here). The owner asked to test 1214 and no other model.
+
+**Files.** Unsloth's UD-IQ1_S (repository commit `d84dcde`): five parts, 233.0 GB, and mmproj-F16 (0.97 GB) as its
+vision file; all six sha256 matched (`tools/download_model.sh`). The header has the same `deepseek41` keys, `ple.*`
+Engram layout and tensor names and shapes as Unsloth's 1017, so the engine (b12828 with patches 0001-0003) loads it
+unchanged. In memory: 122,378,469,824 bytes (dense weights 7.15 GB, routed experts 115.23 GB); the Engram tables (IQ4_NL,
+110.6 GB) stay on the SSD. That is 7 GB more than 1017. With macOS's default GPU memory limit on a 128 GB Mac
+(114,688 MB) the app's plan at 64K context with vision keeps **3 of the 40 expert layers on the processor**
+(`--n-cpu-moe 3`); raising the limit (the system check's button) was not tried.
+
+Machine: MacBook Pro **M4 Max, 128 GB**, macOS 27, on mains power, the app not running and no other engine loaded.
+
+**The app's own benchmark** (`BenchmarkIntegrationTests`, a 2,500-token prompt and a Dutch story of 300 tokens; the app
+planned and started the engine itself): **23.4 tok/s** writing, 192 tok/s prompt reading, 121 GB wired, 3 CPU expert
+layers, load 7 s (the files were in the page cache from the run below).
+
+**With the app's arguments by hand** (64K context, vision, ngram-mod, `--n-cpu-moe 3`, temperature 1.0, thinking low):
+
+| Task | Prompt | Reading | Writing | Answer |
+|---|---|---|---|---|
+| Why the sky is blue, five Dutch sentences | 28 tokens | – | 22.9 tok/s | right and fluent; one odd compound ("kort golflengtelicht") |
+| A Dutch story, 400 tokens | 21 | – | 24.1 | good Dutch |
+| Arrival time, with thinking | 76 | – | 21.7 | 17:42, right |
+| Weather in two towns, with a tool | 306 | 111 tok/s | 24.0 | two tool calls at once |
+| The same, after the tool results | 32 | – | 23.2 | right town, right temperatures |
+| What the screenshot shows (`docs/screenshots/live.png`) | 975 | 129 | 22.4 | right: version 1.14.5, the model, 25.8 tok/s, the menu |
+| Longest common subsequence in Python, three asserts | 34 | – | 23.6 | **wrong**: returns the length (typed `str`), and the asserts sit inside the function |
+| Summary of 16,000 characters of llama.cpp's README | 2,133 | 166 | 23.9 | right |
+
+- The first load after the download took 61 s. Wired memory stayed at 120.2-120.5 GB through every task, swap at 0 and
+  memory pressure normal; after the engine stopped, wired went back to 2.8 GB.
+- 1017 was not run on this Mac (the owner asked for 1214 only); its 19.6-20.1 tok/s in the README are from the M3 Max.
+  So this section says nothing about 1214 being faster or better than 1017. The code answer above is one sample at
+  temperature 1.0, not a quality measurement.
+- The catalog keeps 1017 as the recommendation on 128 GB and lists 1214 as a choice (`recommend: false`): it is not
+  compared with 1017, and it takes 7 GB more, which puts 3 expert layers on the processor.
+
+**DwarfStar's 1214 file does not load in our engine.** The owner had `DeepSeek-V4.1-Flash-1214-IQ2_XXS-Q2_K-imatrix.gguf`
+(341 GiB) from DwarfStar (`antirez/ds4`), a separate engine made for DeepSeek. Its header uses its own key names (the
+Hugging Face config's: `num_hidden_layers`, `n_routed_experts`, …) where llama.cpp expects `block_count`, `expert_count`,
+`context_length`, and stores the Engram rows as I8 (`e4m3_e8m0_32_row264`). Our engine stops after 0.1 s with "key not
+found in model: deepseek41.context_length". Its main weights are 152 GiB (DwarfStar's own table), more than a 128 GB Mac
+holds; DwarfStar streams them from the SSD. The owner removed it afterwards.
+
+Not measured: contexts above a few thousand tokens, a long agent task or the Studio with 1214, all experts on the GPU
+with a raised limit, a Mac with less than 128 GB (it does not fit there and would stream), a cluster.

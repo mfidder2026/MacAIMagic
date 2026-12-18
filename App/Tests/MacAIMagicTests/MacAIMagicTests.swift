@@ -86,7 +86,7 @@ final class GGUFIndexTests: XCTestCase {
 final class CatalogTests: XCTestCase {
     func testCatalogLoads() throws {
         let c = ModelCatalog.shared
-        XCTAssertEqual(c.models.count, 13)
+        XCTAssertEqual(c.models.count, 14)
         for m in c.models {
             XCTAssertFalse(m.files.isEmpty)
             // Ling-3.0-tiny and Qwen3-Coder-Next read no pictures: their makers publish no vision files
@@ -389,6 +389,8 @@ final class MachineFitTests: XCTestCase {
         // Heretic is a choice, never the recommendation: also not on a Mac where it fits and the original does not
         // the dense 27B is a choice for programming: on 48 GB the 35B-A3B (3B active) writes several times faster
         XCTAssertEqual(models.first { $0.id == "qwen3.8-27b-q8" }?.recommend, false)
+        // DeepSeek 1214 takes 7 GB more than 1017 and leaves a 128 GB Mac little room: a choice as well
+        XCTAssertEqual(models.first { $0.id == "deepseek-v4.1-flash-1214-compact" }?.recommend, false)
         let heretic = models.first { $0.id == "qwen3.6-35b-a3b-heretic-q4" }
         XCTAssertEqual(heretic?.recommend, false)
         for gb: UInt64 in [8, 16, 24, 32, 48, 64, 96, 128] {
@@ -410,6 +412,7 @@ final class MachineFitTests: XCTestCase {
         }
         XCTAssertEqual(MemoryPlanner.fit(byID["glm-5.3-flash-q4"]!, physical: mac(16).physicalMemory), .tooBig)
         XCTAssertEqual(MemoryPlanner.fit(byID["deepseek-v4.1-flash-compact"]!, physical: big), .fits)
+        XCTAssertEqual(MemoryPlanner.fit(byID["deepseek-v4.1-flash-1214-compact"]!, physical: big), .fits)
         XCTAssertEqual(MemoryPlanner.fit(byID["deepseek-v4.1-flash-q4"]!, physical: big), .streams)
         XCTAssertEqual(MemoryPlanner.fit(byID["glm-5.3-flash-compact"]!, physical: mac(96).physicalMemory), .streams)
     }
