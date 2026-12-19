@@ -33,8 +33,9 @@ final class MemoryPlannerTests: XCTestCase {
 
     /// DeepSeek-V4.1-Flash-1214 Compact as in the catalog (7.15 GB dense, 40 layers of 2.88 GB experts) on the M4 Max
     /// (128 GB, GPU limit 114,688 MB). The GPU held this much with vision and every expert off it (docs/RESEARCH.md
-    /// section 44): the plan's experts on the GPU plus that must stay under the limit. With the old 5,600 bytes per token
-    /// a 1M setting gave 460K of context and 4 layers on the processor: 7 GB over the limit, 0.45 tokens/s.
+    /// section 44), and other programs held 1.6-2.3 GB more (section 45): the plan's experts on the GPU plus both must
+    /// stay 1 GB under the limit. With the old 5,600 bytes per token a 1M setting gave 460K of context and 4 layers on the
+    /// processor: 7 GB over the limit, 0.45 tokens/s. 64K with 3 layers came to 119.5 GB of 120.3: 5-9 tokens/s.
     func testDeepSeekContextStaysUnderTheGPULimit() throws {
         var idx = GGUFIndex()
         idx.metadata["general.architecture"] = "deepseek41"
@@ -46,12 +47,14 @@ final class MemoryPlannerTests: XCTestCase {
                             gpuWorkingSet: 103_000_000_000, wiredLimitMB: 114_688, freeDisk: 1_000_000_000_000)
         let measuredWithoutExperts: [Int: UInt64] = [65_536: 10_870_000_000, 131_072: 11_540_000_000, 262_144: 13_970_000_000,
                                                      471_040: 19_050_000_000, 1_048_576: 31_650_000_000]
+        let others: UInt64 = 2_300_000_000
         for (context, measured) in measuredWithoutExperts {
             let p = MemoryPlanner.plan(index: idx, system: m4, contextSize: context, vision: true)
-            XCTAssertLessThanOrEqual(p.gpuExperts + measured, p.gpuLimit, "\(context): \(p.cpuMoELayers) layers on the processor")
+            XCTAssertLessThanOrEqual(p.gpuExperts + measured + others + 1_000_000_000, p.gpuLimit,
+                                     "\(context): \(p.cpuMoELayers) layers on the processor")
         }
-        // 64K keeps the 3 layers on the processor it was measured with (23.4 tokens/s)
-        XCTAssertEqual(MemoryPlanner.plan(index: idx, system: m4, contextSize: 65_536, vision: true).cpuMoELayers, 3)
+        // 64K: 4 layers on the processor, measured at 23.5 tokens/s with 116.5 GB on the GPU
+        XCTAssertEqual(MemoryPlanner.plan(index: idx, system: m4, contextSize: 65_536, vision: true).cpuMoELayers, 4)
         // a 1M setting: the app takes what the model leaves of the Mac's memory, no longer 460K
         let room = try XCTUnwrap(MemoryPlanner.contextRoom(index: idx, system: m4, vision: true))
         XCTAssertLessThanOrEqual(room, 131_072)

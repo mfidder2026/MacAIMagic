@@ -1869,3 +1869,58 @@ At 64K (the default) the plan is unchanged: 3 layers on the processor, 23.4 tok/
 - Not measured: ubatch 4096, which the app uses for a model larger than memory (DeepSeek Q4 streaming): its compute
   buffer is probably larger still. GLM's buffers at long contexts (its 20,000 bytes per token are its KV cache). A
   raised GPU limit with a long context.
+
+## 45. Room for other programs on the GPU, and summaries that lost their end (2026-12-19, M4 Max)
+
+The owner's engine log of 1214 (19:28 on 18 December to 17:57 on 19 December, context 122,880, 4 expert layers on the
+processor): 611 answers, 1.3 million tokens written at 20.3 tok/s on average. Three things came out of it.
+
+**1. The default context ran into the GPU limit.** The day after section 44, 1214 with the app's arguments at 64K and
+3 expert layers on the processor (the plan for 64K) wrote 4.6-8.9 tok/s, where it wrote 23.4 the day before. It
+was not the model being read in: the SSD read 10-38 MB/s while it wrote, memory pressure was normal, the processor was
+idle otherwise. The GPU had 119.5-120.4 GB allocated against its limit of 120.3 GB (114,688 MB), and what was resident
+went up and down between 101 and 119 GB: macOS moved parts of the model in and out of GPU memory. Other programs held
+1.6-2.3 GB of GPU memory before the engine started (the windows on screen, the Claude app, the browser); the planner
+counted the GPU limit as the model's alone. Same hour, same charger:
+
+| | GPU allocated / resident | Writing |
+|---|---|---|
+| 1214, 64K, 3 layers on the processor | 119.5-120.4 / 101-119 GB | 5.8, 8.9, 5.0 tok/s (600 tokens each) |
+| 1214, 64K, 4 layers on the processor | 116.5 / 115.0 GB, steady | 23.5, 23.5 tok/s |
+| 1214, 128K, every expert on the processor | 13.6 GB | 12.3 tok/s (13.2 the day before) |
+| Qwen3.6 Heretic, the app's benchmark | 29 GB | 94.2 tok/s (89.3 before) |
+
+`MemoryPlanner.othersOnGPU` now keeps 2 GB of the GPU limit free for other programs (2% of the limit on a smaller
+Mac, not measured there), for every model that fits in memory. 1214 on this Mac: 64K goes from 3 to 4 layers on the
+processor, 122,880 from 4 to 5. The app built from it, with the owner's setting (1M, so 122,880), vision on: 5 layers,
+115.2 GB allocated and 114.3 GB resident, no swap; 21.6 tok/s for a story, 21.1 after a 20,004-token prompt (read at
+159 tok/s), 22.7 after that. With 4 layers it wrote 23.7 / 22.4 / 23.8 (section 44): about 5% less, for 5 GB of room
+instead of 2.5. `testDeepSeekContextStaysUnderTheGPULimit` now counts 2.3 GB of other programs and asks 1 GB of room on
+top; without `othersOnGPU` it fails at 64K.
+
+**2. The night's slowdown was the battery.** From about 05:30 to 10:00 writing fell from 22 to 1.5 tok/s, whatever the
+length of the conversation (also at 23K just after a summary). The power log: on the battery at 11% at 09:33 (the lid
+closed, the Mac slept), 1% at 09:52; at 09:54 a charger went in, and from the next answer on it wrote 21-23 tok/s
+again. The charger connected today gives 60 W; while 1214 read a prompt the Mac used 84-89 W, the battery adding
+the rest. Not measured: the power while it writes at full speed. The app does not warn about the battery or a weak
+charger.
+
+**3. Summaries were cut off before the state of the work.** A summary may be 2,000 tokens. Three of the five summaries
+in this conversation came to exactly 2,000; the one kept stops mid-sentence after "Fouten en fixes", without the state
+of the work and the next step that the instruction listed last, and holds a drawing of the maze. Two of the Studio's
+summaries for RIVIER end mid-sentence as well. The instruction now begins with the state of the work (what is done, what
+the conversation is busy with, the next step, open questions), asks for at most 600 words and no code or drawings that
+are in the files; the limit is 3,000 tokens, and a summary that still reaches it loses its unfinished last line.
+Measured with 1214 on the same material (150,000 characters of the conversation, 57,934 tokens): 1,328 tokens, 463
+words, ended by itself, with "Wat af is", "Waar het gesprek nu mee bezig is" and "Open vragen / taken".
+
+Also: before the engine started, the context counter showed the 64K the chat client begins with (a 97K conversation
+in red); it now shows the plan's context (120K) until the engine sets its own.
+
+Not done:
+- Every summary reads the old part of the conversation anew: 44,000-58,000 tokens, 5-9 minutes with 1214 (394 s at
+  147 tok/s in the measurement above), five times in these 23 hours, about 31 minutes in all. Asked at the end of the
+  conversation the engine already holds, it would read only the question. That needs the same system prompt and tools
+  as the conversation, and the model could then call a tool instead of summarizing; not tried.
+- A warning when the Mac runs on its battery or on a charger weaker than what the model uses.
+- 1017 and GLM Compact get the same 2 GB; not measured here.

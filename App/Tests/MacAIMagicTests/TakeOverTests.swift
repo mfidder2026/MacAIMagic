@@ -105,6 +105,13 @@ final class GapTests: XCTestCase {
         XCTAssertFalse(ChatClient.looksLikeTranscript("# Samenvatting\n## Doel\n- De resultaten staan in codes.txt."))
     }
 
+    /// A summary that reached its token limit keeps its whole lines; one without a line break stays as it is.
+    func testACutOffSummaryLosesItsUnfinishedLine() {
+        let cut = "## Stand\n- Het doolhof tekent goed.\n## Fouten\n- `redrawTile` rekende `ty*80` met 8 bits (loopt over 255 bij rij"
+        XCTAssertEqual(ChatClient.withoutCutOffLine(cut), "## Stand\n- Het doolhof tekent goed.\n## Fouten")
+        XCTAssertEqual(ChatClient.withoutCutOffLine("Een zin zonder einde"), "Een zin zonder einde")
+    }
+
     func testSearchRegionFollowsTheLanguage() {
         XCTAssertEqual(WebTools.duckDuckGoRegion("nl"), "nl-nl")
         XCTAssertEqual(WebTools.duckDuckGoRegion("en"), "us-en")

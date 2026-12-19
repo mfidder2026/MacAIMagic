@@ -132,6 +132,13 @@ enum MemoryPlanner {
     /// What macOS and other apps may hold before the expert cache shrinks to make room (`inUse` below).
     static let othersAllowance: UInt64 = 16_000_000_000
 
+    /// GPU memory that other programs hold next to the engine (the windows on screen, the browser, this app), which a model
+    /// that fits leaves free under the GPU limit. Measured on an M4 Max 128 GB: 1.6-2.3 GB. Without it DeepSeek 1214 at
+    /// 64K put 119.5 of 120.3 GB on the GPU with 3 expert layers on the processor, and macOS moved parts of the model in
+    /// and out of GPU memory: 5-9 tokens/s instead of 23.5 with 4 layers (docs/RESEARCH.md section 45). A small Mac's
+    /// screen holds less: at most 2% of its limit (not measured there).
+    static func othersOnGPU(_ gpuLimit: UInt64) -> UInt64 { min(2_000_000_000, gpuLimit / 50) }
+
     /// `helpers`: what each helper Mac's GPU can hold for the model, in `--rpc` order.
     /// `inUse`: memory macOS cannot hand out right now (measured just before the engine starts); when other apps hold
     /// more than `othersAllowance`, the expert cache gives up the difference.
@@ -145,6 +152,8 @@ enum MemoryPlanner {
         let overhead = kv + (index.isPlain ? plainBuffers : 2_500_000_000) + (vision ? 1_500_000_000 : 0)
         let physical = system.physicalMemory
         let gpuLimit = gpuLimitOverride ?? system.effectiveGPULimit
+        // what the model may use of it: other programs keep their part
+        let gpuRoom = gpuLimit - othersOnGPU(gpuLimit)
         let suggestedMB = Int((system.physicalMemory - osHeadroom) >> 20)
 
         // cluster: each helper takes as many whole layers as its GPU holds, this Mac keeps at least one
@@ -176,14 +185,14 @@ enum MemoryPlanner {
         var warnings: [String] = []
         var gpuLayers: Int?
         // no experts: where its layers go is all there is to decide, and an expert cache has nothing to hold
-        if index.isPlain, dense + overhead > gpuLimit {
-            let room = gpuLimit > overhead ? gpuLimit - overhead : 0
+        if index.isPlain, dense + overhead > gpuRoom {
+            let room = gpuRoom > overhead ? gpuRoom - overhead : 0
             gpuLayers = max(0, min(layers, Int(Double(layers) * Double(room) / Double(max(dense, 1)))))
         }
         let fits = index.isPlain || dense + experts + overhead + osHeadroom <= physical
         if fits {
             // the fewest layers with their experts in memory whose remainder fits on the GPU
-            let budget = Int64(gpuLimit) - Int64(dense) - Int64(overhead)
+            let budget = Int64(gpuRoom) - Int64(dense) - Int64(overhead)
             for il in ramOrder(local, loop: index.loop) where Int64(onGPU) > budget && onGPU > 0 {
                 onGPU -= perLayer[il] ?? 0
                 hostLayers.append(il)
@@ -211,7 +220,7 @@ enum MemoryPlanner {
             }
         }
         hostLayers.sort()
-        if !index.isPlain && Int64(dense) + Int64(overhead) > Int64(gpuLimit) {
+        if !index.isPlain && Int64(dense) + Int64(overhead) > Int64(gpuRoom) {
             warnings.append(L("Zelfs de vaste gewichten passen niet onder de GPU-limiet; verhoog de limiet of verklein de context."))
         }
 

@@ -1026,6 +1026,12 @@ final class ChatClient: ObservableObject {
         return String(text.prefix(trimKeep.start)) + "\n\n[" + L("… \(left) tekens van deze uitvoer weggelaten om ruimte te maken; vraag het opnieuw op als je het nodig hebt …") + "]\n\n" + String(text.suffix(trimKeep.end))
     }
 
+    /// A summary that reached its token limit: without its last, unfinished line (the state of the work comes first).
+    nonisolated static func withoutCutOffLine(_ text: String) -> String {
+        guard let end = text.lastIndex(of: "\n") else { return text }
+        return String(text[..<end]).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// Summarize the start of a conversation, so it fits in the context again: everything before the last two questions
     /// becomes a summary that goes with the system prompt; the messages stay visible in the chat.
     func compact(_ id: Conversation.ID, store: ConversationStore, baseURL: URL, excluding skip: UUID? = nil) async {
@@ -1069,12 +1075,14 @@ final class ChatClient: ObservableObject {
         // no model name: each engine of the app serves one model; llama-server ignores it, Splash refuses a name it does not know
         var body: [String: Any] = [
             "messages": [
-                ["role": "system", "content": L("Je vat een gesprek samen zodat het verder kan zonder de oorspronkelijke berichten. Houd vast: het doel van de gebruiker, beslissingen, namen en paden van bestanden, commando's die werkten of faalden, de stand van het werk en open vragen of taken. Schrijf beknopt, in het Nederlands, als lijst met kopjes.")],
+                ["role": "system", "content": L("Je vat een gesprek samen zodat het verder kan zonder de oorspronkelijke berichten. Begin met de stand van het werk: wat af is, waar het gesprek nu mee bezig is en wat de volgende stap is, met de open vragen of taken. Houd daarna vast: het doel van de gebruiker, beslissingen, namen en paden van bestanden, en commando's die werkten of faalden. Schrijf beknopt, in het Nederlands, als lijst met kopjes, in hooguit 600 woorden; neem geen code of tekeningen over die in de bestanden staan.")],
                 ["role": "user", "content": L("Vat dit gesprek samen:") + "\n\n" + transcript + "\n\n" + L("Dit was het gesprek. Ga het niet voortzetten: schrijf nu de samenvatting.")],
             ],
             "stream": false,
             "temperature": 0.3,
-            "max_tokens": 2000,
+            // 600 words of code-laden notes come to ~2,000 tokens; the 2,000 here before cut off summaries mid-sentence,
+            // before the state of the work they ended with (DeepSeek 1214, three of five summaries in one conversation)
+            "max_tokens": 3000,
             "chat_template_kwargs": ["enable_thinking": false],
         ]
         Self.noThinking(&body, family: activeModel?.family)   // GLM's template ignores enable_thinking and always opens with <think>
@@ -1092,8 +1100,9 @@ final class ChatClient: ObservableObject {
             gate.release(id)
             guard let (data, resp) = reply, (resp as? HTTPURLResponse)?.statusCode == 200,
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let message = (json["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any] else { return nil }
-            return message["content"] as? String
+                  let choice = (json["choices"] as? [[String: Any]])?.first,
+                  let message = choice["message"] as? [String: Any], let content = message["content"] as? String else { return nil }
+            return choice["finish_reason"] as? String == "length" ? Self.withoutCutOffLine(content) : content
         }
         var answer = await complete()
         // on a long transcript a model can carry on with the conversation instead: once more

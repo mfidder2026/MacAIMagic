@@ -224,7 +224,10 @@ private struct ContextMeter: View {
 
     var body: some View {
         let used = store.current?.contextTokens ?? 0
-        let limit = max(chat.contextLimit, 1)
+        // the engine sets the limit when it starts; before that the plan's context, not the 64K the client begins with
+        // (a 97K conversation showed red against 64K while the model would get 120K)
+        let planned = engine.state == .stopped ? app.plan.map { $0.contextSize / max(1, app.studioSlots) } : nil
+        let limit = max(planned ?? chat.contextLimit, 1)
         let share = min(Double(used) / Double(limit), 1)
         let color = share > 0.9 ? Color.red : share > ChatClient.compactAt * 0.85 ? Theme.amber : Theme.mint
         Button { open.toggle() } label: {
