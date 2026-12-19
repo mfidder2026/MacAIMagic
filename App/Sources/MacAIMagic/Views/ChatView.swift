@@ -89,6 +89,7 @@ struct ChatView: View {
                 Text(problem).font(.callout).foregroundStyle(Theme.amber).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8)
             }
             if engine.state.isRunning && metrics.engineBusy && !chat.busy { OtherRequestBanner() }
+            if engine.state.isRunning, let slow = metrics.slowdown { SlowdownBanner(slowdown: slow) { metrics.closeSlowdown() } }
             if let note = app.splashNote { SplashNoteBanner(note: note) { app.splashNote = nil } }
             GateBanner(gate: chat.gate, conversationID: conversationID)
             // a finished list goes with the next question (ChatClient.send)
@@ -160,6 +161,23 @@ private struct SplashNoteBanner: View {
     var body: some View {
         HStack(alignment: .top) {
             Label(note, systemImage: "bolt.slash").lineLimit(3).textSelection(.enabled)
+            Spacer()
+            Button(action: close) { Image(systemName: "xmark") }.buttonStyle(.plain).help(L("Sluiten"))
+        }
+        .font(.callout).foregroundStyle(Theme.amber)
+        .padding(.horizontal, 20).padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.amber.opacity(0.08))
+    }
+}
+
+/// Something outside the app slows the model down: another program on the GPU, the battery, a weak charger.
+private struct SlowdownBanner: View {
+    let slowdown: Slowdown
+    let close: () -> Void
+    var body: some View {
+        HStack(alignment: .top) {
+            Label(slowdown.text, systemImage: slowdown.symbol).lineLimit(4).textSelection(.enabled)
             Spacer()
             Button(action: close) { Image(systemName: "xmark") }.buttonStyle(.plain).help(L("Sluiten"))
         }

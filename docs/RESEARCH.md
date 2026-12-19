@@ -1951,3 +1951,39 @@ pushed out.
 
 Not measured: a summary in the middle of a running task (the cached prompt ends before the newest tool results, which
 the summary request reads as any turn does), Splash, and the other models.
+
+## 47. A warning when something outside the app slows the model down (2026-12-19, M4 Max)
+
+Sections 45 and 46 found three causes outside the app: another program on the GPU, a charger weaker than what the
+Mac uses, and a nearly empty battery. The app now watches them while a model runs (`SlowdownWatch`, sampled with the
+live charts) and says so above the input field, with a button to close it; when the app is not in front, macOS shows
+it once per kind as a notification. The app's log keeps each warning.
+
+**Another program on the GPU.** The GPU's allocated memory against its resident memory ("Alloc" and "In use" in the
+IOAccelerator's statistics), while the model works: more than 4 GB apart for 3 seconds. Normal is 0.7 GB without a
+model and 0.8-1.5 GB with 1214. The warning names the programs that began to use the GPU since the model was all in
+its memory (the GPU's clients in the I/O registry; parts of macOS are not named). Measured with the app (1214, 122,880,
+5 layers on the processor) and a test program of our own that fills 8 GB of GPU buffers every second for 30 s:
+
+| | GPU allocated / resident | Writing |
+|---|---|---|
+| before | 115.2 / 114.3 GB | 23.1 tok/s |
+| with the test program | 124.0 / 67-108 GB | 2.0, 0.3, 0.3, 0.0 tok/s |
+| 3 s after it stopped | 115.5 / 114.3 GB | 15.2, 22.1, 23.1, 24.1 tok/s |
+
+The warning came after 3 seconds and named the test program, and went 10 seconds after the model was back. Only
+while the model works: an idle model that was pushed out stays out (25 GB, after the test program had stopped, while
+the model did nothing), and has it all back 0.9 s into its next answer, which wrote 23.7 tok/s.
+
+**A charger weaker than the Mac.** On the charger, and yet more than 100 mA out of the battery on average over five
+minutes (macOS updates the current about once a minute). Measured with the 60 W charger: reading a 57,934-token prompt
+(155 tok/s) the Mac used 69-96 W, and writing at 21 tok/s 79-83 W, against 48-57 W from the charger; 1.5-2.9 A came out
+of the battery. The warning came after about 75 seconds of reading (with the story before it, written on the same
+charger). Idle, the Mac used 12 W and charged at 2.2 A. So 1214 at full speed needs more than this charger for reading
+and for writing alike; the power log of that night agrees: on this charger the battery went from 90% at 20:50 to 73 at
+22:10, 45 at 23:10, 28 at 23:45 and 7 at 08:45.
+
+**The battery.** Without a charger the app says so at once, with the percentage.
+
+Not measured: a Mac without a battery (no power warnings then), Splash (whose work counts as what it streams), the
+other models, and a charger of 96 W or more under 1214.

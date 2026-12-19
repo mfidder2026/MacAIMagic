@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import IOKit
 
 /// Samples the Mac twice a second for the live charts: GPU and CPU load, memory, SSD reads, and the model's
@@ -40,6 +40,20 @@ final class LiveMetrics: ObservableObject {
     private var lastCPU: (busy: UInt64, total: UInt64)?
     private var lastTick = Date()
     let totalMemoryGB = Double(ProcessInfo.processInfo.physicalMemory) / 1e9
+
+    /// What slows the running model down from outside the app (another program on the GPU, the battery, a weak
+    /// charger); nil when nothing does, or when the user closed this warning.
+    @Published private(set) var slowdown: Slowdown?
+    /// The model is loaded and answers (not while it loads: then its memory is still coming in).
+    var modelRunning = false
+    private var watch = SlowdownWatch()
+    private var closedKind: Int?
+    private var notified: Set<Int> = []
+
+    func closeSlowdown() {
+        closedKind = slowdown?.kind
+        slowdown = nil
+    }
 
     /// Twice a second while the engine runs, every 2 s when it does not (the charts redraw on every sample).
     var fast = false {
@@ -137,12 +151,39 @@ final class LiveMetrics: ObservableObject {
         lastTokenRate = idle ? 0 : (lastTokenRate * 0.6 + inst * 0.4)
 
         let mem = Self.memory()
-        let s = Sample(t: now, gpu: Self.gpuUtilization(), cpu: cpu, wiredGB: mem.wired, usedGB: mem.used,
+        let gpu = Self.gpuStats()
+        watchSlowdown(now: now, allocated: gpu.allocated, inUse: gpu.inUse)
+        let s = Sample(t: now, gpu: gpu.utilization, cpu: cpu, wiredGB: mem.wired, usedGB: mem.used,
                        ssdMBs: ssd, tokensPerSec: lastTokenRate)
         current = s
         samples.append(s)
         let cutoff = now.addingTimeInterval(-Self.window)
         if let first = samples.firstIndex(where: { $0.t >= cutoff }), first > 0 { samples.removeFirst(first) }
+    }
+
+    private func watchSlowdown(now: Date, allocated: UInt64, inUse: UInt64) {
+        guard modelRunning else {
+            if watch.active { watch = SlowdownWatch(); notified = []; closedKind = nil }
+            if slowdown != nil { slowdown = nil }
+            return
+        }
+        let before = watch.slowdown?.kind
+        // Splash has no /slots: what it streams says it works
+        watch.update(now: now, busy: engineBusy || lastTokenRate > 0, allocated: allocated, inUse: inUse,
+                     power: watch.wantsPower(at: now) ? PowerReading.read() : nil,
+                     clients: watch.wantsClients(at: now, allocated: allocated, inUse: inUse) ? SlowdownWatch.gpuClients() : nil)
+        let found = watch.slowdown
+        if let found, found.kind != before {
+            AppLog.info("Model", found.text)
+            // once per kind while the model runs, and only when the app is not in front (else the chat shows it)
+            if !notified.contains(found.kind), NSApp?.isActive != true {
+                notified.insert(found.kind)
+                Notifier.shared.post(title: L("Het model wordt vertraagd"), body: found.text, conversation: nil, id: "slowdown-\(found.kind)")
+            }
+        }
+        if let closed = closedKind, found?.kind != closed { closedKind = nil }
+        let shown = found?.kind == closedKind ? nil : found
+        if shown != slowdown { slowdown = shown }
     }
 
     /// Reads n_decoded of the busy slot of every engine that runs: the app's own, and the second one (documents, a description
@@ -193,18 +234,22 @@ final class LiveMetrics: ObservableObject {
     // MARK: - counters
 
     /// "Device Utilization %" of the GPU, from the IOAccelerator's performance statistics.
-    static func gpuUtilization() -> Double {
+    static func gpuUtilization() -> Double { gpuStats().utilization }
+
+    /// The GPU's load, and its memory: allocated by all programs, and resident ("in use"). Less resident than allocated
+    /// means macOS took part of it out of GPU memory (`SlowdownWatch`).
+    static func gpuStats() -> (utilization: Double, allocated: UInt64, inUse: UInt64) {
         var iterator: io_iterator_t = 0
-        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &iterator) == KERN_SUCCESS else { return 0 }
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &iterator) == KERN_SUCCESS else { return (0, 0, 0) }
         defer { IOObjectRelease(iterator) }
-        var result = 0.0
+        var result = (utilization: 0.0, allocated: UInt64(0), inUse: UInt64(0))
         while case let service = IOIteratorNext(iterator), service != 0 {
             defer { IOObjectRelease(service) }
-            if let stats = IORegistryEntryCreateCFProperty(service, "PerformanceStatistics" as CFString, kCFAllocatorDefault, 0)?
-                .takeRetainedValue() as? [String: Any],
-               let util = stats["Device Utilization %"] as? NSNumber {
-                result = max(result, util.doubleValue)
-            }
+            guard let stats = IORegistryEntryCreateCFProperty(service, "PerformanceStatistics" as CFString, kCFAllocatorDefault, 0)?
+                .takeRetainedValue() as? [String: Any] else { continue }
+            if let util = stats["Device Utilization %"] as? NSNumber { result.utilization = max(result.utilization, util.doubleValue) }
+            result.allocated += (stats["Alloc system memory"] as? NSNumber)?.uint64Value ?? 0
+            result.inUse += (stats["In use system memory"] as? NSNumber)?.uint64Value ?? 0
         }
         return result
     }

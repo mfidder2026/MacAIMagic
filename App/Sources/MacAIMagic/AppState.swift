@@ -105,6 +105,7 @@ final class AppState: ObservableObject {
             case .running, .starting: metrics?.fast = true
             default: metrics?.fast = false
             }
+            metrics?.modelRunning = state.isRunning
         }
         // the second engine writes too (documents, a description for an image): the gauge counts it
         let fastPort = documentEngines.fast.baseURL.port

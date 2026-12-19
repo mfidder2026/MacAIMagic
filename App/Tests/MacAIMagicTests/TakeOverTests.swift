@@ -740,3 +740,78 @@ final class ModelVersionTests: XCTestCase {
         XCTAssertNotNil(store.deleteModel("no-such-model"))
     }
 }
+
+/// What slows the model down from outside the app (Slowdown.swift, docs/RESEARCH.md section 47).
+final class SlowdownTests: XCTestCase {
+    let start = Date(timeIntervalSince1970: 1_000_000)
+    let gb: UInt64 = 1_000_000_000
+    let charger = PowerReading(onCharger: true, percent: 80, milliamps: 2_000, watts: 140)
+
+    /// A game took the GPU while 1214 wrote: 45 of 116.7 GB resident. It is named, and the warning goes 10 s after
+    /// the model is back. A normal gap (1.5 GB), the first 30 s after the start, and an idle model that was pushed out
+    /// (it is all back within a second of its next answer) say nothing.
+    func testAProgramThatPushesTheModelOutOfTheGPUIsNamed() {
+        var w = SlowdownWatch()
+        let before: [Int32: String?] = [172: nil, 500: "Claude", 900: nil]
+        w.update(now: start, busy: true, allocated: 116 * gb, inUse: 60 * gb, power: charger, clients: before)
+        XCTAssertNil(w.slowdown, "still loading")
+        for s in stride(from: 31.0, through: 40, by: 0.5) {
+            w.update(now: start + s, busy: true, allocated: 116_500_000_000, inUse: 115 * gb, power: nil, clients: s == 31 ? before : nil)
+        }
+        XCTAssertNil(w.slowdown)
+        for s in stride(from: 40.5, through: 60, by: 0.5) {
+            w.update(now: start + s, busy: false, allocated: 115 * gb, inUse: 90 * gb, power: nil, clients: nil)
+        }
+        XCTAssertNil(w.slowdown, "idle: it comes back when it is used")
+        let now = start + 61
+        XCTAssertTrue(w.wantsClients(at: now, allocated: 116_700_000_000, inUse: 45 * gb), "scanned at once when it starts")
+        w.update(now: now, busy: true, allocated: 116_700_000_000, inUse: 45 * gb, power: nil,
+                 clients: [172: nil, 500: "Claude", 900: nil, 32829: "OutpostVelia", 32830: nil])
+        XCTAssertNil(w.slowdown, "not for a moment")
+        w.update(now: now + 3, busy: true, allocated: 116_700_000_000, inUse: 45 * gb, power: nil, clients: nil)
+        XCTAssertEqual(w.slowdown, .pushedOut(out: 72, by: ["OutpostVelia"]))
+        XCTAssertTrue(w.slowdown!.text.contains("OutpostVelia"))
+        w.update(now: now + 5, busy: true, allocated: 114_800_000_000, inUse: 114 * gb, power: nil, clients: nil)
+        XCTAssertEqual(w.slowdown?.kind, 0, "it may come back: wait")
+        w.update(now: now + 14, busy: true, allocated: 114_800_000_000, inUse: 114 * gb, power: nil, clients: nil)
+        XCTAssertNil(w.slowdown)
+    }
+
+    /// The 60 W charger under 1214: the battery runs down although the Mac is on the charger. Judged over minutes, as
+    /// reading draws more than writing; charging again ends it.
+    func testAChargerThatCannotKeepUpIsNoticed() {
+        var w = SlowdownWatch()
+        for m in 0...4 {
+            w.update(now: start + Double(m) * 60, busy: true, allocated: 116 * gb, inUse: 115 * gb,
+                     power: PowerReading(onCharger: true, percent: 90 - m, milliamps: m % 2 == 0 ? -2_300 : 400, watts: 60), clients: nil)
+        }
+        XCTAssertEqual(w.slowdown, .weakCharger(watts: 60, percent: 86))
+        XCTAssertTrue(w.slowdown!.text.contains("60 W"))
+        for m in 5...10 {
+            w.update(now: start + Double(m) * 60, busy: true, allocated: 116 * gb, inUse: 115 * gb,
+                     power: PowerReading(onCharger: true, percent: 86, milliamps: 1_500, watts: 60), clients: nil)
+        }
+        XCTAssertNil(w.slowdown)
+        XCTAssertFalse(SlowdownWatch.draining([(start, -3_000)], now: start + 60), "one minute says nothing yet")
+    }
+
+    func testTheBatteryIsSaid() {
+        var w = SlowdownWatch()
+        w.update(now: start, busy: false, allocated: 30 * gb, inUse: 29 * gb, power: PowerReading(onCharger: false, percent: 62, milliamps: -4_000, watts: nil), clients: nil)
+        XCTAssertEqual(w.slowdown, .onBattery(percent: 62))
+        XCTAssertTrue(w.slowdown!.text.contains("62%"))
+        w.update(now: start + 10, busy: false, allocated: 30 * gb, inUse: 29 * gb, power: charger, clients: nil)
+        XCTAssertNil(w.slowdown)
+    }
+
+    func testOnlyTheUsersOwnProgramsAreNamed() {
+        XCTAssertEqual(SlowdownWatch.creator("pid 32829, OutpostVelia")?.pid, 32829)
+        XCTAssertEqual(SlowdownWatch.creator("pid 32829, OutpostVelia")?.name, "OutpostVelia")
+        XCTAssertNil(SlowdownWatch.creator("kernel"))
+        XCTAssertTrue(SlowdownWatch.isOwnProgram(path: "/Users/x/Development/Outpost-Velia/build/OutpostVelia.app/Contents/MacOS/OutpostVelia"))
+        XCTAssertTrue(SlowdownWatch.isOwnProgram(path: "/usr/local/bin/ollama"))
+        XCTAssertFalse(SlowdownWatch.isOwnProgram(path: "/System/Library/CoreServices/WindowServer"))
+        XCTAssertFalse(SlowdownWatch.isOwnProgram(path: "/usr/libexec/replayd"))
+        XCTAssertFalse(SlowdownWatch.isOwnProgram(path: ""))
+    }
+}
