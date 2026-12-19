@@ -112,6 +112,19 @@ final class GapTests: XCTestCase {
         XCTAssertEqual(ChatClient.withoutCutOffLine("Een zin zonder einde"), "Een zin zonder einde")
     }
 
+    /// A summary asked after the conversation: kept when it is one; a tool call, a tool call in the model's own words, a
+    /// continuation of the conversation or nothing sends the app back to the transcript.
+    func testASummaryAfterTheConversationIsKeptOnlyWhenItIsOne() {
+        XCTAssertEqual(ChatClient.inPlaceSummary(content: "## Stand\n- Het doolhof werkt.", calls: nil, finish: "stop"),
+                       "## Stand\n- Het doolhof werkt.")
+        XCTAssertEqual(ChatClient.inPlaceSummary(content: "## Stand\n- Klaar.\n## Fouten\n- Half", calls: [], finish: "length"),
+                       "## Stand\n- Klaar.\n## Fouten")
+        XCTAssertNil(ChatClient.inPlaceSummary(content: "", calls: [["id": "1"]], finish: "tool_calls"))
+        XCTAssertNil(ChatClient.inPlaceSummary(content: "Ik draai de test.\n<tool_call>{\"name\":\"run_command\"}", calls: nil, finish: "stop"))
+        XCTAssertNil(ChatClient.inPlaceSummary(content: L("Resultaat:") + " Wrote 243 bytes", calls: nil, finish: "stop"))
+        XCTAssertNil(ChatClient.inPlaceSummary(content: "  \n", calls: nil, finish: "stop"))
+    }
+
     func testSearchRegionFollowsTheLanguage() {
         XCTAssertEqual(WebTools.duckDuckGoRegion("nl"), "nl-nl")
         XCTAssertEqual(WebTools.duckDuckGoRegion("en"), "us-en")

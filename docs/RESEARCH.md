@@ -1924,3 +1924,30 @@ Not done:
   as the conversation, and the model could then call a tool instead of summarizing; not tried.
 - A warning when the Mac runs on its battery or on a charger weaker than what the model uses.
 - 1017 and GLM Compact get the same 2 GB; not measured here.
+
+## 46. A summary asked after the conversation the engine holds (2026-12-19, M4 Max)
+
+A summary read a transcript of the old part of the conversation anew: 44,000-58,000 tokens, 5-9 minutes with 1214
+(section 45). The app now asks it first at the end of the conversation as the engine holds it, as it already did for
+what a task taught (`learn`): the same messages, template settings and tools as the conversation's own requests,
+thinking stopped by the budget (which leaves the prompt as it was), `tool_choice: none` (llama.cpp still gives the tools
+to the template, `common/chat.cpp`), and one question after it. The summary covers the whole conversation, the earlier
+summary in the system prompt included. When there is no room for it (the conversation plus 4,000 tokens over the
+context), the engine refuses, or the answer is no summary (a tool call, a call written out, a continuation of the
+conversation, nothing), the app uses the transcript as before.
+
+Measured with the app's code (`ChatClient.compact`) against the app's engine (1214, 122,880, 5 layers on the processor),
+on a copy of the owner's conversation (160 messages after its summary): the conversation's own request read 58,841
+tokens in 380 s; the summary after it read 183 tokens in 1.9 s (`f_keep = 1.000`: all of it reused), against 57,934
+tokens in 394 s for the transcript in section 45. It wrote 1,651 tokens, 515 words, and began with "Stand van het werk":
+what is done, what the conversation was busy with (the build that failed on a branch of 137 bytes in `checkGhosts`) and
+the next step. The transcript's summary had no such line, as its last messages were kept out of it.
+
+Its writing took 277 s instead of ~80: three minutes in, another program started (a game under development, which
+used the GPU), and macOS took the model out of GPU memory: 45 GB of 116.7 resident, 0.14 tokens/s. When it quit, all
+of it was resident again within ten seconds and writing went on at 20 tokens/s. The 2 GB that the planner now keeps
+for other programs (section 45) covers the screen and a browser, not a game; the app does not warn when the model is
+pushed out.
+
+Not measured: a summary in the middle of a running task (the cached prompt ends before the newest tool results, which
+the summary request reads as any turn does), Splash, and the other models.

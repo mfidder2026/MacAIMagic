@@ -1053,6 +1053,10 @@ final class ChatClient: ObservableObject {
 
         compacting = true
         defer { compacting = false }
+        if let summary = await summarizeInPlace(c, open: Array(open), baseURL: baseURL) {
+            keep(summary, upTo: last.id, in: id, store: store)
+            return
+        }
         // a transcript without images and with long tool results shortened, so the request itself fits
         let budget = Int(Double(contextLimit) * 2.5)   // characters, about 0.7 of the context in tokens
         var lines: [String] = []
@@ -1108,14 +1112,74 @@ final class ChatClient: ObservableObject {
         // on a long transcript a model can carry on with the conversation instead: once more
         if let first = answer, Self.looksLikeTranscript(first) { answer = await complete() }
         guard let summary = answer, !summary.isEmpty else { return }
+        keep(summary, upTo: last.id, in: id, store: store)
+    }
+
+    private func keep(_ summary: String, upTo last: UUID, in id: Conversation.ID, store: ConversationStore) {
         store.update(id) { c in
             c.summary = summary
             // the whole conversation is read anew after a summary anyway: the notes may be brought up to date
             c.notes = nil
-            c.summaryUpTo = last.id
+            c.summaryUpTo = last
             c.contextTokens = nil
         }
         store.save()
+    }
+
+    /// Room a summary asked at the end of the conversation needs on top of it: the question and the summary itself.
+    static let inPlaceRoom = 4_000
+
+    /// The summary asked at the end of the conversation as the engine holds it: the same messages, template settings and
+    /// tools as the conversation's own requests (as `learn` does), so the engine reads only what is new and the question.
+    /// A transcript of the old part instead was read anew every time: 44,000-58,000 tokens, 5-9 minutes with DeepSeek 1214
+    /// (docs/RESEARCH.md section 46). The summary also covers the messages that stay; the earlier summary is in the system
+    /// prompt. Nil when there is no room, the engine refuses, or the answer is no summary: then the transcript is used.
+    private func summarizeInPlace(_ c: Conversation, open: [ChatMessage], baseURL: URL) async -> String? {
+        guard let used = c.contextTokens, used + Self.inPlaceRoom <= contextLimit else { return nil }
+        var messages = requestMessages(open, summary: c.summary, keepThinking: isQwen && c.thinkingKept == true)
+        messages.append(["role": "user", "content": L("Vat het gesprek tot hier samen, zodat het verder kan zonder de oorspronkelijke berichten; neem uit de samenvatting van het begin over wat nog geldt. Begin met de stand van het werk: wat af is, waar het gesprek nu mee bezig is en wat de volgende stap is, met de open vragen of taken. Houd daarna vast: het doel van de gebruiker, beslissingen, namen en paden van bestanden, en commando's die werkten of faalden. Schrijf beknopt, in het Nederlands, als lijst met kopjes, in hooguit 600 woorden; neem geen code of tekeningen over die in de bestanden staan. Ga niet verder met de taak en gebruik geen gereedschap: schrijf nu alleen de samenvatting.")])
+        // no model name: each engine of the app serves one model; llama-server ignores it, Splash refuses a name it does not know
+        var body: [String: Any] = [
+            "messages": messages,
+            "stream": false,
+            "temperature": 0.3,
+            "max_tokens": 3000,
+            // as the conversation's requests: thinking is stopped by the budget, which leaves the prompt as it was
+            "chat_template_kwargs": Self.templateKwargs(qwen: isQwen, qwen4: isQwen4),
+        ]
+        Self.noThinking(&body, family: activeModel?.family)
+        let tools = currentTools
+        if !tools.isEmpty { body["tools"] = tools; body["tool_choice"] = "none" }
+        var req = URLRequest(url: baseURL.appendingPathComponent("v1/chat/completions"))
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if !Settings.shared.apiKey.isEmpty { req.setValue("Bearer \(Settings.shared.apiKey)", forHTTPHeaderField: "Authorization") }
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body, options: .sortedKeys)
+        req.timeoutInterval = 1800
+        let gate = activeGate
+        guard await gate.acquire(c.id) else { return nil }
+        if Self.runEngine == nil { await slots?.enter(c.id) }
+        let reply = try? await URLSession.shared.data(for: req)
+        gate.release(c.id)
+        guard let (data, resp) = reply, (resp as? HTTPURLResponse)?.statusCode == 200,
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let choice = (json["choices"] as? [[String: Any]])?.first,
+              let message = choice["message"] as? [String: Any] else { return nil }
+        if let timings = json["timings"] as? [String: Any], let read = timings["prompt_n"] as? Int {
+            AppLog.info("Gesprek", "Samenvatting achter het gesprek: \(read) tokens gelezen van \(used)")
+        }
+        return Self.inPlaceSummary(content: message["content"] as? String, calls: message["tool_calls"] as? [Any],
+                                   finish: choice["finish_reason"] as? String)
+    }
+
+    /// What a summary asked after the conversation brought: nil when the model called a tool or carried on with the task
+    /// in a tool call's own words; a summary that reached the limit without its unfinished line.
+    nonisolated static func inPlaceSummary(content: String?, calls: [Any]?, finish: String?) -> String? {
+        guard calls?.isEmpty ?? true, let raw = content?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty,
+              !looksLikeTranscript(raw), !["<tool_call", "<function", "<｜DSML", "<|tool"].contains(where: raw.contains)
+        else { return nil }
+        let text = finish == "length" ? withoutCutOffLine(raw) : raw
+        return text.isEmpty ? nil : text
     }
 
     // MARK: - request
