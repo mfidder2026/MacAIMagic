@@ -7,9 +7,10 @@ struct ChatView: View {
     var scrollToEnd = true
     @EnvironmentObject var app: AppState
     @EnvironmentObject var store: ConversationStore
-    @EnvironmentObject var engine: EngineController
     @EnvironmentObject var chat: ChatClient
-    @EnvironmentObject var metrics: LiveMetrics
+    // not LiveMetrics and not the EngineController: the metrics change every 0.5-2 s and the engine with every line of
+    // its log, and this view would draw the whole conversation anew each time (see MetricBanners). The banners that
+    // need them watch them themselves.
     @State private var draft = ""
 
     private var conversation: Conversation? { store.conversations.first { $0.id == conversationID } }
@@ -88,8 +89,7 @@ struct ChatView: View {
             if let problem = store.loadProblem {
                 Text(problem).font(.callout).foregroundStyle(Theme.amber).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8)
             }
-            if engine.state.isRunning && metrics.engineBusy && !chat.busy { OtherRequestBanner() }
-            if engine.state.isRunning, let slow = metrics.slowdown { SlowdownBanner(slowdown: slow) { metrics.closeSlowdown() } }
+            MetricBanners()
             if let note = app.splashNote { SplashNoteBanner(note: note) { app.splashNote = nil } }
             GateBanner(gate: chat.gate, conversationID: conversationID)
             // a finished list goes with the next question (ChatClient.send)
@@ -98,7 +98,7 @@ struct ChatView: View {
             }
             if let a = chat.approvals[conversationID] { ApprovalCard(approval: a, typing: !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
             // right above the input field, as wide as it: it is about what happens when you send
-            if !engine.state.isRunning { EngineBanner(fast: app.documentEngines.fast) }
+            EngineBanner(fast: app.documentEngines.fast)
             Composer(conversationID: conversationID, text: $draft)
         }
     }
@@ -139,6 +139,23 @@ struct ChatView: View {
     private func lastShownSummarized(_ c: Conversation) -> UUID? {
         guard let upTo = c.summaryUpTo, let i = c.messages.firstIndex(where: { $0.id == upTo }) else { return nil }
         return c.messages[...i].last { !$0.isHidden }?.id
+    }
+}
+
+/// The banners that follow the live metrics, in a view of their own. The metrics change every 2 s, every 0.5 s while
+/// the model works (and the engine with each line of its log); when ChatView watched them itself, it drew the whole
+/// conversation anew at each change, and in a long conversation the list then estimated the heights of the messages
+/// out of view again: its end moved up 10-20 points, and came back at the next change of the answer. While the model
+/// writes that is hidden; while it reads a long conversation, the chat jumped up and down (the owner, with Qwen4 on
+/// Splash and 200,000 tokens, 2026-12-20).
+private struct MetricBanners: View {
+    @EnvironmentObject var engine: EngineController
+    @EnvironmentObject var metrics: LiveMetrics
+    @EnvironmentObject var chat: ChatClient
+
+    var body: some View {
+        if engine.state.isRunning && metrics.engineBusy && !chat.busy { OtherRequestBanner() }
+        if engine.state.isRunning, let slow = metrics.slowdown { SlowdownBanner(slowdown: slow) { metrics.closeSlowdown() } }
     }
 }
 
@@ -490,7 +507,12 @@ private struct EngineBanner: View {
     /// The second engine: the chat's model may run there already, as the fast model.
     @ObservedObject var fast: EngineController
 
+    /// Only while the engine does not run: it is about what happens when you send.
     var body: some View {
+        if !engine.state.isRunning { banner }
+    }
+
+    private var banner: some View {
         HStack {
             switch engine.state {
             case .starting(let s):
@@ -764,7 +786,8 @@ struct AnswerView: View {
                 // the model writes a tool call (a file, a command): say what, so the chat does not look idle
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text(p).font(.callout).foregroundStyle(.secondary).shimmer(true)
+                    // digits of one width: "Leest het gesprek… 61% (123.456 van 202.073 tokens)" keeps its width as it counts
+                    Text(p).font(.callout.monospacedDigit()).foregroundStyle(.secondary).shimmer(true)
                 }
             } else if m.text.isEmpty && m.reasoning.isEmpty && m.activities.isEmpty {
                 HStack(spacing: 8) {

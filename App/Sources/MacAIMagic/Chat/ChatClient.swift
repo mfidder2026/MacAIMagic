@@ -1357,6 +1357,8 @@ final class ChatClient: ObservableObject {
     }
 
     struct Delta { var content = ""; var reasoning = ""; var preparing: String? = nil }
+    /// What a chunk does to the reading line (see readingUpdate).
+    enum ReadingUpdate: Equatable { case show(String), clear, none }
     /// How often the text of an answer goes into the conversation while it is written (seconds).
     nonisolated static let showEvery: TimeInterval = 0.1
 
@@ -1382,6 +1384,25 @@ final class ChatClient: ObservableObject {
             text += " · " + (left >= 60 ? L("nog ongeveer \(left / 60) min") : L("nog ongeveer \(max(1, left)) s"))
         }
         return text
+    }
+
+    /// What a chunk of the stream does to the line "Leest het gesprek…" while the engine reads the prompt. Only what the
+    /// model writes (thinking, text, a tool call, the end) or a read that is done takes it away: Splash sends a chunk
+    /// with an empty delta about every two seconds while it reads (a keepalive), and llama-server's progress chunks
+    /// have an empty list of choices. When those took it away, "Bezig…" and the line took turns every second or two.
+    nonisolated static func readingUpdate(_ json: [String: Any], reading: Bool) -> ReadingUpdate {
+        if let p = json["prompt_progress"] as? [String: Any] {
+            if let text = readingText(total: p["total"] as? Int ?? 0, cache: p["cache"] as? Int ?? 0,
+                                      processed: p["processed"] as? Int ?? 0, ms: p["time_ms"] as? Double ?? 0) {
+                return .show(text)
+            }
+            return reading ? .clear : .none
+        }
+        guard reading, let choice = (json["choices"] as? [[String: Any]])?.first else { return .none }
+        let delta = choice["delta"] as? [String: Any] ?? [:]
+        let wrote = !(delta["content"] as? String ?? "").isEmpty || !(delta["reasoning_content"] as? String ?? "").isEmpty
+            || delta["tool_calls"] != nil || choice["finish_reason"] is String
+        return wrote ? .clear : .none
     }
 
     nonisolated static func preparing(name: String, arguments: String) -> String {
@@ -1549,17 +1570,15 @@ final class ChatClient: ObservableObject {
                 result.tokensPerSecond = t["predicted_per_second"] as? Double
                 result.promptTokensPerSecond = t["prompt_per_second"] as? Double
             }
-            if let p = json["prompt_progress"] as? [String: Any],
-               let text = Self.readingText(total: p["total"] as? Int ?? 0, cache: p["cache"] as? Int ?? 0,
-                                           processed: p["processed"] as? Int ?? 0, ms: p["time_ms"] as? Double ?? 0) {
-                if Date().timeIntervalSince(readingShown) >= 1 {
-                    onDelta(Delta(preparing: text))
-                    readingShown = Date()
-                    reading = true
-                }
-            } else if reading, json["choices"] != nil {
+            switch Self.readingUpdate(json, reading: reading) {
+            case .show(let text) where Date().timeIntervalSince(readingShown) >= 1:
+                onDelta(Delta(preparing: text))
+                readingShown = Date()
+                reading = true
+            case .clear:
                 onDelta(Delta(preparing: ""))   // read: from here the model thinks and writes
                 reading = false
+            default: break
             }
             guard let choice = (json["choices"] as? [[String: Any]])?.first,
                   let delta = choice["delta"] as? [String: Any] else { continue }
