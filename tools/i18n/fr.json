@@ -1356,5 +1356,17 @@
  "Een ander programma gebruikt de GPU (%@): macOS heeft ongeveer %@ GB van het model uit het GPU-geheugen gehaald, en het schrijft daardoor veel trager. Sluit dat programma, dan gaat het model weer op volle snelheid.": "Un autre programme utilise le GPU (%@) : macOS a retiré environ %@ Go du modèle de la mémoire du GPU, il écrit donc beaucoup plus lentement. Fermez ce programme et le modèle retrouvera sa pleine vitesse.",
  "Een ander programma gebruikt de GPU: macOS heeft ongeveer %@ GB van het model uit het GPU-geheugen gehaald, en het schrijft daardoor veel trager. Sluit programma's die de GPU gebruiken, zoals spellen, dan gaat het model weer op volle snelheid.": "Un autre programme utilise le GPU : macOS a retiré environ %@ Go du modèle de la mémoire du GPU, il écrit donc beaucoup plus lentement. Fermez les programmes qui utilisent le GPU, comme les jeux, et le modèle retrouvera sa pleine vitesse.",
  "Het model wordt vertraagd": "Le modèle est ralenti",
- "Je Mac werkt op de accu (%@%%). Het model gebruikt veel stroom, en als de accu bijna leeg is, kan macOS het model sterk vertragen. Sluit voor een lange taak de lader aan.": "Votre Mac fonctionne sur batterie (%@%%). Le modèle consomme beaucoup, et quand la batterie est presque vide, macOS peut fortement ralentir le modèle. Pour une longue tâche, branchez le chargeur."
+ "Je Mac werkt op de accu (%@%%). Het model gebruikt veel stroom, en als de accu bijna leeg is, kan macOS het model sterk vertragen. Sluit voor een lange taak de lader aan.": "Votre Mac fonctionne sur batterie (%@%%). Le modèle consomme beaucoup, et quand la batterie est presque vide, macOS peut fortement ralentir le modèle. Pour une longue tâche, branchez le chargeur.",
+ "Je eigen telefoon": "Votre propre téléphone",
+ "Bedien al je gesprekken vanaf je telefoon, thuis en onderweg, met hetzelfde gereedschap en dezelfde goedkeuringen als op de Mac. Dat kan alleen via Tailscale, een versleutelde verbinding tussen je eigen apparaten: installeer Tailscale op deze Mac en op je telefoon en meld je op beide aan met hetzelfde account.": "Utilisez toutes vos conversations depuis votre téléphone, chez vous et en déplacement, avec les mêmes outils et les mêmes autorisations que sur le Mac. Cela ne fonctionne que via Tailscale, une connexion chiffrée entre vos propres appareils : installez Tailscale sur ce Mac et sur votre téléphone et connectez-vous sur les deux avec le même compte.",
+ "Je telefoon via Tailscale": "Votre téléphone via Tailscale",
+ "Tailscale staat niet aan op deze Mac.": "Tailscale n’est pas actif sur ce Mac.",
+ "Opnieuw kijken": "Vérifier à nouveau",
+ "Tailscale downloaden…": "Télécharger Tailscale…",
+ "Koppel een telefoon…": "Associer un téléphone…",
+ "Gekoppeld %@": "Associé %@",
+ "laatst %@": "dernière utilisation %@",
+ "Ontkoppel": "Dissocier",
+ "Zet Tailscale aan op je telefoon en scan deze code met de camera. Of open het adres hierboven op je telefoon, tik op “Koppel je telefoon” en vul deze code in:": "Activez Tailscale sur votre téléphone et scannez ce code avec l’appareil photo. Ou ouvrez l’adresse ci-dessus sur votre téléphone, touchez « Pair your phone » et saisissez ce code :",
+ "Nog %@ min geldig, één keer.": "Valable encore %@ min, une seule fois."
 }

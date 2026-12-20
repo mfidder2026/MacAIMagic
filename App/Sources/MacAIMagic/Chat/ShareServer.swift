@@ -14,24 +14,29 @@ final class ShareServer: ObservableObject {
 
     @Published private(set) var running = false
     @Published private(set) var problem: String?
-    @Published private(set) var requests = 0
+    @Published var requests = 0
     @Published private(set) var lastClient: String?
 
     private(set) weak var app: AppState?
+    /// The owner's own phones (Instellingen → Delen → Je telefoon), with the hash of each one's key.
+    @Published var devices: [OwnerDevice] = ShareServer.loadDevices()
+    /// The code shown on the Mac to pair a phone: once, for ten minutes.
+    @Published var pairing: PairingOffer?
     private var listener: NWListener?
     private var port: UInt16 = 0
     private var failures: [String: [Date]] = [:]
 
     init(app: AppState) { self.app = app }
 
-    /// Starts or stops the server as the settings say.
+    /// Starts or stops the server as the settings say: for colleagues, for the owner's phone, or both.
     func apply() {
         let s = Settings.shared
         if s.shareEnabled && s.shareCode.isEmpty { s.shareCode = Self.newCode() }
-        let wanted = s.shareEnabled ? UInt16(clamping: s.sharePort) : 0
-        if wanted == port, (listener != nil) == s.shareEnabled { return }
+        let on = s.shareEnabled || s.sharePhone
+        let wanted = on ? UInt16(clamping: s.sharePort) : 0
+        if wanted == port, (listener != nil) == on { return }
         stop()
-        guard s.shareEnabled else { return }
+        guard on else { return }
         do {
             let params = NWParameters.tcp
             params.allowLocalEndpointReuse = true
@@ -108,11 +113,14 @@ final class ShareServer: ObservableObject {
         conn.start(queue: .global())
         Task.detached { [weak self] in
             guard let request = await HTTPRequest.read(from: conn) else { conn.cancel(); return }
-            await self?.handle(request, on: conn, client: client)
+            // the Mac's own address the request came in on: its Tailscale address, or this Mac itself
+            var local: String?
+            if case .hostPort(let h, _)? = conn.currentPath?.localEndpoint { local = "\(h)".components(separatedBy: "%").first }
+            await self?.handle(request, on: conn, client: client, local: local)
         }
     }
 
-    private func handle(_ r: HTTPRequest, on conn: NWConnection, client: String) async {
+    private func handle(_ r: HTTPRequest, on conn: NWConnection, client: String, local: String? = nil) async {
         let path = r.path.components(separatedBy: "?").first ?? r.path
         if r.method == "OPTIONS" { await HTTPResponse.send(conn, status: 204, headers: HTTPResponse.cors, body: Data()); return }
         if r.method == "GET" && (path == "/" || path == "/index.html") {
@@ -131,6 +139,16 @@ final class ShareServer: ObservableObject {
                 await HTTPResponse.send(conn, status: 200, headers: ["Content-Type": Self.mime(f), "Cache-Control": "max-age=86400",
                                                                        "Content-Security-Policy": "script-src 'none'"], body: data)
             } else { await HTTPResponse.send(conn, status: 404, body: Data()) }
+            return
+        }
+
+        // the owner's own phone, over Tailscale: its own key, and all the owner's conversations
+        if path.hasPrefix("/api/owner/") || r.headers["x-owner"] != nil {
+            await ownerRequest(r, path: path, on: conn, client: client, local: local)
+            return
+        }
+        guard Settings.shared.shareEnabled else {
+            await HTTPResponse.json(conn, status: 404, ["error": ["message": "Delen met collega's staat uit op deze Mac.", "type": "share_off"]])
             return
         }
 
@@ -273,12 +291,12 @@ final class ShareServer: ObservableObject {
     }
 
     /// Ten wrong codes in ten minutes close the door to that address for ten minutes.
-    private func blocked(_ client: String) -> Bool {
+    func blocked(_ client: String) -> Bool {
         let recent = (failures[client] ?? []).filter { $0 > Date().addingTimeInterval(-600) }
         failures[client] = recent
         return recent.count >= 10
     }
-    private func failed(_ client: String) {
+    func failed(_ client: String) {
         failures[client, default: []].append(Date())
         AppLog.error("Delen", "verkeerde toegangscode van \(client)")
     }
@@ -343,7 +361,7 @@ struct HTTPRequest {
 
 enum HTTPResponse {
     static let cors = ["Access-Control-Allow-Origin": "*",
-                       "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Access-Code, X-Client",
+                       "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Access-Code, X-Client, X-Owner",
                        "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS"]
 
     static func reason(_ status: Int) -> String {

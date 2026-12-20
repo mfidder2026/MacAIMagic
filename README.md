@@ -491,6 +491,27 @@ The engine listens on this Mac only.
 Under **Naam en logo** you give the page a name and a logo of your own (PNG, JPEG, SVG, WebP or GIF); it shows on
 the login screen, in the sidebar and on the browser tab, and the model calls itself by that name.
 
+### Your own phone, over Tailscale
+
+Under **Settings → Delen → Je eigen telefoon** your phone gets all your own conversations, at home and on the go: the
+same list as the sidebar, answers as they are written, the steps, the thinking, Stop, and the Allow/Deny cards for
+every change, with the same tools as on the Mac (mail, apps, the browser, skills, connectors, a Studio director goes on
+as the director). A message typed while the model works goes with its next step, as on the Mac. Long conversations
+come in parts (the last 60 messages, the rest on request), and while you follow one only what is new comes over;
+pictures come by themselves.
+
+It works only over [Tailscale](https://tailscale.com), an encrypted network between your own devices: install it on
+the Mac and on your phone and sign in on both with the same account. Turn on **Je telefoon via Tailscale**, click
+**Koppel een telefoon…** and scan the QR code with the phone's camera (or open the Tailscale address, tap "Pair your phone",
+"Koppel je telefoon" in Dutch, and type the code). The code works once, for ten minutes; the phone gets a key of its own that it keeps in its
+browser, and the Mac keeps only its hash. Each phone shows in the settings with when it was last used, and
+**Ontkoppel** shuts it out (the phone can unpair itself in the page's settings too).
+
+The page is plain HTTP, so a key that gives this much is accepted only on a connection that both came from a Tailscale
+address and reached the Mac's own Tailscale address (100.64.0.0/10 or fd7a:115c:a1e0::/48), or from the Mac itself.
+On the Wi-Fi, even with the right key, the phone is refused. Approvals that need an administrator password stay on
+the Mac. Colleagues' sharing can stay off: the phone does not open the door for them.
+
 Requests from the network take their turn with your own conversations, and load the model if it is not loaded. Ten
 wrong codes from one address close the door to it for ten minutes. Each request is written in the app's log
 (**Logging** in the sidebar). The first time, macOS may ask whether MacAIMagic may accept incoming connections: choose Allow.

@@ -1987,3 +1987,51 @@ and for writing alike; the power log of that night agrees: on this charger the b
 
 Not measured: a Mac without a battery (no power warnings then), Splash (whose work counts as what it streams), the
 other models, and a charger of 96 W or more under 1214.
+
+## 48. Your own phone over Tailscale (2026-12-20, M4 Max)
+
+The chat page under Delen was made for colleagues: each browser sees only its own conversations, with fewer tools and
+an approval for every change. The owner asked to use all of their own conversations from their phone, at home and on
+the go, with Tailscale. The page now has an owner mode, on the same server and port.
+
+**Why only Tailscale.** The page is plain HTTP. A colleague's code gives little (their own conversations, the shared
+folders); the owner's key gives everything the app can do on the Mac. On a Wi-Fi network someone who listens could take
+that key. Tailscale carries the connection encrypted (WireGuard) between the owner's own devices, without a port open to
+the internet. So the server accepts the owner's key only on a connection that came from a Tailscale address and reached
+the Mac's own Tailscale address (100.64.0.0/10, fd7a:115c:a1e0::/48), or from the Mac itself (loopback, for the tests).
+The sender's address alone would not do: a phone on the Wi-Fi reaching the Mac's Wi-Fi address is refused, even with
+the right key. An HTTPS certificate of Tailscale's own (`tailscale serve`) would also work, but asks more of the owner;
+it is not needed when the connection itself is encrypted.
+
+**Pairing.** The Mac shows a code (12 characters, the alphabet of the access code, one use, ten minutes) as a QR code
+with the Tailscale address; the code travels after `#`, so it never reaches a log. The phone trades it for a key of
+32 random bytes that it keeps in its browser; the Mac keeps only its SHA-256 and compares in constant time. Wrong pairing
+codes count toward the same ten-in-ten-minutes block as the access code; a wrong key does not. A key cannot be guessed,
+so a wrong one is an old one: in the first try, a page left open after its phone was unpaired kept asking with its old
+key, had its address blocked within seconds, and so could not pair again for ten minutes. Now such a page goes back to
+the pairing screen at its first refusal, and the server does not count it. Each phone can be unpaired on the Mac or
+from the phone itself.
+
+**What the phone gets.** The conversations of the sidebar (not a colleague's, not hidden heartbeat checks, not a
+Studio agent's), the owner's whole home folder to work in, and the tools of the Mac (the conversation is not marked
+`web`). A message sent while the model works is queued as the input field on the Mac does; a Studio director goes on
+as the director. Approvals that need an administrator password stay on the Mac.
+
+**Over a mobile network.** The colleagues' page asks for the whole conversation again at every change, with its
+pictures inside. For the longest conversation on this Mac (633 messages of agent work) the last 60 messages
+alone were 457 KB, 383 KB of it thinking; while the model writes, that would go out several times a second.
+So the phone gets the last 60 messages (the rest 60 at a time on request, the scroll position kept), pictures by their
+own address (fetched with the key, kept while the page is open), and step output cut at 1,500 characters. While it
+follows a conversation it names the third message from the end that it already has, and gets only what came after it:
+16 KB instead of 457 KB for that conversation. A message it named that is gone (removed on the Mac) gives the last 60
+again. After each update it waits 250 ms before it asks again.
+
+**Tested here.** Unit tests for the addresses, the key and the pairing link; the real server on a free port over
+loopback: pairing, the code working once, the key's info and conversation list, a wrong key, the phone turned off,
+unpairing, pairing again after an old key asked twelve times, and the QR code read back with macOS's QR detector.
+The page in a browser at phone size against the real server (started from a test, with the conversations of this Mac,
+nothing written): pairing through the QR link and by typing the code, the list, a long conversation with its pictures
+and steps, the update after a message it has (merged, same messages), 60 earlier messages on request, an old key that
+goes back to the pairing screen, and unpairing from the phone. Not tested: a real phone over Tailscale (Tailscale is not installed on this Mac), and the refusal over the
+Mac's own Wi-Fi address in the automatic tests (a connection to a local-network address makes macOS ask once whether
+the test may use the local network; `MACAIMAGIC_LAN_TEST=1` runs it). No model answered during these tests.
