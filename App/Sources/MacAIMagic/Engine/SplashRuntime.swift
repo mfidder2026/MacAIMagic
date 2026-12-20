@@ -2,7 +2,7 @@ import Foundation
 import CryptoKit
 
 /// Splash (github.com/incoai/splash, Apache-2.0): a second engine for Apple silicon, M3 or newer on macOS 26.4 or later.
-/// It runs some of MacAIMagic's models (Qwen3.6 and its Heretic, Qwen3.8-27B, Qwen3.8-Flash-Next, Inkling-2-Mini) with a trained DFlash2
+/// It runs some of MacAIMagic's models (Qwen3.6 and its Heretic, Qwen3.8-27B, Qwen3.8-Flash-Next, Qwen4-35B-A3B, Inkling-2-Mini) with a trained DFlash2
 /// draft and Metal kernels of its own: measured on the M3 Max with Qwen3.6, as fast on Dutch prose and 40-100% faster on
 /// code and thinking than MacAIMagic's own engine (docs/RESEARCH.md section 32). It is not in the app: the user installs
 /// it (about 120 MB, 378 MB unpacked) and the app fetches the version it was tested with, checked by its sha256.
@@ -61,6 +61,35 @@ final class SplashRuntime: ObservableObject {
     /// The Mac can run it, it is installed, and the switch is on.
     var usable: Bool { state == .installed && Settings.shared.splash }
 
+    /// Releases of Splash in `folder` other than `keep`: what an earlier MacAIMagic installed. Only a folder holding a
+    /// release.json counts, so `home` (the prepared models and caches) and anything else stay.
+    nonisolated static func otherVersions(in folder: URL, keep: String) -> [URL] {
+        let fm = FileManager.default
+        let items = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return items.filter {
+            $0.lastPathComponent != keep && $0.lastPathComponent != "home" && !$0.lastPathComponent.hasPrefix(".")
+                && fm.fileExists(atPath: $0.appendingPathComponent("release.json").path)
+        }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    /// After an update of MacAIMagic that names a newer Splash: install it when an earlier one is there and the switch is
+    /// on, so the models that ran on Splash keep doing so (otherwise they would run on the own engine until the user
+    /// installed it again by hand). The download happens in the background; until it is done the own engine runs them.
+    /// When the new version is there already (unpacked by hand, or an install that stopped before cleaning up), only the
+    /// earlier releases go.
+    func upgradeIfNeeded() async {
+        guard let download else { return }
+        refresh()
+        let older = Self.otherVersions(in: Self.folder, keep: download.version)
+        guard !older.isEmpty else { return }
+        if state == .installed {
+            for old in older { try? FileManager.default.removeItem(at: old) }
+        } else if state == .notInstalled, Settings.shared.splash {
+            AppLog.info("splash", "an earlier version is installed: installing \(download.version)")
+            await install()
+        }
+    }
+
     func refresh(system: SystemInfo? = nil) {
         let sys = system ?? SystemInfo.current()
         if let reason = Self.unavailableReason(chip: sys.chip, os: ProcessInfo.processInfo.operatingSystemVersion) {
@@ -111,6 +140,8 @@ final class SplashRuntime: ObservableObject {
             guard check.code == 0 else {
                 throw Failure(L("Splash kan op deze Mac niet draaien: \(check.output.trimmingCharacters(in: .whitespacesAndNewlines))"))
             }
+            // the release an earlier MacAIMagic used is not needed any more (its prepared models and caches in home stay)
+            for old in Self.otherVersions(in: Self.folder, keep: download.version) { try? fm.removeItem(at: old) }
             state = .installed
         } catch let failure as Failure {
             state = .failed(failure.text)

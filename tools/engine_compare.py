@@ -12,9 +12,9 @@ The second half runs in reverse order, so heat and leftovers in memory cannot fa
 While an engine runs, the lowest free memory and the highest pressure level are noted; under 9 GB free or at pressure 4 the
 engine this script started is stopped and the run ends.
 
-Usage: tools/engine_compare.py <out.json> [engines, default mtplx,splash,own]
+Usage: tools/engine_compare.py <out.json> [engines, default mtplx,splash,own; splash@<version> for an earlier Splash]
 Needs: the app without a running model, MTPLX with its model in ~/.mtplx/models, Splash installed by the app.
-Results: docs/RESEARCH.md section 35.
+Results: docs/RESEARCH.md sections 35 and 50.
 """
 import importlib.util, json, os, re, signal, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
 
@@ -33,7 +33,8 @@ if "mtplx" in ENGINES and ID != "qwen3.6-35b-a3b-heretic-q4":
     raise SystemExit("MTPLX is only set up for the Heretic: give the engines as splash,own")
 MTPLX_MODEL = HOME + "/.mtplx/models/hawhyhb--Qwen3.6-35B-A3B-Uncensored-Heretic-MTPLX-4bit-FP16"
 MTPLX_DEPTH = os.environ.get("MACAIMAGIC_MTPLX_DEPTH", "1")      # what `mtplx tune` chose for this model on this Mac
-SPLASH = APP + "/Splash/1.7.4"
+SPLASH_VERSION = next(e for e in json.load(open(ROOT + "/tools/models.json"))["engines"] if e["id"] == "splash")["version"]
+# "splash" is the catalog's version; "splash@1.7.4" an earlier one still in the app's Splash folder, to compare the two
 LOG = os.path.splitext(OUT)[0] + ".engines.log"
 
 spec = importlib.util.spec_from_file_location("sb", ROOT + "/tools/spec_bench.py")
@@ -51,7 +52,8 @@ def command(engine):
         return [HOME + "/.mtplx/bin/mtplx", "serve", "--model", MTPLX_MODEL, "--host", "127.0.0.1", "--port", str(PORT), "--depth", MTPLX_DEPTH,
                 "--mtp", "--fan-mode", "default", "--scheduler-mode", "serial", "--context-window", "65536", "--ssd-session-cache", "off",
                 "--no-stats-footer"], env
-    if engine == "splash":
+    if engine.startswith("splash"):
+        SPLASH = APP + "/Splash/" + (engine.split("@", 1)[1] if "@" in engine else SPLASH_VERSION)
         env.update(HOME=APP + "/Splash/home", PYTHONDONTWRITEBYTECODE="1", SPLASH_APP_PID=str(os.getpid()))
         return [SPLASH + "/python/bin/python3", "-B", "-u", SPLASH + "/install/launcher.py", "serve", "--model", "local/" + ID,
                 "--model-dir", FIRST, "--draft-model", MODEL + "/dflash2", "--host", "127.0.0.1", "--port", str(PORT),
@@ -131,7 +133,10 @@ def stop(p):
 def ask(engine, prompt, think, n, sampling):
     body = {"messages": [{"role": "user", "content": prompt}], "max_tokens": n, "stream": True, "stream_options": {"include_usage": True},
             "chat_template_kwargs": {"enable_thinking": think}, **sampling}
-    if engine == "splash" and not think:
+    if INFO["name"].startswith("Qwen4"):
+        # Qwen4's template knows off, low, high and xhigh only, and refuses an effort beside thinking off (as ChatClient)
+        body["chat_template_kwargs"]["reasoning_effort"] = "high" if think else "off"
+    if engine.startswith("splash") and not think:
         body["reasoning_effort"] = "none"
     if engine == "mtplx":
         body["model"] = MTPLX_MODEL

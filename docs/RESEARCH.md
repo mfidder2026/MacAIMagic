@@ -2068,3 +2068,62 @@ unpairing removes at once). The real server over loopback: a phone is connected 
 are listed after it; nobody is left when the server stops. Instellingen → Delen and the sidebar's mark were drawn from a
 test to a picture and looked at. Not tested: the Wi-Fi path with a real phone, nor live over the Mac's Wi-Fi address
 in the automatic tests (`MACAIMAGIC_LAN_TEST=1` runs it: refused with the switch off, let in with it on).
+
+## 50. Splash 1.9.0, and Qwen4 on Splash (2026-12-20, M4 Max)
+
+The app used Splash 1.7.4 (28 November); incoAI published eight versions after it, up to 1.9.0 today. Splash runs
+Qwen4-35B-A3B since 1.7.6, with a DFlash2 draft trained for it; 1.7.4 does not, so Qwen4 always ran on the own engine.
+The owner chose to bring both in after reading the release notes (the comparison of Magnitude, Hecos, Brebus and Splash
+earlier the same day).
+
+**What changed.** The catalog names Splash 1.9.0 (`splash-1.9.0-arm64-macos26.tar.gz`, 125,667,850 bytes, sha256 as
+published) and gives Qwen4 its draft, `incoai/Qwen4-35B-A3B-DFlash2` at commit `c5a9152` (0.79 GB, Apache-2.0, a
+fine-tune of RadixArk's draft). The app's arguments for Splash are all still there in 1.9.0 (its `docs/server.md`
+read), so nothing else in the start changed. An installed Splash lives in a folder named after its version: an app
+whose catalog names a newer one saw it as not installed, and its models would have run on the own engine until the
+user clicked Install again. Now the app installs the new version by itself at its start when an earlier one is there
+and the switch is on (`SplashRuntime.upgradeIfNeeded`), and an install removes the releases of earlier versions (when
+the new one is there already, they are only removed); the prepared models and caches in `home` stay. Splash's own notes say its persistent cache starts cold once after 1.9.0.
+
+**Through the app's chat** (`SplashIntegrationTests`, with 1.9.0 unpacked beside 1.7.4 so the open app kept its
+Splash): Qwen4, Qwen3.8-Flash-Next, the Heretic and Qwen3.8-27B each answered without thinking, with thinking (46,
+right), with a web search (a tool call, Canberra with its source) and about an image ("Rood"). First starts, which
+prepare the model in Splash's folder: Qwen4 36 s, Flash-Next 43 s, the Heretic 27 s, the 27B 93 s. Not run: Qwen3.6
+and Inkling-2-Mini (not on this Mac) and the broken-draft test (it needs Qwen3.6).
+
+**Qwen4 on Splash 1.9.0 against the own engine** (`tools/engine_compare.py`, `MACAIMAGIC_COMPARE_MODEL=qwen4-35b-a3b-q4`,
+engines `splash,own`): the own engine as the app starts it (MTP 2 and ngram-mod, 64K context), Splash with its draft;
+each engine started freshly per round, text only, a forward and a reverse round. Writing in tok/s, the average of the
+two rounds (each round's value in brackets).
+
+| Task | Temperature 0: Splash | own | | Temperature 0.6: Splash | own | |
+|---|---|---|---|---|---|---|
+| Story | 88.8 (89.7 / 88.0) | 65.3 (65.6 / 65.0) | ×1.36 | 76.2 (70.1 / 82.4) | 54.6 (60.9 / 48.3) | ×1.40 |
+| Code | 132.9 (147.9 / 117.9) | 71.7 (82.6 / 60.7) | ×1.85 | 100.9 (102.2 / 99.6) | 61.7 (60.1 / 63.3) | ×1.64 |
+| Changing code | 452.6 (531.1 / 374.1) | 231.1 (242.1 / 220.2) | ×1.96 | 344.0 (307.2 / 380.8) | 222.4 (218.2 / 226.7) | ×1.55 |
+| Explanation | 83.8 (94.7 / 72.8) | 60.3 (64.9 / 55.7) | ×1.39 | 75.2 (66.4 / 84.0) | 57.9 (56.1 / 59.6) | ×1.30 |
+| Thinking | 204.4 (234.2 / 174.6) | 75.2 (79.6 / 70.7) | ×2.72 | 162.4 (159.8 / 165.0) | 70.3 (67.8 / 72.8) | ×2.31 |
+| Long text (39,556 tokens), then 300 | 59.1 (66.9 / 51.2) | 44.7 (44.6 / 44.8) | ×1.32 | – | – | |
+| Its reading | 1,432 tok/s, first text after 28 s | 730 tok/s, after 54 s | ×1.96 | – | – | |
+
+- Both found the word hidden in the long text. At temperature 0 the story began with the same words on both engines.
+- The own engine's 65 tok/s on the story is what section 38 measured with the app's benchmark.
+- Loading: the own engine 1.5 s (the files were in memory), Splash 4.8-4.9 s, 25 s in the first round. The lowest free
+  memory while Splash ran was 79.5-90.6 GB, with the own engine 86.5-89.1 GB: Splash takes a few GB more (not measured
+  apart).
+- Unlike the drafts of section 33, Splash's is faster on Dutch prose here too (story +36-40%).
+
+**Splash 1.9.0 against 1.7.4 on the Heretic** (the same script, engines `splash@1.7.4,splash`; the script now takes
+`splash@<version>` for an earlier Splash still in the app's folder). Temperature 0, two rounds each: story 105.0 against
+100.0 tok/s (×0.95), code 153.9 / 166.9 (×1.08), changing code 454.5 / 502.9 (×1.11), explanation 109.4 / 109.4,
+thinking 253.9 / 256.4 (×1.01), the long text 58.2 / 54.0 (×0.93), its reading 1,158 / 1,168 tok/s. At temperature 0.6
+the first two rounds showed 1.9.0 25-30% slower on the explanation and thinking, but the two versions wrote different
+texts there. Measured again with seeds 1-4 for each (8 answers per task and version, forward and reverse): story median
+95.8 against 92.2 (×0.96), explanation 106.0 / 103.1 (×0.97), thinking 232.3 / 235.2 (×1.01), each range overlapping the
+other's (for thinking 180-313 against 194-304). So 1.9.0 is as fast as 1.7.4 on the Heretic; two rounds are too few for
+sampled text.
+
+Not measured: Qwen3.8-27B, Qwen3.8-Flash-Next and Inkling-2-Mini on 1.9.0 against 1.7.4 for speed (only that they
+work), Qwen4 with images or in a long agent task, Splash's new options (`--strict-thinking auto`, `--gpu-share`, 4-bit
+KV, more answers at once for the Studio), a Mac with less memory than 128 GB, and the automatic upgrade in a real app
+update (unit-tested: only folders with a `release.json` other than the new version go, `home` stays).

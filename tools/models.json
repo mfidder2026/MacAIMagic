@@ -366,7 +366,23 @@
       "mtp": "builtin",
       "memory": 24708099584,
       "dense": 2763501056,
-      "recommend": false
+      "recommend": false,
+      "splash": {
+        "draft": [
+          {
+            "local": "dflash2/config.json",
+            "size": 2072,
+            "sha256": "62812584d0cb5a1824a8141d7996cd546a97df952fe785a8e6e0c07e96a0801f",
+            "url": "https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2/resolve/c5a9152602aa9af9165e518f1df3aa09688217fe/config.json"
+          },
+          {
+            "local": "dflash2/model.safetensors",
+            "size": 790326328,
+            "sha256": "9b707b7f542bedc150929ccaa303f1d9a86214d9ea8dabdb24f09189373881a1",
+            "url": "https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2/resolve/c5a9152602aa9af9165e518f1df3aa09688217fe/model.safetensors"
+          }
+        ]
+      }
     },
     {
       "id": "qwen3-coder-next-q4",
@@ -638,10 +654,10 @@
   "engines": [
     {
       "id": "splash",
-      "version": "1.7.4",
-      "url": "https://github.com/incoai/splash/releases/download/1.7.4/splash-1.7.4-arm64-macos26.tar.gz",
-      "size": 119612260,
-      "sha256": "189dd9fc53897cc891bd27ea521f2c19963bbf1fe967bd0eb53268a3a4511b33"
+      "version": "1.9.0",
+      "url": "https://github.com/incoai/splash/releases/download/1.9.0/splash-1.9.0-arm64-macos26.tar.gz",
+      "size": 125667850,
+      "sha256": "96a41123b4618e9023dbea8360a407200884be4b99f16c18652344a395a8bfe3"
     }
   ]
 }

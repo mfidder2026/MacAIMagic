@@ -132,6 +132,8 @@ final class AppState: ObservableObject {
         }
         documents.contextLimit = { [weak self] in self?.chat.contextLimit ?? 32_768 }
         engine.onSplashFailure = { [weak self] why in self?.splashFailed(why) }
+        // a newer Splash in this version's catalog: bring an installed one up to it (not under tests: no downloads there)
+        if !AppLog.underTests { Task { await SplashRuntime.shared.upgradeIfNeeded() } }
     }
 
     /// Why Splash did not run the model this time, shown above the chat until it is closed.
