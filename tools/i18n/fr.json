@@ -1358,8 +1358,6 @@
  "Het model wordt vertraagd": "Le modèle est ralenti",
  "Je Mac werkt op de accu (%@%%). Het model gebruikt veel stroom, en als de accu bijna leeg is, kan macOS het model sterk vertragen. Sluit voor een lange taak de lader aan.": "Votre Mac fonctionne sur batterie (%@%%). Le modèle consomme beaucoup, et quand la batterie est presque vide, macOS peut fortement ralentir le modèle. Pour une longue tâche, branchez le chargeur.",
  "Je eigen telefoon": "Votre propre téléphone",
- "Bedien al je gesprekken vanaf je telefoon, thuis en onderweg, met hetzelfde gereedschap en dezelfde goedkeuringen als op de Mac. Dat kan alleen via Tailscale, een versleutelde verbinding tussen je eigen apparaten: installeer Tailscale op deze Mac en op je telefoon en meld je op beide aan met hetzelfde account.": "Utilisez toutes vos conversations depuis votre téléphone, chez vous et en déplacement, avec les mêmes outils et les mêmes autorisations que sur le Mac. Cela ne fonctionne que via Tailscale, une connexion chiffrée entre vos propres appareils : installez Tailscale sur ce Mac et sur votre téléphone et connectez-vous sur les deux avec le même compte.",
- "Je telefoon via Tailscale": "Votre téléphone via Tailscale",
  "Tailscale staat niet aan op deze Mac.": "Tailscale n’est pas actif sur ce Mac.",
  "Opnieuw kijken": "Vérifier à nouveau",
  "Tailscale downloaden…": "Télécharger Tailscale…",
@@ -1368,5 +1366,18 @@
  "laatst %@": "dernière utilisation %@",
  "Ontkoppel": "Dissocier",
  "Zet Tailscale aan op je telefoon en scan deze code met de camera. Of open het adres hierboven op je telefoon, tik op “Koppel je telefoon” en vul deze code in:": "Activez Tailscale sur votre téléphone et scannez ce code avec l’appareil photo. Ou ouvrez l’adresse ci-dessus sur votre téléphone, touchez « Pair your phone » et saisissez ce code :",
- "Nog %@ min geldig, één keer.": "Valable encore %@ min, une seule fois."
+ "Nog %@ min geldig, één keer.": "Valable encore %@ min, une seule fois.",
+ "Bedien al je gesprekken vanaf je telefoon, met hetzelfde gereedschap en dezelfde goedkeuringen als op de Mac. Het veiligst gaat dat via Tailscale, een versleutelde verbinding tussen je eigen apparaten, thuis en onderweg: installeer Tailscale op deze Mac en op je telefoon en meld je op beide aan met hetzelfde account.": "Utilisez toutes vos conversations depuis votre téléphone, avec les mêmes outils et les mêmes validations que sur le Mac. Le plus sûr est de passer par Tailscale, une connexion chiffrée entre vos propres appareils, chez vous comme en déplacement : installez Tailscale sur ce Mac et sur votre téléphone et connectez-vous sur les deux avec le même compte.",
+ "Bedienen vanaf je telefoon": "Utiliser depuis votre téléphone",
+ "Ook via Wi-Fi, zonder Tailscale": "Aussi par Wi-Fi, sans Tailscale",
+ "Alleen op het netwerk waar deze Mac op zit, nooit vanaf internet. Over Wi-Fi is de verbinding niet versleuteld: wie op hetzelfde netwerk meekijkt, kan de sleutel van je telefoon zien en daarmee alles wat deze app kan. Zet dit alleen aan op je eigen netwerk thuis, niet in een hotel, café of op kantoor.": "Seulement sur le réseau de ce Mac, jamais depuis Internet. Par Wi-Fi, la connexion n’est pas chiffrée : quiconque observe le même réseau peut voir la clé de votre téléphone, et avec elle faire tout ce que cette app peut faire. Activez ceci seulement sur votre propre réseau à la maison, pas dans un hôtel, un café ou au bureau.",
+ "Tailscale staat niet aan: je telefoon werkt alleen thuis, via Wi-Fi.": "Tailscale n’est pas actif : votre téléphone ne fonctionne qu’à la maison, par Wi-Fi.",
+ "QR-code voor": "Code QR pour",
+ "Zet je telefoon op hetzelfde Wi-Fi-netwerk als deze Mac en scan deze code met de camera. Of open het Wi-Fi-adres hierboven op je telefoon, tik op “Koppel je telefoon” en vul deze code in:": "Connectez votre téléphone au même réseau Wi-Fi que ce Mac et scannez ce code avec l’appareil photo. Ou ouvrez l’adresse Wi-Fi ci-dessus sur votre téléphone, touchez « Pair your phone » et saisissez ce code :",
+ "Je telefoon onthoudt de koppeling per adres. Kies Tailscale als je je telefoon ook onderweg wilt gebruiken: dat werkt thuis ook.": "Votre téléphone retient l’association par adresse. Choisissez Tailscale si vous voulez aussi utiliser votre téléphone en déplacement : cela fonctionne aussi à la maison.",
+ "nu verbonden": "connecté maintenant",
+ "Nu verbonden": "Connectés maintenant",
+ "Nu verbonden: %@": "Connectés maintenant : %@",
+ "Chatpagina op %@": "Page de chat sur %@",
+ "Programma op %@": "Programme sur %@"
 }

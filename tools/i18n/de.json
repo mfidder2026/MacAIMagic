@@ -1358,8 +1358,6 @@
  "Het model wordt vertraagd": "Das Modell wird ausgebremst",
  "Je Mac werkt op de accu (%@%%). Het model gebruikt veel stroom, en als de accu bijna leeg is, kan macOS het model sterk vertragen. Sluit voor een lange taak de lader aan.": "Dein Mac läuft mit dem Akku (%@%%). Das Modell braucht viel Strom, und wenn der Akku fast leer ist, kann macOS das Modell stark verlangsamen. Schließe für eine lange Aufgabe das Netzteil an.",
  "Je eigen telefoon": "Dein eigenes Telefon",
- "Bedien al je gesprekken vanaf je telefoon, thuis en onderweg, met hetzelfde gereedschap en dezelfde goedkeuringen als op de Mac. Dat kan alleen via Tailscale, een versleutelde verbinding tussen je eigen apparaten: installeer Tailscale op deze Mac en op je telefoon en meld je op beide aan met hetzelfde account.": "Bediene alle deine Gespräche von deinem Telefon aus, zu Hause und unterwegs, mit denselben Werkzeugen und Freigaben wie auf dem Mac. Das geht nur über Tailscale, eine verschlüsselte Verbindung zwischen deinen eigenen Geräten: Installiere Tailscale auf diesem Mac und auf deinem Telefon und melde dich auf beiden mit demselben Konto an.",
- "Je telefoon via Tailscale": "Dein Telefon über Tailscale",
  "Tailscale staat niet aan op deze Mac.": "Tailscale ist auf diesem Mac nicht aktiv.",
  "Opnieuw kijken": "Erneut prüfen",
  "Tailscale downloaden…": "Tailscale laden…",
@@ -1368,5 +1366,18 @@
  "laatst %@": "zuletzt %@",
  "Ontkoppel": "Entkoppeln",
  "Zet Tailscale aan op je telefoon en scan deze code met de camera. Of open het adres hierboven op je telefoon, tik op “Koppel je telefoon” en vul deze code in:": "Schalte Tailscale auf deinem Telefon ein und scanne diesen Code mit der Kamera. Oder öffne die Adresse oben auf deinem Telefon, tippe auf „Pair your phone“ und gib diesen Code ein:",
- "Nog %@ min geldig, één keer.": "Noch %@ Min. gültig, einmal."
+ "Nog %@ min geldig, één keer.": "Noch %@ Min. gültig, einmal.",
+ "Bedien al je gesprekken vanaf je telefoon, met hetzelfde gereedschap en dezelfde goedkeuringen als op de Mac. Het veiligst gaat dat via Tailscale, een versleutelde verbinding tussen je eigen apparaten, thuis en onderweg: installeer Tailscale op deze Mac en op je telefoon en meld je op beide aan met hetzelfde account.": "Bediene alle deine Gespräche vom Telefon aus, mit denselben Werkzeugen und Freigaben wie auf dem Mac. Am sichersten geht das über Tailscale, eine verschlüsselte Verbindung zwischen deinen eigenen Geräten, zu Hause und unterwegs: Installiere Tailscale auf diesem Mac und auf deinem Telefon und melde dich auf beiden mit demselben Konto an.",
+ "Bedienen vanaf je telefoon": "Vom Telefon aus bedienen",
+ "Ook via Wi-Fi, zonder Tailscale": "Auch über WLAN, ohne Tailscale",
+ "Alleen op het netwerk waar deze Mac op zit, nooit vanaf internet. Over Wi-Fi is de verbinding niet versleuteld: wie op hetzelfde netwerk meekijkt, kan de sleutel van je telefoon zien en daarmee alles wat deze app kan. Zet dit alleen aan op je eigen netwerk thuis, niet in een hotel, café of op kantoor.": "Nur im Netzwerk, in dem dieser Mac ist, nie aus dem Internet. Über WLAN ist die Verbindung nicht verschlüsselt: Wer im selben Netzwerk mitliest, kann den Schlüssel deines Telefons sehen und damit alles, was diese App kann. Schalte das nur in deinem eigenen Netzwerk zu Hause ein, nicht im Hotel, Café oder Büro.",
+ "Tailscale staat niet aan: je telefoon werkt alleen thuis, via Wi-Fi.": "Tailscale ist nicht an: Dein Telefon funktioniert nur zu Hause, über WLAN.",
+ "QR-code voor": "QR-Code für",
+ "Zet je telefoon op hetzelfde Wi-Fi-netwerk als deze Mac en scan deze code met de camera. Of open het Wi-Fi-adres hierboven op je telefoon, tik op “Koppel je telefoon” en vul deze code in:": "Verbinde dein Telefon mit demselben WLAN wie diesen Mac und scanne diesen Code mit der Kamera. Oder öffne die WLAN-Adresse oben auf deinem Telefon, tippe auf „Pair your phone“ und gib diesen Code ein:",
+ "Je telefoon onthoudt de koppeling per adres. Kies Tailscale als je je telefoon ook onderweg wilt gebruiken: dat werkt thuis ook.": "Dein Telefon merkt sich die Kopplung pro Adresse. Wähle Tailscale, wenn du dein Telefon auch unterwegs nutzen willst: Das funktioniert zu Hause genauso.",
+ "nu verbonden": "jetzt verbunden",
+ "Nu verbonden": "Jetzt verbunden",
+ "Nu verbonden: %@": "Jetzt verbunden: %@",
+ "Chatpagina op %@": "Chatseite auf %@",
+ "Programma op %@": "Programm auf %@"
 }

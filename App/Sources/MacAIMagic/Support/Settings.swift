@@ -38,6 +38,9 @@ final class Settings: ObservableObject {
     @AppStorage("shareFolders") var shareFolders = ""
     /// The owner's own phone over Tailscale (Instellingen → Delen → Je telefoon): all conversations, all tools.
     @AppStorage("sharePhone") var sharePhone = false
+    /// The phone also over the Mac's own Wi-Fi network, without Tailscale. Off unless the owner turns it on: the page is
+    /// plain HTTP there, so the phone's key crosses the network unencrypted.
+    @AppStorage("sharePhoneLAN") var sharePhoneLAN = false
     @AppStorage("contextSize") var contextSize = 65_536
     @AppStorage("vision") var vision = true
     /// The size chosen on the image page, "768x768"; empty: what suits this Mac.

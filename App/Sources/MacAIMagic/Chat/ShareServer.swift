@@ -22,11 +22,25 @@ final class ShareServer: ObservableObject {
     @Published var devices: [OwnerDevice] = ShareServer.loadDevices()
     /// The code shown on the Mac to pair a phone: once, for ten minutes.
     @Published var pairing: PairingOffer?
+    /// Who is connected right now: phones, colleagues and programs.
+    let activity = ShareActivity()
     private var listener: NWListener?
     private var port: UInt16 = 0
     private var failures: [String: [Date]] = [:]
 
-    init(app: AppState) { self.app = app }
+    init(app: AppState) {
+        self.app = app
+        // a phone that drops off was last there at its last request, not at the minute its "laatst" was kept
+        activity.onGone = { [weak self] gone in
+            guard let self else { return }
+            let last = Dictionary(gone.filter { $0.kind == .phone }.map { ($0.id, $0.last) }, uniquingKeysWith: max)
+            guard !last.isEmpty else { return }
+            self.setDevices(self.devices.map { d in
+                guard let t = last[Connections.phoneID(d.id)] else { return d }
+                var d = d; d.lastSeen = max(d.lastSeen ?? t, t); return d
+            })
+        }
+    }
 
     /// Starts or stops the server as the settings say: for colleagues, for the owner's phone, or both.
     func apply() {
@@ -72,6 +86,7 @@ final class ShareServer: ObservableObject {
         listener = nil
         port = 0
         running = false
+        activity.clear()
     }
 
     /// 12 letters and digits that cannot be mixed up (no 0/O, 1/I/L), in groups of four.
@@ -164,6 +179,12 @@ final class ShareServer: ObservableObject {
         }
         requests += 1
         lastClient = client
+        // the chat page says which browser it is; a program (VS Code) is known by its address
+        if let page = r.headers["x-client"]?.trimmingCharacters(in: .whitespaces), !page.isEmpty {
+            activity.saw("page:" + page, name: client, kind: .colleague)
+        } else {
+            activity.saw("api:" + client, name: client, kind: .program)
+        }
 
         if path == "/api/info" {
             let model = app?.engine.model ?? app?.selectedModel

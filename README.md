@@ -491,7 +491,7 @@ The engine listens on this Mac only.
 Under **Naam en logo** you give the page a name and a logo of your own (PNG, JPEG, SVG, WebP or GIF); it shows on
 the login screen, in the sidebar and on the browser tab, and the model calls itself by that name.
 
-### Your own phone, over Tailscale
+### Your own phone, over Tailscale (or your own Wi-Fi)
 
 Under **Settings → Delen → Je eigen telefoon** your phone gets all your own conversations, at home and on the go: the
 same list as the sidebar, answers as they are written, the steps, the thinking, Stop, and the Allow/Deny cards for
@@ -500,17 +500,28 @@ as the director). A message typed while the model works goes with its next step,
 come in parts (the last 60 messages, the rest on request), and while you follow one only what is new comes over;
 pictures come by themselves.
 
-It works only over [Tailscale](https://tailscale.com), an encrypted network between your own devices: install it on
-the Mac and on your phone and sign in on both with the same account. Turn on **Je telefoon via Tailscale**, click
-**Koppel een telefoon…** and scan the QR code with the phone's camera (or open the Tailscale address, tap "Pair your phone",
-"Koppel je telefoon" in Dutch, and type the code). The code works once, for ten minutes; the phone gets a key of its own that it keeps in its
-browser, and the Mac keeps only its hash. Each phone shows in the settings with when it was last used, and
-**Ontkoppel** shuts it out (the phone can unpair itself in the page's settings too).
+The safest way is [Tailscale](https://tailscale.com), an encrypted network between your own devices that works at
+home and away: install it on the Mac and on your phone and sign in on both with the same account. Turn on **Bedienen
+vanaf je telefoon**, click **Koppel een telefoon…** and scan the QR code with the phone's camera (or open the address,
+tap "Pair your phone", "Koppel je telefoon" in Dutch, and type the code). The code works once, for ten minutes; the phone gets a key of its own that it keeps in its
+browser, and the Mac keeps only its hash. The settings list the phone's addresses (with **Kopieer** and **Open**) and
+each paired phone, with a green **nu verbonden** while its page is open, or when it was last used; **Ontkoppel** shuts
+it out (the phone can unpair itself in the page's settings too).
 
-The page is plain HTTP, so a key that gives this much is accepted only on a connection that both came from a Tailscale
+The page is plain HTTP, so a key that gives this much is accepted on a connection that both came from a Tailscale
 address and reached the Mac's own Tailscale address (100.64.0.0/10 or fd7a:115c:a1e0::/48), or from the Mac itself.
-On the Wi-Fi, even with the right key, the phone is refused. Approvals that need an administrator password stay on
-the Mac. Colleagues' sharing can stay off: the phone does not open the door for them.
+Without Tailscale, **Ook via Wi-Fi, zonder Tailscale** (off until you turn it on) also lets the phone in over the
+network the Mac is on: only from a local address (10/8, 172.16/12, 192.168/16, link-local, fc00::/7) to the Mac's own
+local address, never from the internet. Over Wi-Fi the key crosses the network unencrypted, so turn this on only on
+your own network at home. The browser keeps a pairing per address: a phone paired over Wi-Fi pairs again for the
+Tailscale address. Approvals that need an administrator password stay on the Mac. Colleagues' sharing can stay off:
+the phone does not open the door for them.
+
+**Who is connected.** The page asks the Mac something at least every 8 seconds while it is open and in front, so a
+phone, a colleague's chat page or a program (VS Code) that asked something in the last 20 seconds counts as connected.
+A green mark beside the app's name in the sidebar shows it (a phone, or two people for colleagues, with the number when
+there are more); hovering names them, a click opens these settings. A phone that locks or goes to another app drops off
+after those 20 seconds.
 
 Requests from the network take their turn with your own conversations, and load the model if it is not loaded. Ten
 wrong codes from one address close the door to it for ten minutes. Each request is written in the app's log

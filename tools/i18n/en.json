@@ -1358,8 +1358,6 @@
  "Het model wordt vertraagd": "The model is being slowed down",
  "Je Mac werkt op de accu (%@%%). Het model gebruikt veel stroom, en als de accu bijna leeg is, kan macOS het model sterk vertragen. Sluit voor een lange taak de lader aan.": "Your Mac is running on its battery (%@%%). The model uses a lot of power, and when the battery is nearly empty, macOS can slow the model down a lot. For a long task, connect the charger.",
  "Je eigen telefoon": "Your own phone",
- "Bedien al je gesprekken vanaf je telefoon, thuis en onderweg, met hetzelfde gereedschap en dezelfde goedkeuringen als op de Mac. Dat kan alleen via Tailscale, een versleutelde verbinding tussen je eigen apparaten: installeer Tailscale op deze Mac en op je telefoon en meld je op beide aan met hetzelfde account.": "Use all your chats from your phone, at home and on the go, with the same tools and approvals as on the Mac. This works only over Tailscale, an encrypted connection between your own devices: install Tailscale on this Mac and on your phone and sign in on both with the same account.",
- "Je telefoon via Tailscale": "Your phone over Tailscale",
  "Tailscale staat niet aan op deze Mac.": "Tailscale is not on on this Mac.",
  "Opnieuw kijken": "Check again",
  "Tailscale downloaden…": "Download Tailscale…",
@@ -1368,5 +1366,18 @@
  "laatst %@": "last used %@",
  "Ontkoppel": "Unpair",
  "Zet Tailscale aan op je telefoon en scan deze code met de camera. Of open het adres hierboven op je telefoon, tik op “Koppel je telefoon” en vul deze code in:": "Turn Tailscale on on your phone and scan this code with the camera. Or open the address above on your phone, tap “Pair your phone” and enter this code:",
- "Nog %@ min geldig, één keer.": "Valid for %@ more min, once."
+ "Nog %@ min geldig, één keer.": "Valid for %@ more min, once.",
+ "Bedien al je gesprekken vanaf je telefoon, met hetzelfde gereedschap en dezelfde goedkeuringen als op de Mac. Het veiligst gaat dat via Tailscale, een versleutelde verbinding tussen je eigen apparaten, thuis en onderweg: installeer Tailscale op deze Mac en op je telefoon en meld je op beide aan met hetzelfde account.": "Use all your conversations from your phone, with the same tools and approvals as on the Mac. The safest way is Tailscale, an encrypted connection between your own devices, at home and away: install Tailscale on this Mac and on your phone and sign in on both with the same account.",
+ "Bedienen vanaf je telefoon": "Use from your phone",
+ "Ook via Wi-Fi, zonder Tailscale": "Also over Wi-Fi, without Tailscale",
+ "Alleen op het netwerk waar deze Mac op zit, nooit vanaf internet. Over Wi-Fi is de verbinding niet versleuteld: wie op hetzelfde netwerk meekijkt, kan de sleutel van je telefoon zien en daarmee alles wat deze app kan. Zet dit alleen aan op je eigen netwerk thuis, niet in een hotel, café of op kantoor.": "Only on the network this Mac is on, never from the internet. Over Wi-Fi the connection is not encrypted: anyone watching the same network can see your phone's key, and with it do everything this app can. Only turn this on on your own network at home, not in a hotel, café or office.",
+ "Tailscale staat niet aan: je telefoon werkt alleen thuis, via Wi-Fi.": "Tailscale is not on: your phone only works at home, over Wi-Fi.",
+ "QR-code voor": "QR code for",
+ "Zet je telefoon op hetzelfde Wi-Fi-netwerk als deze Mac en scan deze code met de camera. Of open het Wi-Fi-adres hierboven op je telefoon, tik op “Koppel je telefoon” en vul deze code in:": "Put your phone on the same Wi-Fi network as this Mac and scan this code with the camera. Or open the Wi-Fi address above on your phone, tap “Pair your phone” and enter this code:",
+ "Je telefoon onthoudt de koppeling per adres. Kies Tailscale als je je telefoon ook onderweg wilt gebruiken: dat werkt thuis ook.": "Your phone remembers the pairing per address. Choose Tailscale if you also want to use your phone away from home: it works at home too.",
+ "nu verbonden": "connected now",
+ "Nu verbonden": "Connected now",
+ "Nu verbonden: %@": "Connected now: %@",
+ "Chatpagina op %@": "Chat page on %@",
+ "Programma op %@": "Program on %@"
 }

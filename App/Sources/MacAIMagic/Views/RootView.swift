@@ -113,6 +113,8 @@ struct Sidebar: View {
                     }
                     Text(app.selectedModel?.name ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
+                Spacer(minLength: 4)
+                ShareIndicator(activity: app.share.activity)
             }
             .padding(.top, Self.windowButtonsHeight)
             .padding(.horizontal, 18)
@@ -476,5 +478,42 @@ private struct PillBody: View {
         .background(Theme.glass, in: Capsule())
         .overlay(Capsule().stroke(color.opacity(0.4), lineWidth: 1))
         .help(L("Welk model er draait. Klik om een model te starten of te stoppen."))
+    }
+}
+
+/// A phone or a colleague connected right now (Instellingen → Delen), beside the app's name. A click opens those settings.
+struct ShareIndicator: View {
+    @ObservedObject var activity: ShareActivity
+    @Environment(\.openSettings) private var openSettings
+    @AppStorage("settingsPane") private var settingsPane = SettingsPane.chat.rawValue
+
+    var body: some View {
+        let peers = activity.connected
+        if !peers.isEmpty {
+            Button {
+                settingsPane = SettingsPane.share.rawValue
+                openSettings()
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: peers.contains { $0.kind == .phone } ? "iphone" : "person.2.fill")
+                    if peers.count > 1 { Text(verbatim: "\(peers.count)") }
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Theme.mint)
+                .padding(.horizontal, 7).padding(.vertical, 4)
+                .background(Capsule().fill(Theme.mint.opacity(0.16)))
+            }
+            .buttonStyle(.plain)
+            .help(L("Nu verbonden: \(peers.map(Self.name).joined(separator: ", "))"))
+            .accessibilityLabel(L("Nu verbonden: \(peers.map(Self.name).joined(separator: ", "))"))
+        }
+    }
+
+    static func name(_ p: Connections.Peer) -> String {
+        switch p.kind {
+        case .phone: return p.name
+        case .colleague: return L("Chatpagina op \(p.name)")
+        case .program: return L("Programma op \(p.name)")
+        }
     }
 }

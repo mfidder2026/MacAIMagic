@@ -2,7 +2,8 @@ import XCTest
 import CoreImage
 @testable import MacAIMagic
 
-/// The owner's own phone (Instellingen → Delen → Je eigen telefoon): only over Tailscale, with a key of its own.
+/// The owner's own phone (Instellingen → Delen → Je eigen telefoon): over Tailscale, or the Mac's own Wi-Fi when that is
+/// turned on, with a key of its own.
 final class OwnerPhoneTests: XCTestCase {
     func testOnlyTailscaleAndThisMacCount() {
         for a in ["100.64.0.1", "100.101.102.103", "100.127.255.254", "127.0.0.1", "::1", "fd7a:115c:a1e0::1a2b",
@@ -20,6 +21,46 @@ final class OwnerPhoneTests: XCTestCase {
         XCTAssertFalse(ShareServer.viaTailscale(remote: "192.168.1.5", local: "100.80.3.4"), "a phone on the Wi-Fi")
         XCTAssertFalse(ShareServer.viaTailscale(remote: "100.70.1.2", local: "192.168.1.10"), "reached on the Wi-Fi address")
         XCTAssertFalse(ShareServer.viaTailscale(remote: "100.70.1.2", local: nil), "unknown: refused")
+    }
+
+    func testLocalNetworkAddresses() {
+        for a in ["192.168.1.20", "10.0.0.5", "10.255.255.255", "172.16.0.1", "172.31.255.254", "169.254.3.4", "fe80::1",
+                  "FE80::1c2b:3d4e", "fd00::1", "fc12::5", "::ffff:192.168.0.7"] {
+            XCTAssertTrue(ShareServer.isLocalNetwork(a), a)
+        }
+        for a in ["172.15.0.1", "172.32.0.1", "192.169.1.1", "8.8.8.8", "100.70.1.2", "2a02:a46b::1", "127.0.0.1", "", "192.168.1"] {
+            XCTAssertFalse(ShareServer.isLocalNetwork(a), a)
+        }
+    }
+
+    func testWiFiOnlyWhenTurnedOn() {
+        XCTAssertFalse(ShareServer.ownerAllowed(remote: "192.168.1.5", local: "192.168.1.10", lan: false), "off: Tailscale only")
+        XCTAssertTrue(ShareServer.ownerAllowed(remote: "192.168.1.5", local: "192.168.1.10", lan: true))
+        XCTAssertTrue(ShareServer.ownerAllowed(remote: "fe80::1", local: "fe80::2", lan: true), "the Mac's .local name over IPv6")
+        XCTAssertTrue(ShareServer.ownerAllowed(remote: "100.70.1.2", local: "100.80.3.4", lan: false), "Tailscale always")
+        XCTAssertFalse(ShareServer.ownerAllowed(remote: "84.80.12.3", local: "192.168.1.10", lan: true), "the internet, through a router")
+        XCTAssertFalse(ShareServer.ownerAllowed(remote: "192.168.1.5", local: "84.80.12.3", lan: true), "a public address of the Mac")
+        XCTAssertFalse(ShareServer.ownerAllowed(remote: "192.168.1.5", local: nil, lan: true), "unknown: refused")
+    }
+
+    func testWhoIsConnectedNow() {
+        var c = Connections()
+        let t = Date()
+        let phone = Connections.phoneID(UUID())
+        XCTAssertTrue(c.saw(phone, name: "iPhone", kind: .phone, at: t), "a new one changes the list")
+        XCTAssertFalse(c.saw(phone, name: "iPhone", kind: .phone, at: t + 8), "the next question only moves the time on")
+        XCTAssertTrue(c.saw("page:abc", name: "192.168.1.30", kind: .colleague, at: t + 9))
+        XCTAssertTrue(c.saw("api:192.168.1.40", name: "192.168.1.40", kind: .program, at: t + 1))
+        XCTAssertEqual(c.connected.map(\.kind), [.phone, .colleague, .program], "phones first")
+        XCTAssertTrue(c.prune(at: t + 20).isEmpty, "20 seconds after the last question: still there")
+        XCTAssertEqual(c.prune(at: t + 21.5).map(\.id), ["api:192.168.1.40"])
+        let gone = c.prune(at: t + 30)
+        XCTAssertEqual(Set(gone.map(\.id)), [phone, "page:abc"])
+        XCTAssertEqual(gone.first { $0.id == phone }?.last, t + 8, "when it was last there")
+        XCTAssertTrue(c.connected.isEmpty)
+        _ = c.saw(phone, name: "iPhone", kind: .phone, at: t + 31)
+        XCTAssertTrue(c.forget(phone), "unpaired: gone at once")
+        XCTAssertFalse(c.forget(phone))
     }
 
     func testAPhoneIsKnownByItsKeyOnly() {
@@ -55,12 +96,13 @@ final class OwnerPhoneTests: XCTestCase {
 final class OwnerPhoneAppTests: XCTestCase {
     func testAPairedPhoneGetsInAndAnUnpairedOneDoesNot() async throws {
         let s = Settings.shared
-        let before = (s.shareEnabled, s.sharePhone, s.sharePort)
+        let before = (s.shareEnabled, s.sharePhone, s.sharePort, s.sharePhoneLAN)
         let app = AppState()
         let devices = app.share.devices
-        defer { s.shareEnabled = before.0; s.sharePhone = before.1; s.sharePort = before.2; app.share.setDevices(devices) }
+        defer { s.shareEnabled = before.0; s.sharePhone = before.1; s.sharePort = before.2; s.sharePhoneLAN = before.3; app.share.setDevices(devices) }
         s.shareEnabled = false
         s.sharePhone = true
+        s.sharePhoneLAN = false
         s.sharePort = Int.random(in: 20000..<40000)
         app.share.apply()
         defer { app.share.stop() }
@@ -95,21 +137,30 @@ final class OwnerPhoneAppTests: XCTestCase {
         let again = try await call("/api/owner/pair", body: ["code": code]).0
         XCTAssertEqual(again, 401)
 
+        XCTAssertTrue(app.share.activity.connected.isEmpty, "pairing alone is not being connected")
         let info = try await call("/api/owner/info", key: key)
         XCTAssertEqual(info.0, 200)
         XCTAssertEqual(info.1["owner"] as? Bool, true)
+        let phoneID = Connections.phoneID(try XCTUnwrap(app.share.devices.last?.id))
+        XCTAssertEqual(app.share.activity.connected.map(\.id), [phoneID], "connected now")
+        XCTAssertEqual(app.share.activity.connected.first?.name, "iPhone")
         let list = try await call("/api/chats", key: key)
         XCTAssertEqual(list.0, 200)
         XCTAssertNotNil(list.1["chats"] as? [[String: Any]])
         let wrong = try await call("/api/owner/info", key: ShareServer.newToken()).0
         XCTAssertEqual(wrong, 401)
 
-        // the same key over the Mac's Wi-Fi address: refused. Only on request (MACAIMAGIC_LAN_TEST=1): a connection to a
-        // local network address makes macOS ask once whether the test may use the local network, and waits for an answer
+        // the same key over the Mac's Wi-Fi address: refused, unless Ook via Wi-Fi is on. Only on request
+        // (MACAIMAGIC_LAN_TEST=1): a connection to a local network address makes macOS ask once whether the test may use
+        // the local network, and waits for an answer
         if ProcessInfo.processInfo.environment["MACAIMAGIC_LAN_TEST"] == "1",
            let lan = ShareServer.addresses(port: s.sharePort).compactMap({ URL(string: $0)?.host }).first(where: { $0.first?.isNumber == true }) {
             let refused = try await call("/api/owner/info", key: key, via: lan).0
             XCTAssertEqual(refused, 403, "only over Tailscale, not over \(lan)")
+            s.sharePhoneLAN = true
+            let allowed = try await call("/api/owner/info", key: key, via: lan).0
+            XCTAssertEqual(allowed, 200, "Ook via Wi-Fi is on: \(lan)")
+            s.sharePhoneLAN = false
         }
 
         s.sharePhone = false
@@ -119,6 +170,7 @@ final class OwnerPhoneAppTests: XCTestCase {
 
         let gone = try await call("/api/owner/unpair", key: key, body: [:]).0
         XCTAssertEqual(gone, 200)
+        XCTAssertTrue(app.share.activity.connected.isEmpty, "unpaired: no longer connected")
         let after = try await call("/api/owner/info", key: key).0
         XCTAssertEqual(after, 401, "an unpaired phone no longer gets in")
 
@@ -127,5 +179,17 @@ final class OwnerPhoneAppTests: XCTestCase {
         app.share.startPairing()
         let repaired = try await call("/api/owner/pair", body: ["code": try XCTUnwrap(app.share.pairing?.code)]).0
         XCTAssertEqual(repaired, 200)
+
+        // a colleague's chat page and a program (VS Code, without X-Client) are connected too, after the phone
+        s.shareEnabled = true
+        app.share.apply()
+        let colleagueInfo = try await call("/api/info", code: s.shareCode).0
+        XCTAssertEqual(colleagueInfo, 200)
+        var program = URLRequest(url: URL(string: "http://127.0.0.1:\(s.sharePort)/api/info")!)
+        program.setValue("Bearer \(s.shareCode)", forHTTPHeaderField: "Authorization")
+        _ = try await URLSession.shared.data(for: program)
+        XCTAssertEqual(app.share.activity.connected.map(\.kind), [.colleague, .program])
+        app.share.stop()
+        XCTAssertTrue(app.share.activity.connected.isEmpty, "off: nobody connected")
     }
 }

@@ -21,8 +21,9 @@ struct PairingOffer: Equatable {
 }
 
 /// The owner's own phone: all the owner's conversations, with the same tools and approvals as on the Mac, over
-/// Tailscale only. A key that gives this much must not cross a network where others listen, and the page is plain
-/// HTTP: Tailscale encrypts it end to end between the owner's own devices, a Wi-Fi network does not.
+/// Tailscale. A key that gives this much must not cross a network where others listen, and the page is plain HTTP:
+/// Tailscale encrypts it end to end between the owner's own devices, a Wi-Fi network does not. Over the Mac's own Wi-Fi
+/// network only when the owner turns that on (Ook via Wi-Fi), never from the internet.
 extension ShareServer {
     nonisolated static let pairingTime: TimeInterval = 600
 
@@ -46,6 +47,7 @@ extension ShareServer {
     func unpair(_ id: OwnerDevice.ID) {
         if let d = devices.first(where: { $0.id == id }) { AppLog.info("Delen", "telefoon ontkoppeld: \(d.name)") }
         setDevices(devices.filter { $0.id != id })
+        activity.forget(Connections.phoneID(id))
     }
 
     /// 32 random bytes, as hex: the phone's key.
@@ -86,6 +88,38 @@ extension ShareServer {
         isTailscaleOrLocal(remote) && (local.map(isTailscaleOrLocal) ?? false)
     }
 
+    /// An address on a local network: 10/8, 172.16/12, 192.168/16, link-local (169.254/16, fe80::/10) and IPv6's own
+    /// private range (fc00::/7). Not the internet, and not Tailscale's 100.64/10.
+    nonisolated static func isLocalNetwork(_ address: String) -> Bool {
+        var a = address.lowercased()
+        if a.hasPrefix("::ffff:") { a = String(a.dropFirst(7)) }
+        if a.contains(":") {
+            guard let head = a.split(separator: ":", omittingEmptySubsequences: false).first, let w = UInt16(head, radix: 16) else { return false }
+            return (w & 0xFFC0) == 0xFE80 || (w & 0xFE00) == 0xFC00
+        }
+        let p = a.split(separator: ".", omittingEmptySubsequences: false).compactMap { UInt8($0) }
+        guard p.count == 4 else { return false }
+        return p[0] == 10 || (p[0] == 172 && (p[1] & 0xF0) == 16) || (p[0] == 192 && p[1] == 168) || (p[0] == 169 && p[1] == 254)
+    }
+
+    /// Whether a phone's request may be answered: over Tailscale (or from this Mac) always; over the local network only
+    /// when the owner turned that on, and then only from the same kind of network the Mac was reached on.
+    nonisolated static func ownerAllowed(remote: String, local: String?, lan: Bool) -> Bool {
+        if viaTailscale(remote: remote, local: local) { return true }
+        return lan && isLocalNetwork(remote) && (local.map(isLocalNetwork) ?? false)
+    }
+
+    /// The addresses a phone can open: Tailscale's first (it works at home and away), then the Wi-Fi ones when that is
+    /// on, by number before the Mac's .local name (not every phone finds that name).
+    nonisolated static func phoneAddresses(port: Int, lan: Bool) -> [String] {
+        var out = tailscaleAddress().map { ["http://\($0):\(port)"] } ?? []
+        if lan {
+            let wifi = addresses(port: port)
+            out += wifi.filter { !$0.contains(".local:") } + wifi.filter { $0.contains(".local:") }
+        }
+        return out
+    }
+
     /// This Mac's Tailscale address (IPv4), when Tailscale is on.
     nonisolated static func tailscaleAddress() -> String? {
         var list: UnsafeMutablePointer<ifaddrs>?
@@ -104,8 +138,10 @@ extension ShareServer {
 
     /// The address the phone opens to pair, as a QR code: the code goes along after #, so it never reaches a log.
     nonisolated static func pairingURL(address: String, port: Int, code: String) -> String {
-        "http://\(address):\(port)/#pair=\(code)"
+        pairingURL(base: "http://\(address):\(port)", code: code)
     }
+
+    nonisolated static func pairingURL(base: String, code: String) -> String { base + "/#pair=" + code }
 
     nonisolated static func qrCode(_ text: String) -> NSImage? {
         let filter = CIFilter.qrCodeGenerator()
@@ -125,9 +161,12 @@ extension ShareServer {
             await HTTPResponse.json(conn, status: 404, ["error": ["message": "Je telefoon staat uit op de Mac (Instellingen → Delen).", "type": "phone_off"]])
             return
         }
-        guard Self.viaTailscale(remote: client, local: local) else {
-            AppLog.error("Delen", "telefoon geweigerd: \(client) kwam niet via Tailscale")
-            await HTTPResponse.json(conn, status: 403, ["error": ["message": "Je eigen gesprekken zijn alleen via Tailscale te bereiken.", "type": "not_tailscale"]])
+        let lan = Settings.shared.sharePhoneLAN
+        guard Self.ownerAllowed(remote: client, local: local, lan: lan) else {
+            AppLog.error("Delen", "telefoon geweigerd: \(client) kwam niet via Tailscale" + (lan ? " of het eigen netwerk" : ""))
+            await HTTPResponse.json(conn, status: 403, ["error": ["message": lan ? "Je eigen gesprekken zijn alleen via Tailscale of je eigen Wi-Fi-netwerk te bereiken."
+                                                                                 : "Je eigen gesprekken zijn alleen via Tailscale te bereiken, of via Wi-Fi als dat op de Mac aanstaat.",
+                                                                    "type": "not_tailscale"]])
             return
         }
         let body = (try? JSONSerialization.jsonObject(with: r.body)) as? [String: Any] ?? [:]
@@ -162,6 +201,7 @@ extension ShareServer {
             setDevices(devices.map { $0.id == device.id ? { var d = $0; d.lastSeen = Date(); return d }($0) : $0 })
         }
         requests += 1
+        activity.saw(Connections.phoneID(device.id), name: device.name, kind: .phone)
         switch path {
         case "/api/owner/info":
             let model = app?.engine.model ?? app?.selectedModel

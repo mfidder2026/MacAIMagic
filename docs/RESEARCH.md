@@ -2035,3 +2035,36 @@ and steps, the update after a message it has (merged, same messages), 60 earlier
 goes back to the pairing screen, and unpairing from the phone. Not tested: a real phone over Tailscale (Tailscale is not installed on this Mac), and the refusal over the
 Mac's own Wi-Fi address in the automatic tests (a connection to a local-network address makes macOS ask once whether
 the test may use the local network; `MACAIMAGIC_LAN_TEST=1` runs it). No model answered during these tests.
+
+## 49. The phone over Wi-Fi, and who is connected (2026-12-20, M4 Max)
+
+**Why Wi-Fi is a choice, not the default.** The phone's key gives everything the app can do (commands, files, mail), and
+the page is plain HTTP. Over Tailscale the connection is encrypted between the owner's own devices; over Wi-Fi anyone
+who can read the network's traffic can read the key. On a home network with WPA2/WPA3 that is someone who knows its
+password and listens; on a hotel, café or office network it can be anyone there. So **Ook via Wi-Fi, zonder Tailscale**
+is off until the owner turns it on, says this right below the switch, and lets a phone in only from a local address
+(10/8, 172.16/12, 192.168/16, 169.254/16, fe80::/10, fc00::/7) that reached one of the Mac's own local addresses. A
+request from the internet through a forwarded router port arrives from a public address and is refused, also with the
+switch on. A certificate of our own (HTTPS) would make the Wi-Fi path safe, but a phone refuses or warns on a
+self-signed certificate at every visit, and installing a profile for it is more work than installing Tailscale.
+
+**Pairing per address.** A browser keeps the key per origin (address and port), so a phone paired over the Wi-Fi
+address does not have the key when it opens the Tailscale address, and pairs once more there (a second row in the
+list). When the Mac has both, the QR code can be made for either, Tailscale first.
+
+**Who is connected.** The page asks the Mac at least every 8 seconds while it is open (the conversation list; the
+open conversation more often), and a phone's browser stops asking when the phone locks or another app comes in front.
+A phone, colleague page (known by its X-Client) or program (known by its address) whose last request is under 20
+seconds old is connected. The list is published only when someone comes or goes, not at every request: during an
+answer the phone asks several times a second, and the window should not redraw for that. A check every 5 seconds
+drops who went quiet, and stops when nobody is left. A phone that drops off gets its "laatst" set to its last request
+(otherwise kept once a minute).
+
+**Tested here.** Unit tests for the local addresses (and what is not one: 172.15/172.32, public IPv4 and IPv6,
+Tailscale, loopback), for the rule (Wi-Fi only with the switch, both ends local, an unknown local end refused), and for
+the list (a new one changes it, the next request does not; 20 seconds after the last request still there, 21.5 not;
+unpairing removes at once). The real server over loopback: a phone is connected after its first request with its key
+(pairing alone is not), gone at once after unpairing; a colleague's request with X-Client and one without (a program)
+are listed after it; nobody is left when the server stops. Instellingen → Delen and the sidebar's mark were drawn from a
+test to a picture and looked at. Not tested: the Wi-Fi path with a real phone, nor live over the Mac's Wi-Fi address
+in the automatic tests (`MACAIMAGIC_LAN_TEST=1` runs it: refused with the switch off, let in with it on).

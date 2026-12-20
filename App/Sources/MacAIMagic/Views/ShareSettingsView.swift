@@ -38,13 +38,14 @@ private struct ShareSettingsBody: View {
                     else if share.running { Text(L("Aan · \(share.requests) verzoeken")).foregroundStyle(.green) }
                     else { Text(L("Uit")).foregroundStyle(.secondary) }
                 }
+                ConnectedRows(activity: share.activity)
                 HStack {
                     TextField(L("Poort"), value: $settings.sharePort, format: .number.grouping(.never)).frame(maxWidth: 200)
                     Button(L("Pas toe")) { share.apply() }.disabled(!settings.shareEnabled && !settings.sharePhone)
                 }
             }
 
-            PhoneSection(share: share)
+            PhoneSection(share: share, activity: share.activity)
 
             Section(L("Naam en logo")) {
                 TextField(L("Naam"), text: $settings.shareName, prompt: Text("MacAIMagic"))
@@ -189,47 +190,79 @@ private struct ShareSettingsBody: View {
     }
 }
 
-/// Your own phone over Tailscale: all your conversations, with the same tools and approvals as on the Mac.
+/// Your own phone, over Tailscale or (when turned on) the Mac's own Wi-Fi: all your conversations, with the same tools
+/// and approvals as on the Mac.
 private struct PhoneSection: View {
     @EnvironmentObject var settings: Settings
     @ObservedObject var share: ShareServer
+    @ObservedObject var activity: ShareActivity
     @State private var tailscale = ShareServer.tailscaleAddress()
+    @State private var addresses: [String] = []
+    /// The address the QR code opens, when there is more than one.
+    @State private var qrFor = ""
+    @State private var copied: String?
 
     var body: some View {
         Section(L("Je eigen telefoon")) {
-            Text(L("Bedien al je gesprekken vanaf je telefoon, thuis en onderweg, met hetzelfde gereedschap en dezelfde goedkeuringen als op de Mac. Dat kan alleen via Tailscale, een versleutelde verbinding tussen je eigen apparaten: installeer Tailscale op deze Mac en op je telefoon en meld je op beide aan met hetzelfde account."))
+            Text(L("Bedien al je gesprekken vanaf je telefoon, met hetzelfde gereedschap en dezelfde goedkeuringen als op de Mac. Het veiligst gaat dat via Tailscale, een versleutelde verbinding tussen je eigen apparaten, thuis en onderweg: installeer Tailscale op deze Mac en op je telefoon en meld je op beide aan met hetzelfde account."))
                 .font(.caption).foregroundStyle(.secondary)
-            Toggle(L("Je telefoon via Tailscale"), isOn: $settings.sharePhone)
-                .onChange(of: settings.sharePhone) { _, _ in share.apply() }
+            Toggle(L("Bedienen vanaf je telefoon"), isOn: $settings.sharePhone)
+                .onChange(of: settings.sharePhone) { _, _ in share.apply(); refresh() }
             if settings.sharePhone {
-                if let ip = tailscale {
-                    LabeledContent(L("Adres")) {
-                        Text("http://\(ip):\(settings.sharePort)").font(.body.monospaced()).textSelection(.enabled)
-                    }
-                } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(L("Ook via Wi-Fi, zonder Tailscale"), isOn: $settings.sharePhoneLAN)
+                        .onChange(of: settings.sharePhoneLAN) { _, _ in refresh() }
+                    Text(L("Alleen op het netwerk waar deze Mac op zit, nooit vanaf internet. Over Wi-Fi is de verbinding niet versleuteld: wie op hetzelfde netwerk meekijkt, kan de sleutel van je telefoon zien en daarmee alles wat deze app kan. Zet dit alleen aan op je eigen netwerk thuis, niet in een hotel, café of op kantoor."))
+                        .font(.caption).foregroundStyle(settings.sharePhoneLAN ? Theme.amber : .secondary)
+                }
+                ForEach(addresses, id: \.self) { a in
                     HStack {
-                        Label(L("Tailscale staat niet aan op deze Mac."), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                        Text(isTailscale(a) ? "Tailscale" : "Wi-Fi").foregroundStyle(.secondary).frame(width: 70, alignment: .leading)
+                        Text(a).font(.body.monospaced()).textSelection(.enabled)
                         Spacer()
-                        Button(L("Opnieuw kijken")) { tailscale = ShareServer.tailscaleAddress() }
+                        Button(copied == a ? L("Gekopieerd") : L("Kopieer")) {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(a, forType: .string)
+                            copied = a
+                        }
+                        Button(L("Open")) { if let u = URL(string: a) { NSWorkspace.shared.open(u) } }
+                    }
+                }
+                if tailscale == nil {
+                    HStack {
+                        Label(settings.sharePhoneLAN ? L("Tailscale staat niet aan: je telefoon werkt alleen thuis, via Wi-Fi.")
+                                                     : L("Tailscale staat niet aan op deze Mac."),
+                              systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(settings.sharePhoneLAN ? Color.secondary : Color.orange)
+                        Spacer()
+                        Button(L("Opnieuw kijken")) { refresh() }
                         Button(L("Tailscale downloaden…")) { NSWorkspace.shared.open(URL(string: "https://tailscale.com/download")!) }
                     }
                 }
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    if let offer = share.pairing, offer.until > context.date, let ip = tailscale {
-                        pairingCard(offer, url: ShareServer.pairingURL(address: ip, port: settings.sharePort, code: offer.code), now: context.date)
+                    if let offer = share.pairing, offer.until > context.date, let base = qrAddress {
+                        pairingCard(offer, base: base, now: context.date)
                     } else {
-                        Button(L("Koppel een telefoon…")) { tailscale = ShareServer.tailscaleAddress(); share.startPairing() }
-                            .disabled(tailscale == nil)
+                        Button(L("Koppel een telefoon…")) { refresh(); share.startPairing() }
+                            .disabled(addresses.isEmpty)
                     }
                 }
                 ForEach(share.devices) { d in
+                    let now = activity.connected.contains { $0.id == Connections.phoneID(d.id) }
                     HStack {
                         Image(systemName: "iphone")
                         VStack(alignment: .leading, spacing: 1) {
                             Text(d.name)
-                            Text(L("Gekoppeld \(d.added.formatted(date: .abbreviated, time: .shortened))")
-                                 + (d.lastSeen.map { " · " + L("laatst \($0.formatted(.relative(presentation: .named)))") } ?? ""))
-                                .font(.caption).foregroundStyle(.secondary)
+                            HStack(spacing: 4) {
+                                Text(L("Gekoppeld \(d.added.formatted(date: .abbreviated, time: .shortened))")
+                                     + (now ? " ·" : d.lastSeen.map { " · " + L("laatst \($0.formatted(.relative(presentation: .named)))") } ?? ""))
+                                    .foregroundStyle(.secondary)
+                                if now {
+                                    Circle().fill(.green).frame(width: 7, height: 7)
+                                    Text(L("nu verbonden")).foregroundStyle(.green)
+                                }
+                            }
+                            .font(.caption)
                         }
                         Spacer()
                         Button(L("Ontkoppel")) { share.unpair(d.id) }
@@ -237,22 +270,65 @@ private struct PhoneSection: View {
                 }
             }
         }
+        .onAppear { refresh() }
     }
 
-    private func pairingCard(_ offer: PairingOffer, url: String, now: Date) -> some View {
+    private func isTailscale(_ address: String) -> Bool { tailscale.map { address.contains("//\($0):") } ?? false }
+
+    private var qrAddress: String? { addresses.contains(qrFor) ? qrFor : addresses.first }
+
+    private func refresh() {
+        tailscale = ShareServer.tailscaleAddress()
+        addresses = settings.sharePhone ? ShareServer.phoneAddresses(port: settings.sharePort, lan: settings.sharePhoneLAN) : []
+    }
+
+    private func pairingCard(_ offer: PairingOffer, base: String, now: Date) -> some View {
         HStack(alignment: .top, spacing: 16) {
-            if let qr = ShareServer.qrCode(url) {
+            if let qr = ShareServer.qrCode(ShareServer.pairingURL(base: base, code: offer.code)) {
                 Image(nsImage: qr).interpolation(.none).resizable().frame(width: 168, height: 168)
                     .padding(6).background(.white, in: RoundedRectangle(cornerRadius: 8))
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text(L("Zet Tailscale aan op je telefoon en scan deze code met de camera. Of open het adres hierboven op je telefoon, tik op “Koppel je telefoon” en vul deze code in:"))
+                if addresses.count > 1 {
+                    Picker(L("QR-code voor"), selection: Binding(get: { base }, set: { qrFor = $0 })) {
+                        ForEach(addresses, id: \.self) { a in Text((isTailscale(a) ? "Tailscale · " : "Wi-Fi · ") + a).tag(a) }
+                    }
+                    .fixedSize()
+                }
+                Text(isTailscale(base)
+                     ? L("Zet Tailscale aan op je telefoon en scan deze code met de camera. Of open het adres hierboven op je telefoon, tik op “Koppel je telefoon” en vul deze code in:")
+                     : L("Zet je telefoon op hetzelfde Wi-Fi-netwerk als deze Mac en scan deze code met de camera. Of open het Wi-Fi-adres hierboven op je telefoon, tik op “Koppel je telefoon” en vul deze code in:"))
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
                 Text(offer.code).font(.title2.monospaced().bold()).textSelection(.enabled)
                 Text(L("Nog \(Int(offer.until.timeIntervalSince(now) / 60) + 1) min geldig, één keer.")).font(.caption).foregroundStyle(.secondary)
+                if addresses.count > 1 {
+                    Text(L("Je telefoon onthoudt de koppeling per adres. Kies Tailscale als je je telefoon ook onderweg wilt gebruiken: dat werkt thuis ook."))
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
                 Button(L("Annuleer")) { share.pairing = nil }
             }
         }
         .padding(.vertical, 4)
+    }
+}
+
+/// Colleagues and programs connected right now, under the sharing switch.
+private struct ConnectedRows: View {
+    @ObservedObject var activity: ShareActivity
+
+    var body: some View {
+        let others = activity.connected.filter { $0.kind != .phone }
+        if !others.isEmpty {
+            LabeledContent(L("Nu verbonden")) {
+                VStack(alignment: .trailing, spacing: 2) {
+                    ForEach(others) { p in
+                        HStack(spacing: 4) {
+                            Circle().fill(.green).frame(width: 7, height: 7)
+                            Text(ShareIndicator.name(p))
+                        }
+                    }
+                }
+            }
+        }
     }
 }
