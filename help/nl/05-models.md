@@ -16,6 +16,8 @@ Elke kaart zegt voor deze Mac of het model **helemaal in het geheugen past**, **
 
 **Inkling-2-Mini** (Thinking Machines) is nieuw: 26B, waarvan per woord ongeveer 5B werkt, en zijn middelste lagen draaien drie keer per woord. Hij leest afbeeldingen, past vanaf een Mac met 32 GB helemaal in het geheugen en denkt altijd even kort na, ook als denken uit staat.
 
+**Qwen4-35B-A3B** is er in twee maten: de **Q4** (25 GB in het geheugen) past helemaal vanaf een Mac met 48 GB, de kleinere **IQ4_XS** (21 GB) ook op 32 GB. Van de kleinere zijn snelheid en kwaliteit nog niet gemeten.
+
 **Voor een Mac met 8 of 16 GB** zijn er twee kleine modellen. **Ministral-3-8B** leest ook afbeeldingen en wordt aangeraden op 16 GB. **Ling-3.0-tiny** gebruikt maar 1B van zijn 8B per woord en is daardoor drie keer zo snel, maar leest geen afbeeldingen. Het wordt aangeraden op 8 GB, waar macOS het grootste deel in het geheugen houdt en de rest van de SSD leest.
 
 ## Splash: sneller op een M3 of nieuwer
