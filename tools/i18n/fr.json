@@ -1440,5 +1440,18 @@
  "Nog niets onthouden.": "Rien de retenu pour l’instant.",
  "Je mag de bestanden zelf aanpassen of toevoegen.": "Vous pouvez modifier les fichiers vous-même ou en ajouter.",
  "Dit vergeten?": "Oublier ceci ?",
- "Het bestand gaat naar de prullenmand.": "Le fichier va à la corbeille."
+ "Het bestand gaat naar de prullenmand.": "Le fichier va à la corbeille.",
+ "De stem Supertonic kon dit niet voorlezen: %@": "La voix Supertonic n’a pas pu lire ceci : %@",
+ "vrouw %@": "femme %@",
+ "man %@": "homme %@",
+ "De server gaf %@ niet.": "Le serveur n’a pas fourni %@.",
+ "Natuurlijke stem (Supertonic 3)": "Voix naturelle (Supertonic 3)",
+ "Laat horen": "Écouter",
+ "Hallo, zo klink ik. Ik lees je antwoorden voor, helemaal op deze Mac.": "Bonjour, voici ma voix. Je lis vos réponses, entièrement sur ce Mac.",
+ "Installeer…": "Installer…",
+ "Een aparte download van %@ MB met tien stemmen, voor Nederlands, Engels, Duits en Frans. Ze draait op de Neural Engine van deze Mac; je tekst gaat nergens heen.": "Un téléchargement à part de %@ Mo avec dix voix, pour le néerlandais, l’anglais, l’allemand et le français. Elle tourne sur le Neural Engine de ce Mac ; votre texte ne va nulle part.",
+ "De stem Supertonic verwijderen?": "Supprimer la voix Supertonic ?",
+ "Licentie van Supertonic 3": "Licence de Supertonic 3",
+ "Het stemmodel is van Supertone en valt onder de BigScience Open RAIL-M-licentie. Je mag het gratis gebruiken, met beperkingen. Onder meer niet: iemand nadoen zonder toestemming, anderen schaden of misleiden, medisch advies geven, of gemaakte spraak verspreiden zonder erbij te zeggen dat die van een machine komt. De hele tekst geldt:": "Le modèle vocal est de Supertone, sous licence BigScience Open RAIL-M. Vous pouvez l’utiliser gratuitement, avec des restrictions. Entre autres, il est interdit : d’imiter quelqu’un sans son accord, de nuire à autrui ou de tromper, de donner des conseils médicaux, ou de diffuser de la parole générée sans préciser qu’elle vient d’une machine. Le texte complet s’applique :",
+ "Akkoord en downloaden": "Accepter et télécharger"
 }

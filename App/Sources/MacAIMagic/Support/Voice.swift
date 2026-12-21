@@ -202,6 +202,20 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         synth.stopSpeaking(at: .immediate)
         let u = AVSpeechUtterance(string: Self.speakable(text))
         let chosen = Settings.shared.voiceID
+        SuperVoice.shared.stop()
+        if let style = SuperVoice.style(of: chosen), SuperVoice.shared.state == .installed {
+            speaking = id
+            let language = String(Self.locale.identifier.prefix(2))
+            SuperVoice.shared.speak(Self.speakable(text), language: language, style: style) { [weak self] failure in
+                guard let self, self.speaking == id else { return }
+                self.speaking = nil
+                if let failure {
+                    AppLog.info("voice", failure)
+                    self.problem = L("De stem Supertonic kon dit niet voorlezen: \(failure)")
+                }
+            }
+            return
+        }
         u.voice = (chosen.isEmpty ? nil : AVSpeechSynthesisVoice(identifier: chosen)) ?? AVSpeechSynthesisVoice(language: Self.locale.identifier)
         speaking = id
         synth.speak(u)
@@ -209,6 +223,7 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
 
     func stopSpeaking() {
         synth.stopSpeaking(at: .immediate)
+        SuperVoice.shared.stop()
         speaking = nil
     }
 

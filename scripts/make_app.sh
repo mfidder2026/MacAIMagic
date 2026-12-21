@@ -23,6 +23,7 @@ cp "$ROOT/tools/download_model.sh" "$ROOT/tools/models.json" "$ROOT/LICENSE" "$R
 cp -R "$ROOT/skills" "$APP/Contents/Resources/Skills"
 cp -R "$ROOT/help" "$APP/Contents/Resources/Help"
 cp -R "$ROOT/web" "$APP/Contents/Resources/Web"
+cp "$ROOT/licenses/Supertonic-3.txt" "$APP/Contents/Resources/"
 
 if [ -x "$ROOT/engine/bin/image-engine" ]; then
   cp "$ROOT/engine/bin/image-engine" "$APP/Contents/Resources/engine/"

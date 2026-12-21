@@ -48,3 +48,15 @@ Under the MIT License (the text above, with these copyright lines):
 - The memory (`App/Sources/MacAIMagic/Chat/Memory.swift`) and the search index (`ConversationSearch.swift`) follow the
   design of [agent-memory](https://github.com/tigerless-labs/agent-memory), Copyright (c) 2026 Tigerless Labs: readable
   Markdown files as the only truth, and an SQLite FTS5 index that can be thrown away. No code was copied.
+
+Under the Apache License 2.0 (the full text is at https://www.apache.org/licenses/LICENSE-2.0):
+
+- The voice (`App/Sources/MacAIMagic/Support/SuperVoice.swift`) is a shortened and changed port of the Supertonic3 folder
+  of [FluidAudio](https://github.com/FluidInference/FluidAudio) by FluidInference (what was changed stands at the top of
+  the file), which follows the example code of [supertonic](https://github.com/supertone-inc/supertonic), MIT License,
+  Copyright (c) 2025 Supertone Inc.
+
+The voice model Supertonic 3 is not included. When the user asks for it, and after agreeing to its licence, the app
+downloads the Core ML files of `FluidInference/supertonic-3-coreml`, made from `Supertone/supertonic-3`. The model is under
+the BigScience Open RAIL-M License (`licenses/Supertonic-3.txt`), whose restrictions on use (paragraph 5 and Attachment A)
+apply to everybody who uses it.

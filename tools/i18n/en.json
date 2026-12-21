@@ -1440,5 +1440,18 @@
  "Nog niets onthouden.": "Nothing remembered yet.",
  "Je mag de bestanden zelf aanpassen of toevoegen.": "You may edit the files yourself, or add some.",
  "Dit vergeten?": "Forget this?",
- "Het bestand gaat naar de prullenmand.": "The file goes to the Trash."
+ "Het bestand gaat naar de prullenmand.": "The file goes to the Trash.",
+ "De stem Supertonic kon dit niet voorlezen: %@": "The Supertonic voice could not read this aloud: %@",
+ "vrouw %@": "woman %@",
+ "man %@": "man %@",
+ "De server gaf %@ niet.": "The server did not give %@.",
+ "Natuurlijke stem (Supertonic 3)": "Natural voice (Supertonic 3)",
+ "Laat horen": "Listen",
+ "Hallo, zo klink ik. Ik lees je antwoorden voor, helemaal op deze Mac.": "Hello, this is how I sound. I read your answers aloud, entirely on this Mac.",
+ "Installeer…": "Install…",
+ "Een aparte download van %@ MB met tien stemmen, voor Nederlands, Engels, Duits en Frans. Ze draait op de Neural Engine van deze Mac; je tekst gaat nergens heen.": "A separate download of %@ MB with ten voices, for Dutch, English, German and French. It runs on this Mac's Neural Engine; your text goes nowhere.",
+ "De stem Supertonic verwijderen?": "Remove the Supertonic voice?",
+ "Licentie van Supertonic 3": "Licence of Supertonic 3",
+ "Het stemmodel is van Supertone en valt onder de BigScience Open RAIL-M-licentie. Je mag het gratis gebruiken, met beperkingen. Onder meer niet: iemand nadoen zonder toestemming, anderen schaden of misleiden, medisch advies geven, of gemaakte spraak verspreiden zonder erbij te zeggen dat die van een machine komt. De hele tekst geldt:": "The voice model is by Supertone and comes under the BigScience Open RAIL-M licence. You may use it for free, with restrictions. Among others not: impersonating someone without consent, harming or misleading others, giving medical advice, or spreading generated speech without saying that a machine made it. The full text applies:",
+ "Akkoord en downloaden": "Agree and download"
 }

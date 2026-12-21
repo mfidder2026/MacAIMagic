@@ -55,6 +55,14 @@ struct EngineDownload: Codable, Hashable {
     let sha256: String
 }
 
+/// A voice for reading aloud, downloaded when the user asks for it (SuperVoice).
+struct VoiceDownload: Codable, Hashable {
+    let id: String
+    let name: String
+    let files: [ModelFile]
+    var size: UInt64 { files.reduce(0) { $0 + $1.size } }
+}
+
 struct VisionInfo: Codable, Hashable {
     let id: String
     let local: String
@@ -71,6 +79,8 @@ struct ModelCatalog: Codable {
     var images: [ModelInfo] = []
     /// Engines downloaded on request (Splash).
     var engines: [EngineDownload] = []
+    /// Voices downloaded on request.
+    var voices: [VoiceDownload] = []
     var all: [ModelInfo] { models + images }
 
     init(models: [ModelInfo], vision: [VisionInfo], images: [ModelInfo] = [], engines: [EngineDownload] = []) {
@@ -86,6 +96,7 @@ struct ModelCatalog: Codable {
         vision = try c.decode([VisionInfo].self, forKey: .vision)
         images = try c.decodeIfPresent([ModelInfo].self, forKey: .images) ?? []
         engines = try c.decodeIfPresent([EngineDownload].self, forKey: .engines) ?? []
+        voices = try c.decodeIfPresent([VoiceDownload].self, forKey: .voices) ?? []
     }
 
     static let shared: ModelCatalog = {

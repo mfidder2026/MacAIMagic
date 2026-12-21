@@ -2249,3 +2249,27 @@ over: it would cost a local model a long extra answer each time, and it would re
 - Not for shared chats, Telegram, tasks, the heartbeat and Studio agents.
 
 Tested with a stand-in for the engine. Not tested: whether real models call `remember` at the right moments.
+
+## 56. A Dutch voice: Supertonic 3 (2026-12-21)
+
+**The licence** was read whole first. The weights are under the BigScience Open RAIL-M License of 18 August 2022 (the MIT
+licence of Supertone's repository covers its example code only); the Core ML conversion by FluidInference carries the same
+text, byte for byte. It allows use, changes and passing on, free of charge. What it asks: the restrictions on use of
+paragraph 5 and Attachment A are passed on to every user, with a copy of the licence. So the app shows a summary and the
+whole text, downloads only after "Akkoord en downloaden", and keeps the licence beside the model. This is a reading, not
+legal advice.
+
+**What is downloaded:** 171 MB, 32 files pinned to one commit and checked by sha256 (`voices` in tools/models.json): text
+encoder, duration predictor, vocoder, and the vector estimator as 6-bit builds of a fixed length (128 and 256 slots) that
+FluidInference made for the Neural Engine. The whole set of FluidAudio is about 400 MB; the builds for the GPU are left
+out, since the GPU is busy with the language model.
+
+**The code** is a port of about 200 lines instead of a dependency on FluidAudio, which holds many more models. Text goes in
+pieces of at most 110 characters (the text models take 128, decomposed and with their tags); the first is heard while the
+next is made. FluidInference reports no lost words at that length with the 6-bit build; that is their measurement, in
+English.
+
+Checked without the weights: the cutting and the ids, the names and shapes of every input and output against the models'
+own descriptions (`model.mil`), and the settings and the licence window as pictures. **Not run: the model itself.** How it
+sounds in Dutch, how fast it is and what memory it takes is not known here; `SuperVoiceTests.testSpeaks` writes two WAV
+files and the speed once the owner allows the download.

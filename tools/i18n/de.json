@@ -1440,5 +1440,18 @@
  "Nog niets onthouden.": "Noch nichts gemerkt.",
  "Je mag de bestanden zelf aanpassen of toevoegen.": "Du kannst die Dateien selbst ändern oder welche hinzufügen.",
  "Dit vergeten?": "Das vergessen?",
- "Het bestand gaat naar de prullenmand.": "Die Datei kommt in den Papierkorb."
+ "Het bestand gaat naar de prullenmand.": "Die Datei kommt in den Papierkorb.",
+ "De stem Supertonic kon dit niet voorlezen: %@": "Die Stimme Supertonic konnte das nicht vorlesen: %@",
+ "vrouw %@": "Frau %@",
+ "man %@": "Mann %@",
+ "De server gaf %@ niet.": "Der Server hat %@ nicht geliefert.",
+ "Natuurlijke stem (Supertonic 3)": "Natürliche Stimme (Supertonic 3)",
+ "Laat horen": "Anhören",
+ "Hallo, zo klink ik. Ik lees je antwoorden voor, helemaal op deze Mac.": "Hallo, so klinge ich. Ich lese deine Antworten vor, ganz auf diesem Mac.",
+ "Installeer…": "Installieren…",
+ "Een aparte download van %@ MB met tien stemmen, voor Nederlands, Engels, Duits en Frans. Ze draait op de Neural Engine van deze Mac; je tekst gaat nergens heen.": "Ein eigener Download von %@ MB mit zehn Stimmen, für Niederländisch, Englisch, Deutsch und Französisch. Sie läuft auf der Neural Engine dieses Macs; dein Text bleibt hier.",
+ "De stem Supertonic verwijderen?": "Die Stimme Supertonic entfernen?",
+ "Licentie van Supertonic 3": "Lizenz von Supertonic 3",
+ "Het stemmodel is van Supertone en valt onder de BigScience Open RAIL-M-licentie. Je mag het gratis gebruiken, met beperkingen. Onder meer niet: iemand nadoen zonder toestemming, anderen schaden of misleiden, medisch advies geven, of gemaakte spraak verspreiden zonder erbij te zeggen dat die van een machine komt. De hele tekst geldt:": "Das Stimmmodell ist von Supertone und steht unter der Lizenz BigScience Open RAIL-M. Du darfst es kostenlos nutzen, mit Einschränkungen. Unter anderem nicht: jemanden ohne Zustimmung nachahmen, anderen schaden oder sie täuschen, medizinischen Rat geben oder erzeugte Sprache verbreiten, ohne zu sagen, dass sie von einer Maschine stammt. Es gilt der ganze Text:",
+ "Akkoord en downloaden": "Zustimmen und herunterladen"
 }

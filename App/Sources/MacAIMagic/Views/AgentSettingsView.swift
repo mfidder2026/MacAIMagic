@@ -5,6 +5,7 @@ import AVFoundation
 /// Instellingen → Agent: mail, the browser, controlling other apps, and speech. All off by default.
 struct AgentSettingsView: View {
     @EnvironmentObject var settings: Settings
+    @ObservedObject private var superVoice = SuperVoice.shared
     @State private var apps: [String] = ComputerTools.shared.allowed
     @State private var axTrusted = ComputerTools.trusted(prompt: false)
 
@@ -64,8 +65,12 @@ struct AgentSettingsView: View {
                     ForEach(Voice.voices, id: \.identifier) { v in
                         Text(v.name + (v.quality == .premium ? " (premium)" : v.quality == .enhanced ? " (" + L("verbeterd") + ")" : "")).tag(v.identifier)
                     }
+                    if superVoice.state == .installed {
+                        ForEach(SuperVoice.styles, id: \.self) { s in Text(SuperVoice.title(s)).tag(SuperVoice.prefix + s) }
+                    }
                 }
                 .disabled(!settings.featureVoice)
+                SuperVoiceRow().disabled(!settings.featureVoice)
                 Text(L("Met de microfoon naast het invoerveld spreek je een vraag in; de herkenning gebeurt op deze Mac. De luidspreker onder een antwoord leest het voor. Spraakberichten in Telegram worden ook op de Mac tekst. Betere stemmen download je in Systeeminstellingen → Toegankelijkheid → Gesproken materiaal."))
                     .font(.caption).foregroundStyle(.secondary)
                 Label(L("Werkt de microfoon niet, zet dan Dicteren aan in Systeeminstellingen → Toetsenbord → Dicteren. Op macOS 26 en nieuwer gebruikt MacAIMagic de nieuwere spraakherkenning van Apple; macOS downloadt de taal de eerste keer."), systemImage: "info.circle")
