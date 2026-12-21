@@ -40,3 +40,6 @@ Under the MIT License (the text above, with these copyright lines):
 - The sandbox for commands (`App/Sources/MacAIMagic/Chat/CommandSandbox.swift`) follows `ShellSandboxProfile.swift` of
   [osaurus](https://github.com/osaurus-ai/osaurus), Copyright (c) 2026 Osaurus, Inc., and the refused folders of
   [sandbox-shell](https://github.com/agentic-dev3o/sandbox-shell), Copyright (c) 2026 dev3o.
+- Snapshots of the work folder (`App/Sources/MacAIMagic/Chat/FileSnapshots.swift`) follow the idea of
+  `ShellSnapshotStore.swift` of [grux](https://github.com/dotcomjack/grux), Copyright (c) 2026 DotcomJack: a git store
+  apart from the project, with the project as its work tree.

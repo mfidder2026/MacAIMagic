@@ -131,6 +131,8 @@ final class Settings: ObservableObject {
     @AppStorage("sandboxCommands") var sandboxCommands = true
     /// Commands in the sandbox may use the internet; off, only this Mac.
     @AppStorage("sandboxNetwork") var sandboxNetwork = true
+    /// A snapshot of the work folder before and after each step that changes files (FileSnapshots), to put them back.
+    @AppStorage("fileSnapshots") var fileSnapshots = true
     /// Tests: allow what would be asked.
     @AppStorage("autoApprove") var autoApprove = false
 

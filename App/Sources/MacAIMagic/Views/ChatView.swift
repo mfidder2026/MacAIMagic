@@ -117,7 +117,12 @@ struct ChatView: View {
         Group {
             switch item {
             case .question(let m): MessageRow(message: m, streaming: false)
-            case .answer(let rounds): AnswerView(rounds: rounds, streaming: chat.isBusy(conversationID) && isLast)
+            case .answer(let rounds):
+                AnswerView(rounds: rounds, streaming: chat.isBusy(conversationID) && isLast)
+                    // not while the model works in this conversation: it would change the files under it
+                    .environment(\.restoreFiles, chat.isBusy(conversationID) ? nil : rounds.last { $0.role == .assistant }.map { m in
+                        RestoreFiles { [store] change in try await store.restore(change, message: m.id, in: c.id) }
+                    })
             }
         }
         .id(item.id)
@@ -758,6 +763,10 @@ struct AnswerView: View {
                     working
                 } else {
                     finished(parts)
+                    let steps = rounds.flatMap(\.activities)
+                    let changes = steps.compactMap(\.change)
+                    let without = steps.compactMap(\.noSnapshot)
+                    if !changes.isEmpty || !without.isEmpty { ChangesCard(steps: changes, missing: without.first.map { (without.count, $0) }) }
                 }
                 if let m = last, !m.sources.isEmpty { SourceChips(sources: m.sources) }
                 if let m = last, let tps = m.tokensPerSecond, !streaming {
@@ -1163,6 +1172,10 @@ struct ActivityRow: View {
                 }
                 .frame(maxHeight: 220)
                 .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
+                if let change = activity.change {
+                    ChangedFiles(change: change)
+                    RestoreButton(changes: [change], title: change.restore == true ? L("Maak ongedaan") : L("Zet deze stap terug"))
+                }
             }
         }
     }

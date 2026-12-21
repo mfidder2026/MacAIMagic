@@ -2173,3 +2173,25 @@ Not covered: `system_read` (Settings → System) is another tool and runs outsid
 of read-only commands has `cat` and `ls`, so a model can still read a key with it. A command can write hooks into the
 work folder's own `.git`, which run when the user uses git there. Not tried: a real model at work in it, a Studio
 project, iOS builds, code signing with a certificate, and other macOS versions.
+
+## 53. Putting files back: snapshots in a git store of the app's own (2026-12-21)
+
+`FileSnapshots` keeps the work folder before and after each `write_file`, `edit_file` and `run_command` in
+Application Support/MacAIMagic/Snapshots, one bare git store per folder with the folder as its work tree. A step holds
+per file the object before and after, so the chat can show and put back a step, an answer, or a putting back.
+
+- grux puts a whole folder back (`reset --hard`, `clean -fd`). Here only the files the step changed go back, so the
+  user's own work in other files stays; a file changed after the step is named in the question first, and the state
+  before the putting back is kept, so it can be undone.
+- `git add` is not used: it skips ignored files (a `.env` a command removed would be lost), keeps only the commit of a
+  repository inside the folder, and obeys the project's `.gitattributes` (line ends, filters). The app walks the folder
+  itself and gives the paths to `update-index`; the store's `info/attributes` switches conversion off, and no global or
+  system git settings are read. The user's own .git: same bytes and same dates before and after (tested).
+- Measured on this Mac (debug build, 5,000 small files): 2.5 s for the first command in a folder, then 0.5 s for the
+  snapshots before and after a command together.
+- Limits: 50 MB a file; around a command 20,000 files or 1 GB, and never the home folder. Then the step runs without a
+  snapshot and the answer says why. Snapshots older than 30 days go at the app's start.
+
+Not covered: a program that goes on writing after its command ended, folders that builds make again (`node_modules`,
+`.build`, …), empty folders, and changes the Studio's own check makes outside a tool call. Two agents of the Studio in
+one folder at the same time: a change of one can be listed with a step of the other. Not tried with a real model.

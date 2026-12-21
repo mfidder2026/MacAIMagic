@@ -301,6 +301,12 @@ struct SettingsView: View {
                     FormWarning(text: L("Let op: een commando kan nu alles lezen en wijzigen wat jij ook kunt."))
                 }
             }
+            Section(L("Bestanden terugzetten")) {
+                DetailToggle(L("Bewaar een momentopname voor elke stap die bestanden wijzigt"),
+                             detail: L("Onder een antwoord zie je dan wat er veranderde, en je zet het met een knop terug. De momentopnamen staan los van je eigen git, 30 dagen lang."),
+                             isOn: $settings.fileSnapshots)
+                SnapshotSize()
+            }
             Section(L("Lange taken")) {
                 DetailToggle(L("Bewaar wat het model leert in MACAIMAGIC.md, zodat het fouten niet twee keer maakt"), isOn: $settings.learnFromChats)
                 DetailToggle(L("Ga door zonder te pauzeren (niet na 200 stappen stoppen)"),
@@ -424,6 +430,26 @@ struct SettingsView: View {
 }
 
 /// Splash, a second engine for some models on an M3 or newer (SplashRuntime): the switch, install and remove.
+/// How much the snapshots of the work folders take, and a button to remove them.
+private struct SnapshotSize: View {
+    @State private var size: UInt64 = 0
+    @State private var asking = false
+
+    var body: some View {
+        HStack {
+            Text(L("Momentopnamen op deze Mac: \(size.gb)"))
+            Spacer()
+            Button(L("Verwijder"), role: .destructive) { asking = true }.disabled(size == 0)
+        }
+        .task { await measure() }
+        .confirmationDialog(L("Alle momentopnamen verwijderen?"), isPresented: $asking) {
+            Button(L("Verwijder"), role: .destructive) { FileSnapshots.shared.removeAll(); Task { await measure() } }
+        } message: { Text(L("Je bestanden zelf blijven zoals ze zijn; eerdere wijzigingen kun je daarna niet meer terugzetten.")) }
+    }
+
+    private func measure() async { size = await Task.detached { FileSnapshots.shared.sizeOnDisk() }.value }
+}
+
 struct SplashSection: View {
     @EnvironmentObject var settings: Settings
     @EnvironmentObject var app: AppState

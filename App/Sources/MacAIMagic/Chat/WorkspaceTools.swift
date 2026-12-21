@@ -225,6 +225,19 @@ enum WorkspaceTools {
         }
     }
 
+    /// Where a snapshot is needed before this call: the file it writes, or the whole folder for a command. Nil when the
+    /// call changes nothing (or its path is refused).
+    @MainActor static func snapshotScope(_ call: ToolCall) -> (folder: URL, paths: [String]?)? {
+        guard let root = workspace else { return nil }
+        switch right(for: call.name) {
+        case .read: return nil
+        case .run: return (root, nil)
+        case .write:
+            guard let url = try? resolve(args(call)["path"] as? String ?? ""), url.path != root.path else { return nil }
+            return (root, [relative(url)])
+        }
+    }
+
     @MainActor static func listDir(_ path: String) throws -> String {
         let url = try resolve(path)
         let fm = FileManager.default

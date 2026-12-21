@@ -569,7 +569,14 @@ final class ChatClient: ObservableObject {
                         }
                     } else {
                         let started = Date()
-                        text = await WorkspaceTools.run(call)
+                        if let (folder, paths) = WorkspaceTools.snapshotScope(call), Settings.shared.fileSnapshots {
+                            let r = await FileSnapshots.shared.around(folder: folder, paths: paths) { await WorkspaceTools.run(call) }
+                            text = r.result
+                            activities[activities.count - 1].change = r.change
+                            activities[activities.count - 1].noSnapshot = r.problem
+                        } else {
+                            text = await WorkspaceTools.run(call)
+                        }
                         if call.name == "run_command" {
                             let command = WorkspaceTools.args(call)["command"] as? String ?? ""
                             shots = WorkspaceTools.newImages(since: started, mentioned: command + "\n" + text).compactMap(ImageAttachment.thumbnail)
@@ -914,6 +921,10 @@ final class ChatClient: ObservableObject {
         if let first = notes["promptDate"], !first.isEmpty, (notes["dateNow"] ?? first) != today {
             lines.append(L("(Het is nu \(today).)"))
             notes["dateNow"] = today
+        }
+        // files the user put back: the model still thinks they are as it left them
+        if let restored = notes.removeValue(forKey: "restored") {
+            lines.append(L("(De gebruiker heeft deze bestanden teruggezet zoals ze eerder waren: \(restored). Lees ze opnieuw voordat je ze verandert.)"))
         }
         guard !lines.isEmpty else { return }
         store.update(id) { c in

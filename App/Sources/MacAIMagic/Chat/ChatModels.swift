@@ -29,6 +29,10 @@ struct ToolActivity: Codable, Hashable, Identifiable {
     /// Small copies of the pictures the step made (an emulator screenshot), so the user can watch along.
     var images: [Attachment]? = nil
     var denied: Bool? = nil
+    /// What the step changed in the work folder; it can be put back from the chat (FileSnapshots).
+    var change: FileChange? = nil
+    /// Why the step has no snapshot to put back.
+    var noSnapshot: String? = nil
 }
 
 struct ChatMessage: Codable, Identifiable, Hashable {

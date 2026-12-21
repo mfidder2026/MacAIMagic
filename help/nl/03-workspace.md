@@ -1,7 +1,7 @@
 ---
 title: Werken in een map
 icon: folder.badge.gearshape
-keywords: werkmap map bestanden schrijven lezen uitvoeren commando rechten LSU toestaan vragen weigeren MACAIMAGIC.md geleerd sandbox afscherming sleutels wachtwoorden internet
+keywords: werkmap map bestanden schrijven lezen uitvoeren commando rechten LSU toestaan vragen weigeren MACAIMAGIC.md geleerd sandbox afscherming sleutels wachtwoorden internet terugzetten ongedaan momentopname git
 ---
 Geef het model een map, en het kan daar echt werken: bestanden lezen en schrijven, scripts uitvoeren, logbestanden lezen en net zo lang verbeteren tot het werkt.
 
@@ -25,6 +25,12 @@ Wat het model met **Uitvoeren** start, draait in de sandbox van macOS, ook in de
 - **Openen** met `open` werkt voor documenten, mappen, webadressen en geïnstalleerde apps. Een script of een net gebouwde app start binnen de afscherming.
 
 Daardoor werkt een aantal dingen niet: `git push` met je opgeslagen aanmelding, `brew install`, `npm install -g`, en andere apps besturen met AppleScript. Doe die zelf in Terminal, of zet onder Instellingen → Werkmap **Voer commando's afgeschermd uit** uit. Met **Commando's mogen het internet op** uit bereikt een commando alleen deze Mac.
+
+## Bestanden terugzetten
+Voor en na elke stap die bestanden wijzigt, bewaart de app een momentopname van de werkmap. Onder het antwoord staat wat er veranderde: klik op een bestand voor de regels, en op **Zet alles terug** om de map terug te brengen naar hoe hij was. Klap een stap open om alleen die stap terug te zetten.
+- Alleen de bestanden van die stappen gaan terug; wat je zelf in andere bestanden deed, blijft staan. Heb je een bestand daarna nog veranderd, dan zegt de app dat eerst. Met **Maak ongedaan** draai je het terugzetten weer om.
+- De momentopnamen staan in een opslag van de app, los van je eigen git, en blijven 30 dagen. Uitzetten of verwijderen kan onder Instellingen → Werkmap.
+- Niet bewaard: bestanden boven 50 MB en mappen die een build of installatie opnieuw maakt (`node_modules`, `.build`, `.venv`). Rond een commando is er geen momentopname als de werkmap je hele thuismap is, of meer dan 20.000 bestanden of 1 GB bevat; dat staat dan onder het antwoord.
 
 ## MACAIMAGIC.md: notities en wat het model leert
 - Een gesprek houdt de notities zoals ze waren toen het begon. Zo hoeft het model een lang gesprek niet opnieuw te lezen als er een les bij komt. Een wijziging geldt voor nieuwe gesprekken, en voor een lopend gesprek nadat het is samengevat. Wil je dat het model iets nu meteen weet, zeg het dan in de chat.

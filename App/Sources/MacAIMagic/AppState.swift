@@ -134,6 +134,8 @@ final class AppState: ObservableObject {
         engine.onSplashFailure = { [weak self] why in self?.splashFailed(why) }
         // a newer Splash in this version's catalog: bring an installed one up to it (not under tests: no downloads there)
         if !AppLog.underTests { Task { await SplashRuntime.shared.upgradeIfNeeded() } }
+        // snapshots of the work folders older than 30 days
+        if !AppLog.underTests { Task.detached(priority: .background) { await FileSnapshots.shared.tidy() } }
     }
 
     /// Why Splash did not run the model this time, shown above the chat until it is closed.
