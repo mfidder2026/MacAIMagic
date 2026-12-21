@@ -24,9 +24,10 @@ final class SplashTests: XCTestCase {
     func testTheCatalogNamesSplashAndItsDrafts() throws {
         let c = ModelCatalog.shared
         let engine = try XCTUnwrap(c.engine("splash"))
-        XCTAssertEqual(engine.version, "1.9.0")
+        XCTAssertEqual(engine.version, "1.9.1")
+        XCTAssertEqual(engine.size, 126_209_372)
         XCTAssertEqual(engine.sha256.count, 64)
-        XCTAssertTrue(engine.url.contains("/releases/download/1.9.0/"))
+        XCTAssertTrue(engine.url.contains("/releases/download/1.9.1/"))
         let withSplash = c.models.filter { $0.splash != nil }.map(\.id).sorted()
         XCTAssertEqual(withSplash, ["inkling-2-mini-q4", "qwen3.6-35b-a3b-heretic-q4", "qwen3.6-35b-a3b-q4", "qwen3.8-27b-q8", "qwen3.8-flash-next-q4",
                                      "qwen4-35b-a3b-q4"])
@@ -168,14 +169,14 @@ final class SplashTests: XCTestCase {
         let fm = FileManager.default
         let folder = fm.temporaryDirectory.appendingPathComponent("splash-versions-\(UUID().uuidString)", isDirectory: true)
         defer { try? fm.removeItem(at: folder) }
-        for name in ["1.7.4", "1.9.0", "home", ".unpack", "notes"] {
+        for name in ["1.9.0", "1.9.1", "home", ".unpack", "notes"] {
             try fm.createDirectory(at: folder.appendingPathComponent(name), withIntermediateDirectories: true)
         }
-        for name in ["1.7.4", "1.9.0", "home", ".unpack"] {
+        for name in ["1.9.0", "1.9.1", "home", ".unpack"] {
             try Data("{}".utf8).write(to: folder.appendingPathComponent(name).appendingPathComponent("release.json"))
         }
-        XCTAssertEqual(SplashRuntime.otherVersions(in: folder, keep: "1.9.0").map(\.lastPathComponent), ["1.7.4"])
-        XCTAssertEqual(SplashRuntime.otherVersions(in: folder, keep: "1.7.4").map(\.lastPathComponent), ["1.9.0"])
-        XCTAssertEqual(SplashRuntime.otherVersions(in: folder.appendingPathComponent("missing"), keep: "1.9.0"), [])
+        XCTAssertEqual(SplashRuntime.otherVersions(in: folder, keep: "1.9.1").map(\.lastPathComponent), ["1.9.0"])
+        XCTAssertEqual(SplashRuntime.otherVersions(in: folder, keep: "1.9.0").map(\.lastPathComponent), ["1.9.1"])
+        XCTAssertEqual(SplashRuntime.otherVersions(in: folder.appendingPathComponent("missing"), keep: "1.9.1"), [])
     }
 }

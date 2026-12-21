@@ -2127,3 +2127,22 @@ Not measured: Qwen3.8-27B, Qwen3.8-Flash-Next and Inkling-2-Mini on 1.9.0 agains
 work), Qwen4 with images or in a long agent task, Splash's new options (`--strict-thinking auto`, `--gpu-share`, 4-bit
 KV, more answers at once for the Studio), a Mac with less memory than 128 GB, and the automatic upgrade in a real app
 update (unit-tested: only folders with a `release.json` other than the new version go, `home` stays).
+
+## 51. Splash 1.9.1 (2026-12-21, M4 Max)
+
+The catalog names Splash 1.9.1 (`splash-1.9.1-arm64-macos26.tar.gz`, 126,209,372 bytes). The size and sha256 come from
+the downloaded file itself; the sha256 is the same in the release's `SHA256SUMS` and in GitHub's digest of the asset.
+
+Checked without loading a model:
+- the file unpacks to one folder with a `release.json`, as the app's install expects, and its `device-check` accepts
+  this Mac;
+- `serve --help` of 1.9.0 and 1.9.1 differ only in what was added (`--expert-file-cache`, off by default, and the KV
+  format `q4_gs32_zpf16` for Muse Glimmer): every option the app gives is still there with the same meaning;
+- the arguments the app gives, through 1.9.1's own parser, for the four models with a draft on this Mac, with and
+  without vision;
+- 1.9.1 checks a draft's weights in a new way: the four drafts on this Mac (Heretic, 27B, Flash-Next, Qwen4) pass it;
+- the console lines the app reads for its progress are unchanged.
+
+Not measured, as nothing was loaded: that the models answer on 1.9.1, and what its notes promise (Qwen4 reads faster,
+a changed long message reuses more). To run: `SplashIntegrationTests` and `tools/engine_compare.py` with
+`splash@1.9.0,splash`.
