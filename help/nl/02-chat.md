@@ -26,6 +26,9 @@ Onder **Instellingen → Chat → Geheugen** zet je aan dat het model dingen ont
 | Werkmap | Kies een map waarin het model mag werken. |
 | L S U | De rechten in die map: lezen, schrijven, uitvoeren. |
 
+## Code in kleur
+Code in een antwoord krijgt kleuren, ook terwijl het model nog schrijft: onder meer Swift, Python, JavaScript, C, C#, Rust, SQL, JSON, HTML en shell, en ook 6502-assembler (Kick Assembler, ACME, ca65) en Commodore BASIC. De taal komt uit het label boven het blok; zonder label blijft de code wit. **Kopieer** geeft gewone tekst zonder kleuren.
+
 ## Context en samenvatten
 Bovenin het gesprek laat een meter zien hoeveel van de context het gesprek gebruikt. Bij 80% kort de app eerst lange oude uitvoer van gereedschap in (gelezen bestanden, uitvoer van commando's): het model krijgt daarvan het begin en het eind, de rest van het gesprek blijft woord voor woord. Is dat niet genoeg, dan vat het model het begin samen; de berichten blijven zichtbaar, met een streep waar de samenvatting begint. Je kunt dat ook zelf meteen laten doen.
 

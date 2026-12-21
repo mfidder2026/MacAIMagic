@@ -1037,7 +1037,7 @@ struct MarkdownText: View {
                         .padding(.horizontal, 10).padding(.vertical, 6)
                         Divider()
                         ScrollView(.horizontal) {
-                            Text(code).font(.system(.callout, design: .monospaced)).textSelection(.enabled).padding(10)
+                            CodeText(code: code, language: lang).font(.system(.callout, design: .monospaced)).textSelection(.enabled).padding(10)
                         }
                     }
                     .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))

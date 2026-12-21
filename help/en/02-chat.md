@@ -26,6 +26,9 @@ Under **Settings → Chat → Memory** you let the model remember things across 
 | Work folder | Choose a folder the model may work in. |
 | R W X | The rights in that folder: read, write, execute. |
 
+## Code in colour
+Code in an answer gets colours, also while the model is still writing: Swift, Python, JavaScript, C, C#, Rust, SQL, JSON, HTML, shell and more, and also 6502 assembler (Kick Assembler, ACME, ca65) and Commodore BASIC. The language comes from the label above the block; without a label the code stays white. **Copy** gives plain text without colours.
+
 ## Context and summaries
 A meter at the top of the conversation shows how much of the context it uses. At 80% the app first shortens long old tool output (files read, command output): the model gets its start and end, and the rest of the conversation stays word for word. If that is not enough, the model summarizes the start; the messages stay visible, with a line where the summary begins. You can also have it done right away.
 

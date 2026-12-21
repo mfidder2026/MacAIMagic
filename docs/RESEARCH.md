@@ -2273,3 +2273,19 @@ Checked without the weights: the cutting and the ids, the names and shapes of ev
 own descriptions (`model.mil`), and the settings and the licence window as pictures. **Not run: the model itself.** How it
 sounds in Dutch, how fast it is and what memory it takes is not known here; `SuperVoiceTests.testSpeaks` writes two WAV
 files and the speed once the owner allows the download.
+
+## 57. Code in colour while it is written (2026-12-21)
+
+`Support/CodeColors.swift`, own code, no library: a scanner per line that carries along what is open (a comment, a long
+string). About 40 languages by the label of the block, among them 6502 assembler (Kick Assembler, ACME, ca65, with the
+undocumented instructions) and Commodore BASIC: with a line number the words are found as the C64 finds them, also in
+`FORI=1TO10:PRINTI`. A block without a label stays white: a guess could change while the model writes.
+
+**Nothing moves**, since only colours differ and never the font or weight. Checked: for Swift, 6502 and BASIC, every third
+stage of writing has exactly the size it has without colours. The jitter test of the reading (120 exchanges with code
+blocks, two widths) gives the same scroll positions, heights and number of moves with and without colours.
+
+**Speed**, debug build on the M4 Max: 1,000 lines at once 47 ms, then 1.4 ms for each new piece of text, as only the last
+line is looked at again. After 60,000 characters the rest of a block stays white.
+
+Not tested: a real model writing long code in the app. The chat page for colleagues (web/) has no colours.
