@@ -348,6 +348,9 @@ struct SettingsView: View {
                 DetailToggle(L("Herhaalde tekst sneller schrijven"),
                              detail: L("Neemt het model tekst over die al in het gesprek staat, zoals code die het aanpast of een bestand dat het herschrijft, dan schrijft het die in grote stukken tegelijk: tot vier keer zo snel. Het antwoord blijft hetzelfde. Werkt bij elk model dat helemaal in het geheugen past, met of zonder MTP, en geldt na het herstarten van de engine."),
                              isOn: $settings.ngramMod)
+                DetailToggle(L("Experts rechtstreeks van de SSD lezen (proef)"),
+                             detail: L("Voor een model dat groter is dan het geheugen: wat het van de SSD leest, komt dan niet ook nog in het bestandsgeheugen van macOS. Of het sneller schrijft, is nog niet gemeten; het antwoord blijft hetzelfde. Geldt na het herstarten van de engine."),
+                             isOn: $settings.directExperts)
                 DetailToggle(L("Gesprekken in de engine bewaren"),
                              detail: L("Wat de engine van een gesprek gelezen heeft, gaat naar de SSD als een ander gesprek of een taak het model krijgt, of als de engine stopt. Verder gaan leest het dan niet opnieuw: bij DeepSeek scheelt dat minuten. Hooguit 40 GB, de oudste gaan eerst."),
                              isOn: $settings.keepEngineMemory)

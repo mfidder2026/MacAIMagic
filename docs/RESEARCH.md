@@ -2195,3 +2195,33 @@ per file the object before and after, so the chat can show and put back a step, 
 Not covered: a program that goes on writing after its command ended, folders that builds make again (`node_modules`,
 `.build`, …), empty folders, and changes the Studio's own check makes outside a tool call. Two agents of the Studio in
 one folder at the same time: a change of one can be listed with a step of the other. Not tried with a real model.
+
+## 54. Reading experts past the page cache, and Qwen4 for 32 GB (2026-12-21, M4 Max with 128 GB)
+
+**The switch.** Section 18 expected 12-19% at most on a 32 GB Mac from reading experts straight into the cache.
+[macflash](https://github.com/Miracleofwinds/macflash) (MIT, commit `97f95b4`) does so in its own llama.cpp patch, on a
+newer base with a reader class that `b12828` does not have. Taken over into our thread pool of patch 0002: a second
+descriptor of the model file with `F_NOCACHE` and `F_RDAHEAD` 0, reads aligned to 4,096 bytes into a buffer per thread,
+then a copy into the shared Metal buffer; a read that fails goes through the mapping as before.
+`LLAMA_MOE_CACHE_DIRECT=1`, off by default; the app has a switch under Settings, Engine, off too, which only counts for a
+model that streams. Not taken over: macflash's own cache, its asynchronous guesses and its larger changes to the engine.
+The guessed experts are still read ahead through the page cache, and a direct read uses pages that are there.
+
+Tested without a model (`tools/engine-tests/run.sh 3000`): a 3.1 GB file of random bytes, experts of 1.79 MB in random
+order, 8 at a time, into Metal memory. Every byte checked was right, also at the end of a file that does not end on a page.
+
+| | Run 1 | Run 2 | Of the file in the page cache afterwards |
+|---|---|---|---|
+| as it was | 5.49 GB/s | 5.46 GB/s | 100% |
+| `LLAMA_MOE_CACHE_DIRECT=1` | 5.28 GB/s | 5.65 GB/s | 5% |
+
+So it reads as fast and leaves the page cache alone. **Not measured: a model with it.** This Mac had memory to spare,
+and the gain, if any, is on a Mac that is short of it, with the memory it frees given to the cache. The plan therefore
+stays as it was. To measure: section 18's arms A and C, with the switch off and on.
+
+**Qwen4 UD-IQ4_XS** (unsloth, commit `3260a77`), from its headers: 2.50 GB of dense weights and 18.00 GB of experts, so
+20.51 GB in memory; its other 11.52 GB (per-layer embeddings) stay on the SSD. With the planner's 2.9 GB and 8 GB for
+macOS that is 31.4 GB, under the 34.4 GB of a Mac with 32 GB. The plan keeps it whole, with a context of 81,920 tokens, or
+36,864 with images; the Q4 (24.71 GB) streams there. With a GPU limit of 22.9 GB (assumed for such a Mac), 9 of its 41 expert
+layers go to the processor. So it is in the catalog, as a choice. Not downloaded, loaded or measured: its speed, and
+how much worse than the Q4 it answers, are not known. It has no Splash entry, since Splash was not tried with it.

@@ -252,6 +252,7 @@ final class EngineController: ObservableObject {
             // GPU without pushing the conversation's experts out of the cache
             env["LLAMA_MOE_CACHE_MAX_BATCH"] = "8"
             env["GGML_OP_OFFLOAD_MIN_BATCH"] = "9"
+            if Settings.shared.directExperts { env["LLAMA_MOE_CACHE_DIRECT"] = "1" }
         }
         p.environment = env
 

@@ -30,6 +30,28 @@ final class Qwen4Tests: XCTestCase {
         for gb: UInt64 in [16, 24, 32] { XCTAssertEqual(MemoryPlanner.fit(model, physical: mac(gb)), .streams, "\(gb) GB") }
     }
 
+    /// The smaller IQ4_XS is there because it fits whole on 32 GB, the Q4 does not. The sizes are those in its headers.
+    func testTheSmallerOneFitsWholeOn32GB() throws {
+        let c = ModelCatalog.shared
+        let model = try XCTUnwrap(c.model("qwen4-35b-a3b-iq4xs"))
+        XCTAssertEqual(c.vision(for: model)?.local, "qwen4-vision.gguf")
+        XCTAssertTrue(model.hasMTP)
+        XCTAssertNil(model.splash)
+        for gb: UInt64 in [32, 48, 128] { XCTAssertEqual(MemoryPlanner.fit(model, physical: mac(gb)), .fits, "\(gb) GB") }
+        XCTAssertEqual(MemoryPlanner.fit(model, physical: mac(24)), .streams)
+        for gb: UInt64 in [8, 16, 24, 32, 48, 128] { XCTAssertNotEqual(SystemCheck.recommended(c.models, physical: mac(gb))?.id, model.id) }
+
+        var index = GGUFIndex()
+        index.metadata["general.architecture"] = "qwen4exp"
+        index.tensors = [.init(name: "token_embd.weight", bytes: 2_503_323_136)] + (0..<41).map { .init(name: "blk.\($0).ffn_up_exps.weight", bytes: 18_001_952_768 / 41) }
+        let system = SystemInfo(chip: "test", physicalMemory: mac(32), performanceCores: 8, gpuWorkingSet: 22_900_000_000, wiredLimitMB: 0, freeDisk: 1 << 40)
+        let room = try XCTUnwrap(MemoryPlanner.contextRoom(index: index, system: system, vision: true))
+        XCTAssertGreaterThanOrEqual(room, 32_768, "with images there is room for a useful context")
+        let plan = MemoryPlanner.plan(index: index, system: system, contextSize: room, vision: true)
+        XCTAssertEqual(plan.expertCache, 0)
+        XCTAssertTrue(plan.fitsInMemory)
+    }
+
     /// Its MTP layer is inside the model: it drafts without a second file.
     @MainActor func testItsOwnMTPLayerDraftsWithoutASecondFile() throws {
         let model = try XCTUnwrap(ModelCatalog.shared.model("qwen4-35b-a3b-q4"))

@@ -43,3 +43,5 @@ Under the MIT License (the text above, with these copyright lines):
 - Snapshots of the work folder (`App/Sources/MacAIMagic/Chat/FileSnapshots.swift`) follow the idea of
   `ShellSnapshotStore.swift` of [grux](https://github.com/dotcomjack/grux), Copyright (c) 2026 DotcomJack: a git store
   apart from the project, with the project as its work tree.
+- Reading experts past the page cache (`patches/0002-fast-expert-streaming.patch`, `LLAMA_MOE_CACHE_DIRECT`) follows the
+  expert reader of [macflash](https://github.com/Miracleofwinds/macflash), Copyright (c) 2026 MacFlash Contributors.

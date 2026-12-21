@@ -21,6 +21,17 @@ if [ "$(git rev-parse HEAD)" != "$COMMIT" ]; then
   git fetch -q --depth 1 origin "$COMMIT" || git fetch --depth 200 origin master || true
   git checkout -q "$COMMIT"
 fi
+# a patch that changed since the last build neither comes off nor goes on: start again from the clean commit. What was in
+# the folder is kept beside it, in case it held work of your own.
+for p in "$ROOT"/patches/*.patch; do
+  if ! git apply --reverse --check "$p" 2>/dev/null && ! git apply --check "$p" 2>/dev/null; then
+    OLD="$ROOT/third_party/llama.cpp-$(date +%Y%m%d-%H%M%S).diff"
+    git diff > "$OLD"
+    git reset -q --hard
+    echo "patches gewijzigd: opnieuw vanaf ${COMMIT:0:7} (de oude staat: $OLD)"
+    break
+  fi
+done
 # apply each patch once (idempotent)
 for p in "$ROOT"/patches/*.patch; do
   if git apply --reverse --check "$p" 2>/dev/null; then

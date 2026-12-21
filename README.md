@@ -25,6 +25,7 @@ from Claude Code).
 | **DeepSeek-V4.1-Flash Q4**: 4 bit, close to the original FP4 experts | 460 GB | ~95 GB of experts cached on the GPU, the rest read from the SSD | **7–8.5 tok/s** | ~65–95 tok/s |
 | **Qwen3.8-27B Q8**: 27B, all weights active, 8 bit, close to the original, MTP; a choice for programming³ | 31 GB | fits (29 GB) | **8–11 tok/s, 16–24 with MTP** (75 changing code) | – |
 | **Qwen4-35B-A3B Q4**: 35B MoE, 3B active, 4 bit, an MTP layer of its own, reads images; new, a choice, not the recommendation⁴ | 36 GB | fits from 48 GB (25 GB) | **65 tok/s with MTP**, 73 without (279 changing code)⁴ | ~1,090 tok/s⁴ |
+| **Qwen4-35B-A3B IQ4_XS**: the same model, 4 bit but smaller, for a Mac with 32 GB; not measured yet⁷ | 32 GB | fits from 32 GB (21 GB) | – | – |
 | **Qwen3-Coder-Next Q4**: 80B MoE, 3B active, 4 bit, made for programming with tools, does not think; a choice, not the recommendation⁵ | 48 GB | fits (48 GB) | **83-84 tok/s**⁵ | – |
 | **Qwen3.6-35B-A3B Q4**: 35B MoE, 3B active, 4 bit, MTP; the model for a Mac with 32 GB | 23 GB | fits (23 GB) | **64–72 tok/s, 73–97 with MTP** (307 changing code) | ~180 tok/s (short prompt) |
 | **Qwen3.6-35B-A3B Heretic Q4**: the same model without refusals ([Heretic](https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved-GGUF)), 4 bit, MTP | 22 GB | fits (22 GB) | **79–108 tok/s with MTP** (299 changing code)¹ | ~1,180 tok/s¹ |
@@ -46,6 +47,8 @@ Commodore 64 code it kept writing another assembler's syntax; it is in the catal
 ⁶ Measured on the M4 Max with the app's own benchmark (docs/RESEARCH.md section 43), not on the M3 Max of the 1017 row
 above, so the two rows cannot be compared. With macOS's default GPU memory limit the app keeps 3 of its 40 expert layers
 on the processor. Its Engram tables (111 GB) stay on the SSD, as with 1017.
+⁷ That it fits is computed from the file's own headers with the app's memory plan (docs/RESEARCH.md section 54); it has not
+been loaded or measured on any Mac yet.
 
 Measured on a MacBook Pro **M3 Max, 128 GB**, macOS 27, with 64K context, vision on, and the default macOS GPU memory
 limit. *Writing* is decode speed. *Prompt reading* is prefill speed on a 2,500-token prompt. The MTP ranges go from
@@ -555,7 +558,9 @@ through page faults on one thread, at 0.8 GB/s. The patch:
 - guesses the experts of the next layer by applying its router to the input of the current one, and reads the two best
   guesses that are not cached while the GPU computes (half of the misses are read ahead this way);
 - saves which experts are in the cache when the engine stops, and loads them back at the next start, so the first answer
-  is as fast as the later ones.
+  is as fast as the later ones;
+- can read the experts past macOS's page cache (`LLAMA_MOE_CACHE_DIRECT=1`, a switch under Settings → Engine that is off;
+  after [macflash](https://github.com/Miracleofwinds/macflash)). `tools/engine-tests/run.sh` tests it without a model.
 
 [`patches/0003-qwen4.patch`](patches/0003-qwen4.patch) (from WinAIMagic) is the engine part of upstream `74e7f4465`
 ("model: qwen4"), which `b12828` does not have: Qwen4's pre-tokenizer (without it the engine stops on "qwen4"), its compact

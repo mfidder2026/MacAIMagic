@@ -1420,5 +1420,8 @@
  "Daarna nog veranderd, dat gaat ook terug: %@.": "Danach noch geändert, das wird auch zurückgesetzt: %@.",
  "Je kunt dit daarna weer ongedaan maken.": "Du kannst das danach wieder rückgängig machen.",
  "Niet teruggezet: %@": "Nicht zurückgesetzt: %@",
- "Zet deze stap terug": "Diesen Schritt zurücksetzen"
+ "Zet deze stap terug": "Diesen Schritt zurücksetzen",
+ "Experts rechtstreeks van de SSD lezen (proef)": "Experten direkt von der SSD lesen (Versuch)",
+ "Voor een model dat groter is dan het geheugen: wat het van de SSD leest, komt dan niet ook nog in het bestandsgeheugen van macOS. Of het sneller schrijft, is nog niet gemeten; het antwoord blijft hetzelfde. Geldt na het herstarten van de engine.": "Für ein Modell, das größer als der Speicher ist: Was es von der SSD liest, landet dann nicht zusätzlich im Dateicache von macOS. Ob es schneller schreibt, ist noch nicht gemessen; die Antwort bleibt gleich. Gilt nach einem Neustart der Engine.",
+ "35B MoE · 3B actief · 4 bit, kleiner · 21 GB in het geheugen · past ook helemaal op een Mac met 32 GB · kijkt ook naar afbeeldingen": "35B MoE · 3B aktiv · 4 Bit, kleiner · 21 GB im Speicher · passt auch ganz auf einen Mac mit 32 GB · liest auch Bilder"
 }
