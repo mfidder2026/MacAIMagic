@@ -91,6 +91,8 @@ struct Sidebar: View {
     @State private var hovered: Conversation.ID?
     /// The conversation the user asked to delete, waiting for the yes.
     @State private var deleting: Conversation?
+    /// What the user searches for in all conversations; the hits stand in place of the list.
+    @State private var searching = ""
 
     /// Room for the window's close, minimize and zoom buttons. The sidebar reaches the top of the window, and macOS does
     /// not always keep a list clear of them, so the name stands outside the list at a fixed place.
@@ -119,7 +121,8 @@ struct Sidebar: View {
             .padding(.top, Self.windowButtonsHeight)
             .padding(.horizontal, 18)
             .padding(.bottom, 6)
-            list
+            SearchField(text: $searching).padding(.horizontal, 14).padding(.bottom, 6)
+            if searching.trimmingCharacters(in: .whitespaces).isEmpty { list } else { SearchResults(typed: searching, pane: $pane) }
         }
         .ignoresSafeArea(.container, edges: .top)
     }

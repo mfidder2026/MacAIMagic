@@ -101,6 +101,13 @@ class Handler(BaseHTTPRequestHandler):
             out.append(chunk({"tool_calls": [{"index": 0, "id": f"call_b{builds}", "type": "function",
                                               "function": {"name": "run_command", "arguments": json.dumps({"command": cmd})}}]}))
             out.append(chunk({}, "tool_calls"))
+        elif "ONTHOUD" in text and (not after_tool or ("WEBLEES" in text and msgs[-1].get("tool_call_id") == "call_w")):
+            # remember, after reading a page first with WEBLEES (nothing listens on port 1)
+            web = "WEBLEES" in text and not after_tool
+            name, args = ("fetch_url", {"url": "http://127.0.0.1:1/"}) if web else ("remember", {"text": "De gebruiker programmeert graag in assembler."})
+            out.append(chunk({"tool_calls": [{"index": 0, "id": "call_w" if web else "call_r", "type": "function",
+                                              "function": {"name": name, "arguments": json.dumps(args)}}]}))
+            out.append(chunk({}, "tool_calls"))
         elif "HERSCHRIJF" in text and builds < 3:
             # a model that writes the same program in full again and again, and never runs it (UntestedRewrites)
             args = json.dumps({"path": "intro.asm", "content": "versie %d" % builds})

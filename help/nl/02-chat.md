@@ -1,7 +1,7 @@
 ---
 title: Chatten
 icon: bubble.left.and.bubble.right
-keywords: gesprek vraag denken nadenken temperatuur systeemprompt context samenvatting ga door afbeelding plakken kopiëren stop schermafdruk screenshot meekijken fout foutmelding herhaald vastlopen
+keywords: gesprek vraag denken nadenken temperatuur systeemprompt context samenvatting ga door afbeelding plakken kopiëren stop schermafdruk screenshot meekijken geheugen onthouden zoeken fout foutmelding herhaald vastlopen
 ---
 ## Een vraag stellen
 Typ je vraag onderin en druk op **↩** of **⌘↩**. Met **⌥↩** begin je een nieuwe regel. Het antwoord verschijnt terwijl het model schrijft; **Stop** breekt het af.
@@ -9,6 +9,13 @@ Typ je vraag onderin en druk op **↩** of **⌘↩**. Met **⌥↩** begin je e
 ## Gesprekken beheren
 - **Nieuw gesprek**: **Nieuw gesprek** bovenaan de gesprekken in de zijbalk, het potlood rechtsboven, of ⌘N. Er is geen maximum; de lijst scrolt.
 - **Verwijderen**: beweeg over een gesprek en klik op de prullenbak, of selecteer het en druk op Delete (ook met een rechtermuisklik). De app vraagt eerst of je het zeker weet. Een gesprek dat bezig is, stop je eerst.
+- **Zoeken**: typ in **Zoek in alle gesprekken** bovenin de zijbalk (⇧⌘F). De app zoekt in titels, vragen en antwoorden, ook op een half laatste woord; accenten en hoofdletters maken niet uit. Een klik opent het gesprek bij dat bericht. Gereedschapsuitvoer en gedachten doen niet mee. De zoekindex staat alleen op deze Mac, en een verwijderd gesprek gaat er meteen uit.
+
+## Geheugen
+Onder **Instellingen → Chat → Geheugen** zet je aan dat het model dingen onthoudt over gesprekken heen; het staat uit tot je dat doet. Zeg bijvoorbeeld *onthoud dat ik KickAssembler gebruik*. Elke herinnering is een leesbaar Markdown-bestand, dat je in de Finder kunt aanpassen of weggooien.
+- Een nieuw gesprek krijgt de herinneringen mee. Een gesprek dat al loopt verandert niet, ook niet als je het geheugen aan- of uitzet.
+- In een beurt die het web kon lezen (web, browser, mail, connectors, en commando's als die het internet op mogen) onthoudt het model niets. Gebeurde dat eerder in het gesprek, of las het een bestand, dan vraagt de app eerst of de zin bewaard mag worden.
+- Niet in gedeelde chats, Telegram, taken en de Studio. Wat op een wachtwoord of sleutel lijkt, wordt geweigerd.
 
 ## Knoppen onder het invoerveld
 | Knop | Wat het doet |

@@ -6,6 +6,7 @@ keywords: sneltoets toetsenbord shortcut
 | Toets | Wat |
 |---|---|
 | ⌘N | Nieuw gesprek |
+| ⇧⌘F | Zoeken in alle gesprekken |
 | ↩ of ⌘↩ | Bericht versturen |
 | ⌥↩ | Nieuwe regel in je bericht |
 | ⌘V | Plakken, ook afbeeldingen en schermafbeeldingen |

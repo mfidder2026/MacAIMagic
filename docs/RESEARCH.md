@@ -2225,3 +2225,27 @@ macOS that is 31.4 GB, under the 34.4 GB of a Mac with 32 GB. The plan keeps it 
 36,864 with images; the Q4 (24.71 GB) streams there. With a GPU limit of 22.9 GB (assumed for such a Mac), 9 of its 41 expert
 layers go to the processor. So it is in the catalog, as a choice. Not downloaded, loaded or measured: its speed, and
 how much worse than the Q4 it answers, are not known. It has no Splash entry, since Splash was not tried with it.
+
+## 55. Searching all conversations, and a memory in Markdown files (2026-12-21)
+
+**Search.** `conversations.search.sqlite` beside conversations.json: SQLite FTS5 (part of macOS), `unicode61` without
+accents, questions, answers and titles only. It is brought up to date when the user searches, not while a model writes; a
+deleted conversation goes at once, and its words are gone from the file too (`secure-delete`, tested). Measured in a debug
+build with 12,000 made-up messages of 120 words: 0.30 s for the first index, then 4 ms for the check and a search together.
+A click goes to the message; seen in a real ChatView with 160 messages, for hits at the start, in the middle and at the end.
+
+**Memory.** Off by default. One Markdown file per memory in Application Support/MacAIMagic/Geheugen, written only by the
+tool `remember`; a replaced one moves to the folder Oud. agent-memory distils whole sessions by itself; that is not taken
+over: it would cost a local model a long extra answer each time, and it would read the web's words along with the user's.
+
+- **The start of a running prompt.** The section in the system prompt and the tool's definition are frozen per
+  conversation, as the notes are (`Conversation.notes`). A conversation that began without them never gets them, one that
+  began with them keeps them, and with the memory off a new prompt is byte for byte what it was. Tested on
+  `requestMessages` and `currentTools`; after a summary the prompt is read anew, so the memory may change there.
+- **The web.** The rule is a list of tools known to stay on this Mac; everything else counts as the web, also
+  `run_command` unless commands are cut off from the internet, since a script can fetch a page. Such a turn remembers
+  nothing. A page read in an earlier turn is still in the context and could ask for something later, so from then on the
+  user sees each sentence first; the same after reading a file.
+- Not for shared chats, Telegram, tasks, the heartbeat and Studio agents.
+
+Tested with a stand-in for the engine. Not tested: whether real models call `remember` at the right moments.

@@ -45,3 +45,6 @@ Under the MIT License (the text above, with these copyright lines):
   apart from the project, with the project as its work tree.
 - Reading experts past the page cache (`patches/0002-fast-expert-streaming.patch`, `LLAMA_MOE_CACHE_DIRECT`) follows the
   expert reader of [macflash](https://github.com/Miracleofwinds/macflash), Copyright (c) 2026 MacFlash Contributors.
+- The memory (`App/Sources/MacAIMagic/Chat/Memory.swift`) and the search index (`ConversationSearch.swift`) follow the
+  design of [agent-memory](https://github.com/tigerless-labs/agent-memory), Copyright (c) 2026 Tigerless Labs: readable
+  Markdown files as the only truth, and an SQLite FTS5 index that can be thrown away. No code was copied.

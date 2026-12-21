@@ -6,6 +6,10 @@ import AppKit
 final class AppNavigator: ObservableObject {
     static let shared = AppNavigator()
     @Published var pane: Pane?
+    /// A message to show in its conversation: a hit of the search in the sidebar.
+    @Published var message: (conversation: Conversation.ID, message: ChatMessage.ID)?
+    /// Counts up when the search field should take the cursor (⇧⌘F).
+    @Published var searchRequest = 0
 }
 
 /// The menu bar item while tasks or a heartbeat run in the background: what is going on, and the way back in.

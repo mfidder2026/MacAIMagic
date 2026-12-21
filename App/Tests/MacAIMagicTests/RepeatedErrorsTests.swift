@@ -103,6 +103,30 @@ final class RepeatedErrorsChatTests: XCTestCase {
         try? FileManager.default.removeItem(at: dir)
     }
 
+    /// The memory in a whole conversation: a sentence goes in a file, but not in a turn that read the web, and after
+    /// such a turn the user is asked first.
+    func testRemembering() async throws {
+        let saved = (Settings.shared.memory, Settings.shared.learnFromChats, Settings.shared.webSearch)
+        (Settings.shared.memory, Settings.shared.learnFromChats, Settings.shared.webSearch) = (true, false, true)
+        Memory.testFolder = dir.appendingPathComponent("geheugen")
+        defer { (Settings.shared.memory, Settings.shared.learnFromChats, Settings.shared.webSearch) = saved }
+        let store = ConversationStore(file: dir.appendingPathComponent("gesprekken.json"))
+        let a = Conversation()
+        store.conversations = [a]
+        let chat = ChatClient(), url = URL(string: "http://127.0.0.1:\(port)")!
+        chat.send(text: "WEBLEES ONTHOUD", attachments: [], in: a.id, store: store, baseURL: url)
+        try await waitUntil(30) { !chat.isBusy(a.id) }
+        XCTAssertEqual(Memory.all(), [], "this turn read the web")
+        XCTAssertEqual(store.conversations[0].messages.flatMap(\.activities).last?.denied, true)
+        chat.send(text: "ONTHOUD", attachments: [], in: a.id, store: store, baseURL: url)
+        try await waitUntil(30) { chat.approvals[a.id] != nil }
+        XCTAssertEqual(Memory.all(), [], "asked first: an earlier turn read the web")
+        chat.answer(try XCTUnwrap(chat.approvals[a.id]), allow: true)
+        try await waitUntil(30) { !chat.isBusy(a.id) }
+        XCTAssertEqual(Memory.all().map(\.text), ["De gebruiker programmeert graag in assembler."])
+        XCTAssertFalse(try XCTUnwrap(store.conversations[0].notes?["memory"]).contains("assembler"), "this conversation keeps its start")
+    }
+
     func testTheThirdSameErrorTellsTheModel() async throws {
         let saved = (Settings.shared.workspaceTools, Settings.shared.learnFromChats, Settings.shared.rightRun)
         Settings.shared.workspaceTools = true

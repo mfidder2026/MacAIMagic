@@ -500,6 +500,7 @@ final class ChatClient: ObservableObject {
                 let isStudio = StudioTools.names.contains(call.name)
                     && (Self.runStudio?.isLead == true || (Self.runStudio != nil && StudioTools.agentNames.contains(call.name)))
                 let isApp = AppTools.names.contains(call.name)
+                let isMemory = call.name == Memory.toolName
                 let isLoadConnector = call.name == MCPManager.loadTool
                 let connectorTool = MCPManager.shared.route(call.name)
                 // the browser is there for a web conversation even when the owner has it off for himself
@@ -509,6 +510,7 @@ final class ChatClient: ObservableObject {
                     : isSkill ? Skills.label(for: call)
                     : isSteps ? WorkSteps.label(WorkSteps.parse(WorkspaceTools.args(call)))
                     : isApp ? AppTools.label(for: call)
+                    : isMemory ? L("Onthouden: \(Memory.clean(WorkspaceTools.args(call)["text"] as? String ?? ""))")
                     : isSchedule ? L("Taak plannen: \(WorkspaceTools.args(call)["title"] as? String ?? "")")
                     : isLoadConnector ? L("Connector laden: \(WorkspaceTools.args(call)["name"] as? String ?? "")")
                     : connectorTool != nil ? MCPManager.shared.label(for: call) : WebTools.label(for: call)
@@ -588,6 +590,10 @@ final class ChatClient: ObservableObject {
                     if out.denied { activities[activities.count - 1].denied = true }
                 } else if isApp {
                     let out = await runApp(call, in: id, store: store)
+                    text = out.text
+                    if out.denied { activities[activities.count - 1].denied = true }
+                } else if isMemory {
+                    let out = await remember(call, in: id, store: store)
                     text = out.text
                     if out.denied { activities[activities.count - 1].denied = true }
                 } else if isSchedule {
@@ -1230,6 +1236,7 @@ final class ChatClient: ObservableObject {
             tools.append(StudioTools.lessonDefinition)
             if run.imageModel != nil { tools.append(StudioTools.drawDefinition) }
         }
+        if memorySection != nil { tools.append(Memory.definition) }
         // connectors: only when one is switched on, and then the tools of those this conversation loaded
         let mcp = MCPManager.shared
         if !mcp.enabled.isEmpty {
@@ -1237,6 +1244,44 @@ final class ChatClient: ObservableObject {
             tools += mcp.definitions(loaded: loadedConnectors)
         }
         return tools
+    }
+
+    /// The memory as this conversation got it at its start: nothing for one that began while it was off, whatever the
+    /// setting is now, so the start of a prompt the engine has read never changes. After a summary it is read anew.
+    private var memorySection: String? {
+        guard !Self.runWeb, Self.runStudio == nil, let id = Self.runConversation,
+              let c = runStore?.conversations.first(where: { $0.id == id }), Memory.belongs(to: c) else { return nil }
+        if c.notes?["memory"] == nil {
+            let began = c.notes?["promptDate"] != nil || (c.summary == nil && c.messages.contains { $0.role == .assistant && !($0.text.isEmpty && $0.toolCalls.isEmpty) })
+            if began || !Settings.shared.memory { return nil }
+        }
+        return frozenNotes("memory", read: { Memory.promptSection(Memory.all()) })
+    }
+
+    /// remember: only in the user's own conversations, never in a turn that may have read the web.
+    private func remember(_ call: ToolCall, in id: Conversation.ID, store: ConversationStore) async -> (text: String, denied: Bool) {
+        guard let c = store.conversations.first(where: { $0.id == id }), Memory.belongs(to: c) else {
+            return ("Nothing is remembered in this kind of conversation.", true)
+        }
+        guard Settings.shared.memory else { return ("The user has switched the memory off. Nothing was remembered; go on without it.", true) }
+        let a = WorkspaceTools.args(call)
+        let text = Memory.clean(a["text"] as? String ?? "")
+        guard text.count > 3 else { return ("Error: give text, one sentence to remember.", false) }
+        guard !Memory.looksSecret(text) else { return ("This looks like a password or a key; those are never remembered. Tell the user.", true) }
+        let s = Settings.shared
+        switch Memory.rule(c, commandsOffline: s.sandboxCommands && !s.sandboxNetwork) {
+        case .refuse:
+            return ("Nothing was remembered: this turn used something that can read the web. Tell the user they can ask it again in a new message.", true)
+        case .ask:
+            var approval = Approval(conversation: id, call: call, title: L("Onthouden voor latere gesprekken"), detail: text)
+            approval.everyTime = true
+            guard await ask(approval) else { return ("The user did not want this remembered.", true) }
+        case .allow: break
+        }
+        do {
+            let item = try Memory.add(text, replaces: a["replaces"] as? String, conversation: c.displayTitle)
+            return ("Remembered as [\(item.name)]. It goes along with new conversations.", false)
+        } catch { return ("Error: \(error.localizedDescription)", false) }
     }
 
     /// The step list is there when the model can do work of several steps: in a folder, on the system, with connectors.
@@ -1251,6 +1296,7 @@ final class ChatClient: ObservableObject {
         let df = DateFormatter()
         df.locale = Locale(identifier: AppLanguage.current.rawValue)
         df.dateStyle = .full
+        let memory = memorySection   // before the date below: that is how it knows a conversation that already began
         let today = frozenNotes("promptDate", read: { df.string(from: Date()) }) ?? df.string(from: Date())
         var system = L("Je bent \(Self.runEngine?.model.name ?? modelName), lokaal draaiend op de Mac van de gebruiker via MacAIMagic. Vandaag is het \(today).")
         if s.webSearch {
@@ -1295,6 +1341,7 @@ final class ChatClient: ObservableObject {
             if !connectors.isEmpty { system += "\n\n" + connectors }
         }
         if !s.systemPrompt.isEmpty { system += "\n\n" + s.systemPrompt }
+        if let memory { system += "\n\n" + memory }
         if let studio = Self.runStudio { system += "\n\n" + studio.promptSection }
         if let summary {
             system += "\n\n" + L("Samenvatting van het begin van dit gesprek (die berichten zijn weggelaten om ruimte te maken in je context):") + "\n" + summary

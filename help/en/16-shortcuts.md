@@ -6,6 +6,7 @@ keywords: shortcut keyboard keys
 | Key | What |
 |---|---|
 | ⌘N | New conversation |
+| ⇧⌘F | Search all conversations |
 | ↩ or ⌘↩ | Send the message |
 | ⌥↩ | New line in your message |
 | ⌘V | Paste, also images and screenshots |

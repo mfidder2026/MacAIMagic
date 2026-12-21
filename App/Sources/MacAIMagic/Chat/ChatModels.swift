@@ -156,9 +156,12 @@ final class ConversationStore: ObservableObject {
 
     /// Where the conversations are kept; the tests use a file of their own, so they never touch the user's.
     let file: URL
+    /// The index for searching them, beside that file.
+    let search: ConversationSearch
 
     init(file: URL = Paths.conversationsFile) {
         self.file = file
+        search = ConversationSearch(file: file.deletingPathExtension().appendingPathExtension("search.sqlite"))
         if let data = try? Data(contentsOf: file) {
             if let list = try? JSONDecoder().decode([Conversation].self, from: data) {
                 conversations = list.sorted { $0.updated > $1.updated }
@@ -198,6 +201,7 @@ final class ConversationStore: ObservableObject {
     func delete(_ id: Conversation.ID) {
         conversations.removeAll { $0.id == id }
         SlotKeeper.forgetAll(id)
+        Task { [search] in await search.remove(id) }
         if conversations.isEmpty { conversations = [Conversation()] }
         startInLastFolder()
         if selection == id { selection = conversations.first?.id }

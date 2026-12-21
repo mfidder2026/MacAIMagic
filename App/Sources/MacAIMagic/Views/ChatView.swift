@@ -12,6 +12,8 @@ struct ChatView: View {
     // its log, and this view would draw the whole conversation anew each time (see MetricBanners). The banners that
     // need them watch them themselves.
     @State private var draft = ""
+    /// The row of a search hit, while the chat goes there.
+    @State private var searchTarget: UUID?
 
     private var conversation: Conversation? { store.conversations.first { $0.id == conversationID } }
 
@@ -78,10 +80,12 @@ struct ChatView: View {
                         guard scrollToEnd else { return }
                         for wait in [350, 450] {
                             try? await Task.sleep(for: .milliseconds(wait))
-                            if Task.isCancelled { return }
+                            // a hit of the search: its message, not the end (below)
+                            if Task.isCancelled || searchTarget != nil { return }
                             proxy.scrollTo("bottom", anchor: .bottom)
                         }
                     }
+                    .modifier(GoToHit(proxy: proxy, conversation: c, row: $searchTarget))
                 }
             } else {
                 EmptyChat(draft: $draft)
@@ -315,6 +319,31 @@ private struct OpenAtEnd: ViewModifier {
         } else {
             content.defaultScrollAnchor(.bottom)
         }
+    }
+}
+
+/// Goes to the message that was clicked in the search results.
+private struct GoToHit: ViewModifier {
+    let proxy: ScrollViewProxy
+    let conversation: Conversation
+    @Binding var row: UUID?
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(AppNavigator.shared.$message) { m in
+                row = m?.conversation == conversation.id ? ChatItem.row(of: m?.message, in: conversation.messages) : nil
+            }
+            // the lazy stack aims with guessed heights: again when they are known, as at the end
+            .task(id: row) {
+                guard let target = row else { return }
+                for wait in [100, 350, 450] {
+                    try? await Task.sleep(for: .milliseconds(wait))
+                    if Task.isCancelled { return }
+                    proxy.scrollTo(target, anchor: .top)
+                }
+                row = nil
+                AppNavigator.shared.message = nil
+            }
     }
 }
 
@@ -586,6 +615,12 @@ enum ChatItem: Identifiable {
         case .question(let m): return m.id == id
         case .answer(let rounds): return rounds.contains { $0.id == id }
         }
+    }
+
+    /// The row a message is shown in; nil when it is not in this chat (or it is the title that was found).
+    static func row(of message: UUID?, in messages: [ChatMessage]) -> UUID? {
+        guard let message else { return nil }
+        return group(messages.filter { !$0.isHidden }).first { $0.contains(message) }?.id
     }
 
     /// Visible messages in order: each question of the user starts a new row, everything after it is the answer.

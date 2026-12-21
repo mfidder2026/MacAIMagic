@@ -41,6 +41,7 @@ struct MacAIMagicApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button(L("Nieuw gesprek")) { app.store.newConversation() }.keyboardShortcut("n")
+                Button(L("Zoek in alle gesprekken")) { AppNavigator.shared.searchRequest += 1 }.keyboardShortcut("f", modifiers: [.command, .shift])
             }
             CommandGroup(replacing: .help) {
                 Button(L("MacAIMagic-hulp")) { HelpCenter.shared.open("start") }.keyboardShortcut("?", modifiers: .command)

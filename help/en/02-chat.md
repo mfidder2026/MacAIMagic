@@ -1,7 +1,7 @@
 ---
 title: Chatting
 icon: bubble.left.and.bubble.right
-keywords: conversation question think thinking temperature system prompt context summary go on image paste copy stop screenshot watch along error repeated stuck
+keywords: conversation question think thinking temperature system prompt context summary go on image paste copy stop screenshot watch along memory remember search error repeated stuck
 ---
 ## Asking a question
 Type your question at the bottom and press **↩** or **⌘↩**. **⌥↩** starts a new line. The answer appears while the model writes; **Stop** ends it.
@@ -9,6 +9,13 @@ Type your question at the bottom and press **↩** or **⌘↩**. **⌥↩** sta
 ## Managing conversations
 - **New conversation**: **New conversation** at the top of the conversations in the sidebar, the pencil at the top right, or ⌘N. There is no maximum; the list scrolls.
 - **Delete**: move over a conversation and click the trash can, or select it and press Delete (also with a right-click). The app asks first. Stop a conversation that is busy first.
+- **Search**: type in **Search all conversations** at the top of the sidebar (⇧⌘F). The app searches titles, questions and answers, also for a half-typed last word; accents and capitals do not matter. A click opens the conversation at that message. Tool output and thoughts are left out. The index is only on this Mac, and a deleted conversation leaves it at once.
+
+## Memory
+Under **Settings → Chat → Memory** you let the model remember things across conversations; it is off until you do. Say for example *remember that I use KickAssembler*. Each memory is a readable Markdown file that you can edit or throw away in the Finder.
+- A new conversation gets the memories. One already under way does not change, not even when you switch the memory on or off.
+- In a turn that could read the web (web, browser, mail, connectors, and commands when they may use the internet) the model remembers nothing. If that happened earlier in the conversation, or it read a file, the app first asks whether the sentence may be kept.
+- Not in shared chats, Telegram, tasks and the Studio. What looks like a password or a key is refused.
 
 ## Buttons below the input field
 | Button | What it does |

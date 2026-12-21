@@ -241,6 +241,7 @@ struct SettingsView: View {
             } header: {
                 Text(L("Systeemprompt"))
             }
+            MemorySection()
             Section(L("Web zoeken")) {
                 SecureField(L("Brave Search API-sleutel (optioneel)"), text: $settings.braveKey)
                 Label(settings.braveKey.isEmpty ? L("Zonder sleutel zoekt MacAIMagic via DuckDuckGo.") : L("Zoekt via Brave Search."),
