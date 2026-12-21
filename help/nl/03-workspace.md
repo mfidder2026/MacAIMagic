@@ -1,7 +1,7 @@
 ---
 title: Werken in een map
 icon: folder.badge.gearshape
-keywords: werkmap map bestanden schrijven lezen uitvoeren commando rechten LSU toestaan vragen weigeren MACAIMAGIC.md geleerd
+keywords: werkmap map bestanden schrijven lezen uitvoeren commando rechten LSU toestaan vragen weigeren MACAIMAGIC.md geleerd sandbox afscherming sleutels wachtwoorden internet
 ---
 Geef het model een map, en het kan daar echt werken: bestanden lezen en schrijven, scripts uitvoeren, logbestanden lezen en net zo lang verbeteren tot het werkt.
 
@@ -17,6 +17,14 @@ Naast de werkmapknop staan drie letters. Per soort actie kies je **Toestaan**, *
 Bij "eerst vragen" verschijnt een kaart met precies wat het model wil doen. Kies **Toestaan**, **Weigeren** of **Altijd in dit gesprek**.
 
 > Het model kan alleen binnen de werkmap schrijven. Een snelkoppeling naar buiten de map werkt niet.
+
+## Commando's zijn afgeschermd
+Wat het model met **Uitvoeren** start, draait in de sandbox van macOS, ook in de Studio:
+- **Schrijven** kan alleen in de werkmap, tijdelijke mappen en buildcaches (Swift, npm, pip, Xcode).
+- **Niet te lezen** zijn je sleutels (.ssh, de sleutelhanger), wachtwoorden en aanmeldingen van programma's, browserprofielen, mail en berichten.
+- **Openen** met `open` werkt voor documenten, mappen, webadressen en geïnstalleerde apps. Een script of een net gebouwde app start binnen de afscherming.
+
+Daardoor werkt een aantal dingen niet: `git push` met je opgeslagen aanmelding, `brew install`, `npm install -g`, en andere apps besturen met AppleScript. Doe die zelf in Terminal, of zet onder Instellingen → Werkmap **Voer commando's afgeschermd uit** uit. Met **Commando's mogen het internet op** uit bereikt een commando alleen deze Mac.
 
 ## MACAIMAGIC.md: notities en wat het model leert
 - Een gesprek houdt de notities zoals ze waren toen het begon. Zo hoeft het model een lang gesprek niet opnieuw te lezen als er een les bij komt. Een wijziging geldt voor nieuwe gesprekken, en voor een lopend gesprek nadat het is samengevat. Wil je dat het model iets nu meteen weet, zeg het dan in de chat.

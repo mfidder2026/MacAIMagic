@@ -63,7 +63,7 @@ enum StudioCheck {
     /// Runs the check in `folder`. Passed: exit code 0.
     static func run(_ command: String, in folder: URL, timeout: Int = 600) async -> Result {
         let started = Date()
-        let text = await WorkspaceTools.runShell(command, in: folder, timeout: timeout)
+        let text = await WorkspaceTools.runShell(command, in: folder, timeout: timeout, sandbox: CommandSandbox.policy(folder))
         return Result(passed: text.hasSuffix("[exit code 0]"), output: tail(text, lines: 40), seconds: Date().timeIntervalSince(started))
     }
 
@@ -83,9 +83,11 @@ enum StudioCheck {
 enum StudioAttempts {
     static var root: URL { Paths.appSupport.appendingPathComponent("StudioAttempts", isDirectory: true) }
 
-    /// git in `folder`; the output and whether it worked.
+    /// git in `folder`; the output and whether it worked. Inside the fence too: git runs the hooks and programs that the
+    /// project's own .git names, and the agents can write those.
     static func git(_ args: [String], in folder: URL) async -> (ok: Bool, out: String) {
-        let text = await WorkspaceTools.runShell("", in: folder, timeout: 120, executable: "/usr/bin/git", arguments: args)
+        let text = await WorkspaceTools.runShell("", in: folder, timeout: 120, executable: "/usr/bin/git", arguments: args,
+                                                 sandbox: CommandSandbox.policy(folder, writable: [root]))
         let ok = text.hasSuffix("[exit code 0]")
         let out = text.replacingOccurrences(of: "\n[exit code 0]", with: "").replacingOccurrences(of: "(no output)", with: "")
         return (ok, out.trimmingCharacters(in: .whitespacesAndNewlines))

@@ -127,6 +127,10 @@ final class Settings: ObservableObject {
     @AppStorage("rightRead") var rightRead = "allow"
     @AppStorage("rightWrite") var rightWrite = "ask"
     @AppStorage("rightRun") var rightRun = "ask"
+    /// Commands run inside macOS's sandbox (CommandSandbox): writing only in the work folder, no keys, passwords or mail.
+    @AppStorage("sandboxCommands") var sandboxCommands = true
+    /// Commands in the sandbox may use the internet; off, only this Mac.
+    @AppStorage("sandboxNetwork") var sandboxNetwork = true
     /// Tests: allow what would be asked.
     @AppStorage("autoApprove") var autoApprove = false
 

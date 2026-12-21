@@ -300,13 +300,14 @@ enum WorkspaceTools {
     /// Runs in the workspace with the user's login shell environment; output is capped so it fits the context.
     @MainActor static func runCommand(_ command: String, timeout: Int) async throws -> String {
         guard let root = workspace else { throw ToolError.noWorkspace }
-        return await runShell(command, in: root, timeout: timeout, owner: ChatClient.runConversation, studio: ChatClient.runStudio != nil)
+        return await runShell(command, in: root, timeout: timeout, owner: ChatClient.runConversation, studio: ChatClient.runStudio != nil,
+                              sandbox: CommandSandbox.policy(root))
     }
 
     /// A zsh command line in a folder, stopped after the timeout or when the user presses stop. Also used by the
-    /// system tools, which work in the home folder.
+    /// system tools, which work in the home folder. With `sandbox` it runs inside the fence (CommandSandbox).
     static func runShell(_ command: String, in root: URL, timeout: Int, executable: String = "/bin/zsh", arguments: [String]? = nil,
-                         owner: Conversation.ID? = nil, studio: Bool = false) async -> String {
+                         owner: Conversation.ID? = nil, studio: Bool = false, sandbox: CommandSandbox.Policy? = nil) async -> String {
         let stopped = StopFlag()
         return await withTaskCancellationHandler(operation: { await withCheckedContinuation { cont in
             DispatchQueue.global().async {
@@ -314,6 +315,23 @@ enum WorkspaceTools {
                 p.executableURL = URL(fileURLWithPath: executable)
                 p.arguments = arguments ?? ["-lc", command]
                 p.currentDirectoryURL = root
+                var opener: SandboxOpener?
+                if let sandbox {
+                    let shims = arguments == nil ? CommandSandbox.installShims() : nil
+                    opener = shims == nil ? nil : SandboxOpener(network: sandbox.network)
+                    do {
+                        let w = try CommandSandbox.wrapped(executable, arguments ?? ["-lc", CommandSandbox.commandLine(command)], policy: sandbox,
+                                                           shims: shims, requests: opener?.folder)
+                        p.executableURL = URL(fileURLWithPath: w.exe)
+                        p.arguments = w.arguments
+                        p.environment = w.environment
+                    } catch {
+                        opener?.finish()
+                        cont.resume(returning: "Error: \(error.localizedDescription)\n[exit code 71]")
+                        return
+                    }
+                }
+                defer { opener?.finish() }
                 let pipe = Pipe()
                 p.standardOutput = pipe
                 p.standardError = pipe
@@ -331,6 +349,7 @@ enum WorkspaceTools {
                 let deadline = Date().addingTimeInterval(TimeInterval(timeout))
                 var timedOut = false
                 while p.isRunning {
+                    opener?.poll()
                     if Date() > deadline { timedOut = true; stopTree(p.processIdentifier); break }
                     if stopped.isSet { stopTree(p.processIdentifier); break }
                     Thread.sleep(forTimeInterval: 0.1)
@@ -357,7 +376,8 @@ enum WorkspaceTools {
                 let note = !leftover ? "" : studio
                     ? "\n[the program started in the background keeps running until you start the next one in the background, or your task ends; start at most one emulator and reuse it]"
                     : "\n[the program started in the background keeps running until you start the next one in the background]"
-                cont.resume(returning: (text.isEmpty ? "(no output)" : text) + note + "\n[\(status)]")
+                let fence = p.terminationStatus == 0 ? nil : sandbox.flatMap { CommandSandbox.note(text, policy: $0) }
+                cont.resume(returning: (text.isEmpty ? "(no output)" : text) + note + (fence.map { "\n" + $0 } ?? "") + "\n[\(status)]")
             }
         } }, onCancel: { stopped.set() })
     }

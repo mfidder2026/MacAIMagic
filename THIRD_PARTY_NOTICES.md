@@ -32,3 +32,11 @@ When it is built with `scripts/build_image_engine.sh`, the release build also bu
 stable-diffusion.cpp (commit `58bb3c1b1cd4749e94e39f537e9adfce295dcaee`, MIT License, Copyright (c) 2023 leejet), which
 includes ggml under the license above. Ministral-3-8B, FLUX.2 Klein 4B and the Qwen3-4B text model it uses are
 Apache 2.0, from their publishers on Hugging Face.
+
+## Ideas and code taken from other projects
+
+Under the MIT License (the text above, with these copyright lines):
+
+- The sandbox for commands (`App/Sources/MacAIMagic/Chat/CommandSandbox.swift`) follows `ShellSandboxProfile.swift` of
+  [osaurus](https://github.com/osaurus-ai/osaurus), Copyright (c) 2026 Osaurus, Inc., and the refused folders of
+  [sandbox-shell](https://github.com/agentic-dev3o/sandbox-shell), Copyright (c) 2026 dev3o.

@@ -2146,3 +2146,30 @@ Checked without loading a model:
 Not measured, as nothing was loaded: that the models answer on 1.9.1, and what its notes promise (Qwen4 reads faster,
 a changed long message reuses more). To run: `SplashIntegrationTests` and `tools/engine_compare.py` with
 `splash@1.9.0,splash`.
+
+## 52. Commands in macOS's sandbox (2026-12-21, M4 Max, macOS 27.2.1)
+
+`run_command`, the Studio's fixed check and its git run through `sandbox-exec` (`CommandSandbox`). Everything is allowed
+except: writing outside the work folder, the temporary folders and the build caches; reading keys, passwords, browser
+profiles, mail and the app's own data; and the ways to have another process do it.
+
+What was found while trying it out, each now refused and tested for real (`CommandSandboxTests`, with made-up secrets):
+- `open script.command` starts Terminal outside the sandbox. LaunchServices is refused; a script named `open`, first in
+  PATH, asks the app instead, which opens documents, folders, web addresses and installed apps. An app with arguments
+  or from the work folder starts inside the sandbox.
+- Apple events (`osascript`), launchd jobs, the keychain's services, the ssh agent, `defaults write` (it could have
+  switched the sandbox off) and `defaults read` of the app's settings (they hold keys).
+- git in the Studio ran hooks an agent can write; it is inside the sandbox too. A worktree's git folder lies outside
+  the work folder: it is writable only when it names the worktree itself, and its hooks and config are not.
+
+What needed help: SwiftPM and Xcode start a sandbox of their own, which macOS refuses inside one (`sandbox_apply:
+Operation not permitted`): scripts named `swift` and `xcodebuild` switch theirs off. `ps` is setuid: it runs without the
+sandbox (it only reads). npm stops at an unreadable ~/.npmrc: it gets an empty one.
+
+Seen working inside it: git, git over https, python3 with venv and pip, node with npm install, swift run, xcodebuild
+of a package, VICE (screenshot, and c64run.py with its monitor), KickAssembler with Java through the skill's build.sh.
+
+Not covered: `system_read` (Settings → System) is another tool and runs outside the sandbox, without a card: its list
+of read-only commands has `cat` and `ls`, so a model can still read a key with it. A command can write hooks into the
+work folder's own `.git`, which run when the user uses git there. Not tried: a real model at work in it, a Studio
+project, iOS builds, code signing with a certificate, and other macOS versions.

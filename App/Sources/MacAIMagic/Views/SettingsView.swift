@@ -289,6 +289,18 @@ struct SettingsView: View {
                 }
             }
             .disabled(false)
+            Section(L("Afscherming van commando's")) {
+                DetailToggle(L("Voer commando's afgeschermd uit"),
+                             detail: L("Een commando van het model schrijft alleen in de werkmap, tijdelijke mappen en buildcaches, en kan je sleutels, wachtwoorden, browserprofielen en mail niet lezen. macOS bewaakt dit, ook in de Studio."),
+                             isOn: $settings.sandboxCommands)
+                DetailToggle(L("Commando's mogen het internet op"),
+                             detail: L("Uit: een commando bereikt alleen deze Mac, zoals een testserver of VICE."),
+                             isOn: $settings.sandboxNetwork)
+                    .disabled(!settings.sandboxCommands)
+                if !settings.sandboxCommands {
+                    FormWarning(text: L("Let op: een commando kan nu alles lezen en wijzigen wat jij ook kunt."))
+                }
+            }
             Section(L("Lange taken")) {
                 DetailToggle(L("Bewaar wat het model leert in MACAIMAGIC.md, zodat het fouten niet twee keer maakt"), isOn: $settings.learnFromChats)
                 DetailToggle(L("Ga door zonder te pauzeren (niet na 200 stappen stoppen)"),
