@@ -22,6 +22,8 @@ Bij "eerst vragen" verschijnt een kaart met precies wat het model wil doen. Kies
 Wat het model met **Uitvoeren** start, draait in de sandbox van macOS, ook in de Studio:
 - **Schrijven** kan alleen in de werkmap, tijdelijke mappen en buildcaches (Swift, npm, pip, Xcode).
 - **Niet te lezen** zijn je sleutels (.ssh, de sleutelhanger), wachtwoorden en aanmeldingen van programma's, browserprofielen, mail en berichten.
+- **Git** werkt gewoon (add, commit, branch, merge), maar in een map die al git heeft kan het model `.git/config` en `.git/hooks` niet wijzigen: git start wat daarin staat buiten de afscherming. Een nieuwe `git init` of `git clone` mag wel; daarna zet de app hooks en instellingen die een programma starten uit. Ze blijven staan met `.macaimagic-off` achter hun naam.
+- **Programma's bekijken** met `ps` werkt, behalve de omgeving van programma's (`ps -E`), waar vaak sleutels in staan.
 - **Openen** met `open` werkt voor documenten, mappen, webadressen en geïnstalleerde apps. Een script of een net gebouwde app start binnen de afscherming.
 
 Daardoor werkt een aantal dingen niet: `git push` met je opgeslagen aanmelding, `brew install`, `npm install -g`, en andere apps besturen met AppleScript. Doe die zelf in Terminal, of zet onder Instellingen → Werkmap **Voer commando's afgeschermd uit** uit. Met **Commando's mogen het internet op** uit bereikt een commando alleen deze Mac.

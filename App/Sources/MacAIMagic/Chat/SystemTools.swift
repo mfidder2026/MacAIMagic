@@ -77,8 +77,7 @@ enum SystemTools {
              "last", "ls", "cat", "head", "tail", "wc", "mdfind", "mdls", "file", "stat", "which", "date", "ioreg",
              "lsof", "networkQuality", "kextstat":
             return true
-        // with -E, or e among the letters without a dash, ps shows the environment of programs, and keys are kept there
-        case "ps": return !args.contains { $0.hasPrefix("-") && $0.contains("E") } && (first.hasPrefix("-") || !first.contains("e"))
+        case "ps": return !SandboxOpener.showsEnvironment(args)
         case "sfltool": return first == "dumpbtm"
         case "dscacheutil": return first == "-q"
         case "find": return !args.contains { ["-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprintf", "-fls"].contains($0) }

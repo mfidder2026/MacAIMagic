@@ -9,6 +9,8 @@ import UniformTypeIdentifiers
 /// - Reading: everything except keys, passwords, browser profiles, mail and the app's own data.
 /// - Outside the fence: no app started by `open` or an Apple event (it would run without the fence), no launchd job.
 ///   `open` still works: a small script passes the request to the app, which opens documents and web addresses itself.
+///   So does `ps`, which macOS runs in no sandbox: the app runs it, and refuses to show the environment of programs.
+/// - The settings and hooks of git repositories: GitGuard.
 ///
 /// After ShellSandboxProfile.swift of osaurus (github.com/osaurus-ai/osaurus, MIT: everything allowed, writes refused
 /// outside the folder, paths as the kernel sees them) and the refused folders of sandbox-shell
@@ -124,7 +126,7 @@ enum CommandSandbox {
     // MARK: - profile
 
     /// The profile in sandbox-exec's language. The last rule that fits an action decides.
-    static func profile(_ policy: Policy, home: URL = FileManager.default.homeDirectoryForCurrentUser, appData: URL = Paths.appSupport) throws -> String {
+    static func profile(_ policy: Policy, git guardian: GitGuard? = nil, home: URL = FileManager.default.homeDirectoryForCurrentUser, appData: URL = Paths.appSupport) throws -> String {
         func quoted(_ path: String) throws -> String {
             guard !path.contains(where: \.isNewline), !path.contains("\0") else { throw Failure.path(path) }
             return "\"" + path.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
@@ -146,7 +148,7 @@ enum CommandSandbox {
         (allow file-write* (literal "/dev/null") (literal "/dev/zero") (literal "/dev/dtracehelper") (literal "/dev/ptmx") (literal "/dev/tty") (regex #"^/dev/ttys[0-9]+$") (regex #"^/dev/fd/"))
 
         """
-        if let git { p += "(deny file-write* \(try folders([git + "/hooks", git + "/config"])))\n" }
+        if let g = guardian ?? gitGuard(policy) { p += try g.rules(quoted: quoted) }
         p += "(deny file-write* \(try folders(inHome(startup))))\n"
         // the app's own data (conversations, connectors with their keys): only what a command needs of it
         p += "(deny file-read* file-write* \(try folders([data])))\n"
@@ -163,7 +165,7 @@ enum CommandSandbox {
         (deny user-preference-read (preference-domain "app.fremen.macaimagic") (preference-domain "app.fremen.macaimagic.portable"))
         (deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") (global-name "com.apple.securityd") (global-name "com.apple.secd"))
         (deny network-outbound (remote unix-socket (path-regex #"/(docker|com\\.apple\\.launchd\\.[^/]*/Listeners|agent\\.[0-9]+|S\\.gpg-agent.*)(\\.sock)?$")))
-        (allow process-exec (with no-sandbox) (literal "/bin/ps")\(policy.readOnly ? " (literal \"/usr/bin/top\")" : ""))
+        \(policy.readOnly ? "(allow process-exec (with no-sandbox) (literal \"/usr/bin/top\"))" : "")
 
         """
         if !policy.network {
@@ -180,6 +182,13 @@ enum CommandSandbox {
         return p
     }
 
+    /// The git repositories this command can reach, looked up before it starts. Only looking needs none.
+    static func gitGuard(_ policy: Policy) -> GitGuard? {
+        guard !policy.readOnly else { return nil }
+        let tops = [real(policy.root.path)] + policy.writable.map { real($0.path) }
+        return GitGuard(tops: tops, writable: tops + temporary + (worktreeGitFolder(policy.root).map { [$0] } ?? []))
+    }
+
     enum Failure: LocalizedError {
         case missing, path(String)
         var errorDescription: String? {
@@ -193,7 +202,7 @@ enum CommandSandbox {
     // MARK: - starting
 
     /// What to start instead of `executable arguments`, with its environment. It throws rather than run without the fence.
-    static func wrapped(_ exe: String, _ arguments: [String], policy: Policy, shims: URL?, requests: URL?,
+    static func wrapped(_ exe: String, _ arguments: [String], policy: Policy, git: GitGuard? = nil, shims: URL?, requests: URL?,
                         environment: [String: String] = ProcessInfo.processInfo.environment) throws -> (exe: String, arguments: [String], environment: [String: String]) {
         guard FileManager.default.isExecutableFile(atPath: executable) else { throw Failure.missing }
         var env = environment
@@ -205,7 +214,7 @@ enum CommandSandbox {
         env["MACAIMAGIC_ROOT"] = policy.root.path
         env["MACAIMAGIC_SHIMS"] = shims?.path
         env["MACAIMAGIC_OPEN"] = requests?.path
-        return (executable, ["-p", try profile(policy), exe] + arguments, env)
+        return (executable, ["-p", try profile(policy, git: git), exe] + arguments, env)
     }
 
     /// zsh's login files put their own folders first, so the scripts come in front after them. On a line of its own:
@@ -218,6 +227,9 @@ enum CommandSandbox {
     /// would change the start of every conversation.
     static func note(_ output: String, policy: Policy) -> String? {
         let text = output.lowercased()
+        if text.contains("could not lock config file") || text.contains(".git/hooks") || text.contains(".git/config") {
+            return "[In a git repository that was already there, .git/config and .git/hooks cannot be changed from here: git would run what they name outside the sandbox. add, commit, branch, merge and worktree work. For a name in a commit use git -c user.name=... -c user.email=... commit. For a remote, a setting or a hook, tell the user the command; do not try to get around it.]"
+        }
         if policy.readOnly {
             guard text.contains("operation not permitted") else { return nil }
             return "[Reading the system cannot open keys, passwords, browser profiles, mail or MacAIMagic's own data. If this command needs one of those, do not try to get around it: tell the user what you wanted to look at.]"
@@ -232,7 +244,7 @@ enum CommandSandbox {
 
     // MARK: - scripts
 
-    /// The scripts that stand in for `open`, `swift` and `xcodebuild` inside the fence, in the app's data folder, where a
+    /// The scripts that stand in for `open`, `ps`, `swift` and `xcodebuild` inside the fence, in the app's data folder, where a
     /// command cannot change them.
     static func installShims(in folder: URL = shimFolder) -> URL? {
         let fm = FileManager.default
@@ -274,6 +286,23 @@ enum CommandSandbox {
         """#,
         "xcodebuild": "#!/bin/zsh -f\n" + findReal + #"""
         exec "$real" -IDEPackageSupportDisableManifestSandbox=1 -IDEPackageSupportDisablePluginExecutionSandbox=1 "$@" 'OTHER_SWIFT_FLAGS=$(inherited) -disable-sandbox' ENABLE_USER_SCRIPT_SANDBOXING=NO
+
+        """#,
+        // ps is setuid, and macOS runs that in no sandbox: the app runs it (SandboxOpener)
+        "ps": #"""
+        #!/bin/zsh -f
+        [[ -d "$MACAIMAGIC_OPEN" ]] || { print -u2 "ps: only while a command of MacAIMagic runs"; exit 1 }
+        r="$MACAIMAGIC_OPEN/$$-$RANDOM"
+        print -rNn -- "$PWD" "$@" > "$r.tmp" && mv "$r.tmp" "$r.psreq" || exit 1
+        for ((i = 0; i < 300; i++)); do
+          if [[ -f "$r.done" ]]; then
+            read -r code < "$r.done"
+            if [[ "$code" == 0 ]]; then cat "$r.res"; else cat "$r.res" >&2; fi
+            exit $code
+          fi
+          sleep 0.05
+        done
+        print -u2 "ps: no answer from MacAIMagic"; exit 1
 
         """#,
         // An app with arguments, or one from the work folder, starts here, inside the fence. The rest is asked of MacAIMagic.
@@ -361,12 +390,18 @@ final class SandboxOpener: @unchecked Sendable {
         var names: [String] = []
         while let e = readdir(dir), names.count < 32 {
             let name = withUnsafePointer(to: &e.pointee.d_name) { $0.withMemoryRebound(to: CChar.self, capacity: Int(e.pointee.d_namlen) + 1) { String(cString: $0) } }
-            if name.hasSuffix(".req") { names.append(name) }
+            if name.hasSuffix(".req") || name.hasSuffix(".psreq") { names.append(name) }
         }
         closedir(dir)
         for name in names {
             let words = read(name)
             unlinkat(fd, name, 0)
+            if name.hasSuffix(".psreq") {
+                let r = words.map { Self.ps(Array($0.dropFirst())) } ?? (Data("ps: the request could not be read\n".utf8), 1)
+                answer(name.dropLast(6) + ".res", r.0)
+                answer(name.dropLast(6) + ".done", Data("\(r.1)\n".utf8)) // last: then the whole list is there
+                continue
+            }
             var answer = "the request could not be read"
             if let words, let cwd = words.first {
                 switch Self.decide(Array(words.dropFirst()), cwd: cwd, network: network) {
@@ -374,12 +409,38 @@ final class SandboxOpener: @unchecked Sendable {
                 case .refuse(let why): answer = why
                 }
             }
-            let out = openat(fd, name.dropLast(4) + ".res", O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
-            if out >= 0 {
-                _ = Array(answer.utf8).withUnsafeBytes { write(out, $0.baseAddress, $0.count) }
-                close(out)
-            }
+            self.answer(name.dropLast(4) + ".res", Data(answer.utf8))
         }
+    }
+
+    private func answer(_ name: String, _ data: Data) {
+        let out = openat(fd, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+        guard out >= 0 else { return }
+        try? FileHandle(fileDescriptor: out, closeOnDealloc: true).write(contentsOf: data)
+    }
+
+    /// Whether ps would show the environment of programs, where keys are often kept: -E, or e among the letters
+    /// without a dash.
+    static func showsEnvironment(_ args: [String]) -> Bool {
+        args.contains { $0.hasPrefix("-") && $0.contains("E") } || (args.first.map { !$0.hasPrefix("-") && $0.contains("e") } ?? false)
+    }
+
+    /// The list of programs, asked by a command inside the fence.
+    static func ps(_ args: [String]) -> (Data, Int32) {
+        guard !showsEnvironment(args) else {
+            return (Data("ps: the environment of programs (-E, or e without a dash) is not shown inside the sandbox: keys are often kept there. Leave that option out; -A or -ax lists every program.\n".utf8), 1)
+        }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/ps")
+        p.arguments = args
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = pipe
+        p.standardInput = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return (Data("ps: could not be started\n".utf8), 1) }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return (data, p.terminationStatus)
     }
 
     private func read(_ name: String) -> [String]? {

@@ -2183,8 +2183,8 @@ What was found while trying it out, each now refused and tested for real (`Comma
   the work folder: it is writable only when it names the worktree itself, and its hooks and config are not.
 
 What needed help: SwiftPM and Xcode start a sandbox of their own, which macOS refuses inside one (`sandbox_apply:
-Operation not permitted`): scripts named `swift` and `xcodebuild` switch theirs off. `ps` is setuid: it runs without the
-sandbox (it only reads). npm stops at an unreadable ~/.npmrc: it gets an empty one.
+Operation not permitted`): scripts named `swift` and `xcodebuild` switch theirs off. `ps` is setuid, and
+macOS runs that in no sandbox: a script passes it to the app (see below). npm stops at an unreadable ~/.npmrc: it gets an empty one.
 
 Seen working inside it: git, git over https, python3 with venv and pip, node with npm install, swift run, xcodebuild
 of a package, VICE (screenshot, and c64run.py with its monitor), KickAssembler with Java through the skill's build.sh.
@@ -2196,8 +2196,29 @@ reading commands tried, 40 answer the same inside it. `top` is setuid and runs w
 the environment of a node program, where keys are often kept: `system_read` refuses it now. `log show` never worked: zsh
 has a `log` of its own; it is started as `command log` now.
 
-Not covered: a command can write hooks into the work folder's own `.git`, which run when the user uses git there, and
-`run_command` can still see the environment of the user's other programs with `ps -E`.
+**git's hooks and settings, and `ps -E`** (2026-12-22). git runs what `.git/hooks` and `.git/config` name (a hook,
+`core.pager`, an alias) as the user, outside the sandbox, the next time the user types git there.
+- Repositories that are there when a command starts, in the work folder and below: the kernel refuses writing, linking and
+  renaming to `hooks`, `config`, `config.worktree` and `commondir`, and putting another folder in the place of `.git`.
+- `git init`, `git clone` and SwiftPM must write both, so a repository a command made is looked at afterwards: hooks are
+  renamed to `….macaimagic-off`, and settings outside a list of harmless ones taken out (the file as it was stays beside
+  it). A `.git` file or `commondir` that leads elsewhere is followed; a repository outside the work folder is not touched.
+- The home folder, or more than 300,000 files: not looked through, and every repository in it is closed, new ones too.
+- `ps` goes through the app, which refuses `-E` and `e`; `/bin/ps` itself is refused. macOS has no sandbox rule for the
+  system call behind it (tried: `sysctl-read` and `process-info*`, both without effect).
+- `write_file` and `edit_file` do not write in `.git` either.
+- Cost: 0.03-0.05 s before and 0.03 s after a command in this repository's main folder (about 21,000 files).
+
+Tested: add, commit, branch, switch, merge, stash, rebase, tag, worktree and `branch -D`, in the work folder, two folders
+down and in a folder with odd signs in its name; twelve ways to write refused; SwiftPM with a dependency from git; the
+Studio's attempts in worktrees. A Studio project with Qwen4 Q4 made its repository, committed on a branch of its own and
+merged it, done in 4.5 minutes; nothing of git was refused (Python's `py_compile` was, for its cache in ~/Library). In an existing repository `git config`, `git remote add`, `git branch -m` and the
+upstream of `git push -u` do not work; `git branch -d` works, with a warning.
+
+Not covered: a program the model writes itself can ask macOS for another program's environment with that system call;
+hooks in normal project files that the user's own settings point to (`core.hooksPath`, husky); repositories in folders a
+build makes again (`.build`, `node_modules`); a bare repository; and a program left running in the background that writes
+in a repository made after it started.
 
 **A real model in it** (`WorkFolderIntegrationTests`, 2026-12-22, Qwen4 Q4 on the own engine): it rewrote a function, wrote
 a test, ran it with python3, and made a git repository with a commit; putting its steps back one by one gave the first file

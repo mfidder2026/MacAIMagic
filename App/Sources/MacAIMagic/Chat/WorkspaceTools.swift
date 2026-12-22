@@ -77,10 +77,11 @@ enum WorkspaceTools {
     // MARK: - paths
 
     enum ToolError: LocalizedError {
-        case noWorkspace, outside(String), notFound(String), notUnique(Int), tooBig(String), badBase64, notImage(String)
+        case noWorkspace, gitSettings(String), outside(String), notFound(String), notUnique(Int), tooBig(String), badBase64, notImage(String)
         var errorDescription: String? {
             switch self {
             case .noWorkspace: return "No workspace folder is set. Ask the user to choose one (Werkmap in the chat)."
+            case .gitSettings(let p): return "\(p) belongs to git's own settings or hooks, which git runs outside the sandbox, so this tool does not write it. Tell the user what you wanted to change."
             case .outside(let p): return "\(p) is outside the workspace; this tool only works inside it. Elsewhere on this Mac, use run_command (ls, mdfind, cat)."
             case .notFound(let p): return "\(p) does not exist."
             case .notUnique(let n): return "old_text occurs \(n) times; it must occur exactly once. Include more surrounding text."
@@ -147,6 +148,14 @@ enum WorkspaceTools {
         let rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
         guard resolved.path == root.path || resolved.path.hasPrefix(rootPath) else { throw ToolError.outside(path) }
         return resolved
+    }
+
+    /// The same for a file the model writes: git's settings and hooks are closed, as for a command (GitGuard).
+    @MainActor static func resolveForWriting(_ path: String) throws -> URL {
+        let url = try resolve(path)
+        let parts = url.pathComponents.map { $0.lowercased() }
+        if Settings.shared.sandboxCommands, parts.contains(".git") { throw ToolError.gitSettings(path) }
+        return url
     }
 
     /// Resolves the links in the deepest part of `url` that exists, then adds the rest. resolvingSymlinksInPath leaves a
@@ -288,7 +297,7 @@ enum WorkspaceTools {
     }
 
     @MainActor static func writeFile(_ path: String, content: String, base64: Bool) throws -> String {
-        let url = try resolve(path)
+        let url = try resolveForWriting(path)
         let data: Data
         if base64 {
             guard let d = Data(base64Encoded: content, options: .ignoreUnknownCharacters) else { throw ToolError.badBase64 }
@@ -302,7 +311,7 @@ enum WorkspaceTools {
     }
 
     @MainActor static func editFile(_ path: String, old: String, new: String) throws -> String {
-        let url = try resolve(path)
+        let url = try resolveForWriting(path)
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { throw ToolError.notFound(path) }
         let count = text.components(separatedBy: old).count - 1
         guard count == 1 else { throw ToolError.notUnique(count) }
@@ -329,12 +338,13 @@ enum WorkspaceTools {
                 p.arguments = arguments ?? ["-lc", command]
                 p.currentDirectoryURL = root
                 var opener: SandboxOpener?
+                let git = sandbox.flatMap { CommandSandbox.gitGuard($0) }
                 if let sandbox {
                     let shims = arguments == nil ? CommandSandbox.installShims() : nil
                     opener = shims == nil ? nil : SandboxOpener(network: sandbox.network)
                     do {
                         let w = try CommandSandbox.wrapped(executable, arguments ?? ["-lc", CommandSandbox.commandLine(command)], policy: sandbox,
-                                                           shims: shims, requests: opener?.folder)
+                                                           git: git, shims: shims, requests: opener?.folder)
                         p.executableURL = URL(fileURLWithPath: w.exe)
                         p.arguments = w.arguments
                         p.environment = w.environment
@@ -372,6 +382,7 @@ enum WorkspaceTools {
                 while p.isRunning && Date() < grace { Thread.sleep(forTimeInterval: 0.1) }
                 if p.isRunning { stopTree(p.processIdentifier, signal: SIGKILL) }
                 p.waitUntilExit()
+                let switchedOff = git?.check()
                 // what the command started with & lives on in its process group (the shell led it): remembered, so it
                 // is stopped later and does not pile up (the Studio's agents left ten emulators open)
                 let leftover = BackgroundPrograms.register(group: p.processIdentifier, owner: owner, studio: studio)
@@ -390,7 +401,7 @@ enum WorkspaceTools {
                     ? "\n[the program started in the background keeps running until you start the next one in the background, or your task ends; start at most one emulator and reuse it]"
                     : "\n[the program started in the background keeps running until you start the next one in the background]"
                 let fence = p.terminationStatus == 0 ? nil : sandbox.flatMap { CommandSandbox.note(text, policy: $0) }
-                cont.resume(returning: (text.isEmpty ? "(no output)" : text) + note + (fence.map { "\n" + $0 } ?? "") + "\n[\(status)]")
+                cont.resume(returning: (text.isEmpty ? "(no output)" : text) + note + (fence.map { "\n" + $0 } ?? "") + (switchedOff.map { "\n" + $0 } ?? "") + "\n[\(status)]")
             }
         } }, onCancel: { stopped.set() })
     }
