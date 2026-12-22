@@ -40,6 +40,7 @@ final class SuperVoiceTests: XCTestCase {
         XCTAssertNil(SuperVoice.style(of: "supertonic:../x"))
         let none = SuperVoice(download: v, folder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
         XCTAssertNotEqual(none.state, .installed)
+        if !SuperVoice.offered { XCTAssertEqual(SuperVoice.shared.state, .unavailable, "not offered: no row, no download") }
     }
 
     /// With the real model: MACAIMAGIC_VOICE=<its folder>, the sound goes to MACAIMAGIC_VOICE_OUT.
