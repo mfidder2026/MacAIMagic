@@ -12,10 +12,7 @@ import Foundation
 /// characters the model does not know are left out.
 @MainActor
 final class SuperVoice: ObservableObject {
-    /// Not offered for now: the owner wants to wait with it (2026-12-22). True brings the row in Settings, Agent back;
-    /// the help (22-agent.md) then needs its line again, see commit 36caba2.
-    nonisolated static let offered = false
-    static let shared = SuperVoice(download: offered ? ModelCatalog.shared.voices.first : nil)
+    static let shared = SuperVoice()
 
     enum State: Equatable { case unavailable, notInstalled, installing(Double), installed, failed(String) }
     @Published private(set) var state: State = .notInstalled
@@ -41,7 +38,7 @@ final class SuperVoice: ObservableObject {
     private var fingerprint: String { (download?.files ?? []).map(\.sha256).joined(separator: "\n") }
     private var ready: URL { folder.appendingPathComponent("klaar") }
 
-    init(download: VoiceDownload?,
+    init(download: VoiceDownload? = ModelCatalog.shared.voices.first,
          folder: URL = Paths.appSupport.appendingPathComponent("Voices/supertonic-3", isDirectory: true)) {
         self.download = download
         self.folder = folder
