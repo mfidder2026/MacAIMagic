@@ -16,7 +16,7 @@ Each card says for this Mac whether the model **fits whole in memory**, **stream
 
 **Inkling-2-Mini** (Thinking Machines) is new: 26B, of which about 5B work per word, and its middle layers run three times per word. It reads images, fits whole in memory from a Mac with 32 GB, and always thinks briefly, even with thinking off.
 
-**Qwen4-35B-A3B** comes in two sizes: the **Q4** (25 GB in memory) fits whole from a Mac with 48 GB, the smaller **IQ4_XS** (21 GB) on 32 GB too. The speed and quality of the smaller one have not been measured yet.
+**Qwen4-35B-A3B** comes in two sizes: the **Q4** (25 GB in memory) fits whole from a Mac with 48 GB, the smaller **IQ4_XS** (21 GB) on 32 GB too. The smaller one answers almost as well. With 32 GB it is five to six times as fast as the Q4, because it reads nothing from the SSD (measured on an M4 Max with that much memory free; other Macs are slower).
 
 **For a Mac with 8 or 16 GB** there are two small models. **Ministral-3-8B** also reads images and is recommended on 16 GB. **Ling-3.0-tiny** uses only 1B of its 8B per word, which makes it three times as fast, but it reads no images. It is recommended on 8 GB, where macOS keeps most of it in memory and reads the rest from the SSD.
 

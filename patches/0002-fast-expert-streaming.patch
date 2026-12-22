@@ -128,7 +128,7 @@ index 4a1d497b7..c734da54f 100644
      // inputs
      //
 diff --git a/src/llama-mmap.cpp b/src/llama-mmap.cpp
-index 02e4ede7c..c8dfe80f3 100644
+index 02e4ede7c..fba3f981e 100644
 --- a/src/llama-mmap.cpp
 +++ b/src/llama-mmap.cpp
 @@ -3,12 +3,21 @@
@@ -153,19 +153,20 @@ index 02e4ede7c..c8dfe80f3 100644
  
  #ifdef __has_include
      #if __has_include(<unistd.h>)
-@@ -701,6 +710,11 @@ static llama_mmap::ranges ranges_complement(llama_mmap::ranges ranges, size_t li
+@@ -701,6 +710,12 @@ static llama_mmap::ranges ranges_complement(llama_mmap::ranges ranges, size_t li
  }
  #endif
  
 +#if defined(__APPLE__)
 +static void llama_direct_add(int fd, const void * addr, size_t size);
 +static void llama_direct_remove(const void * addr);
++static void llama_direct_keep(const void * addr, const std::vector<std::pair<size_t, size_t>> & fragments);
 +#endif
 +
  struct llama_mmap::impl {
  #ifdef _POSIX_MAPPED_FILES
      std::vector<std::pair<size_t, size_t>> mapped_fragments;
-@@ -752,6 +766,9 @@ struct llama_mmap::impl {
+@@ -752,6 +767,9 @@ struct llama_mmap::impl {
          }
  
          mapped_fragments.emplace_back(0, file->size());
@@ -175,7 +176,13 @@ index 02e4ede7c..c8dfe80f3 100644
      }
  
      static void align_range(size_t * first, size_t * last, size_t page_size) {
-@@ -803,6 +820,9 @@ struct llama_mmap::impl {
+@@ -800,9 +818,15 @@ struct llama_mmap::impl {
+             }
+         }
+         mapped_fragments = std::move(new_mapped_fragments);
++#if defined(__APPLE__)
++        llama_direct_keep(addr, mapped_fragments);
++#endif
      }
  
      ~impl() {
@@ -185,7 +192,7 @@ index 02e4ede7c..c8dfe80f3 100644
          for (const auto & frag : mapped_fragments) {
              if (munmap((char *) addr + frag.first, frag.second - frag.first)) {
                  LLAMA_LOG_WARN("warning: munmap failed: %s\n", strerror(errno));
-@@ -1136,3 +1156,288 @@ void llama_prefetch(llama_memory_ranges mr) {
+@@ -1136,3 +1160,308 @@ void llama_prefetch(llama_memory_ranges mr) {
      GGML_UNUSED(mr);
  #endif
  }
@@ -197,8 +204,19 @@ index 02e4ede7c..c8dfe80f3 100644
 +// thread, then a copy into the shared Metal buffer.
 +struct llama_direct_file {
 +    const uint8_t * addr;
-+    size_t size;
++    // what is still mapped of the file: where a part was unmapped, the system can put other memory (the slot map of the
++    // expert cache landed there, and was then filled with bytes of the file)
++    std::vector<std::pair<size_t, size_t>> fragments;
 +    int fd;
++
++    bool holds(const uint8_t * src, size_t n) const {
++        for (const auto & f : fragments) {
++            if (src >= addr + f.first && src < addr + f.second && n <= (size_t) (addr + f.second - src)) {
++                return true;
++            }
++        }
++        return false;
++    }
 +};
 +
 +static std::shared_mutex llama_direct_mutex; // shared while reading, so that no file is closed under a read
@@ -227,8 +245,17 @@ index 02e4ede7c..c8dfe80f3 100644
 +    }
 +    fcntl(own, F_RDAHEAD, 0);
 +    std::unique_lock<std::shared_mutex> lock(llama_direct_mutex);
-+    llama_direct_files.push_back({ (const uint8_t *) addr, size, own });
++    llama_direct_files.push_back({ (const uint8_t *) addr, {{ 0, size }}, own });
 +    LLAMA_LOG_INFO("%s: experts of %s are read past the page cache\n", __func__, path);
++}
++
++static void llama_direct_keep(const void * addr, const std::vector<std::pair<size_t, size_t>> & fragments) {
++    std::unique_lock<std::shared_mutex> lock(llama_direct_mutex);
++    for (auto & f : llama_direct_files) {
++        if (f.addr == addr) {
++            f.fragments = fragments;
++        }
++    }
 +}
 +
 +static void llama_direct_remove(const void * addr) {
@@ -261,7 +288,7 @@ index 02e4ede7c..c8dfe80f3 100644
 +    std::shared_lock<std::shared_mutex> lock(llama_direct_mutex);
 +    const uint8_t * src = (const uint8_t *) u.src;
 +    for (const auto & f : llama_direct_files) {
-+        if (src < f.addr || src >= f.addr + f.size || u.size > (size_t) (f.addr + f.size - src)) {
++        if (!f.holds(src, u.size)) {
 +            continue;
 +        }
 +        const size_t offset = src - f.addr;

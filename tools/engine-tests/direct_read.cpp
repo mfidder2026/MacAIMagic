@@ -92,6 +92,20 @@ int main(int argc, char ** argv) {
             direct ? "direct" : "mapped", bytes/1e9, seconds, bytes/1e9/seconds, 100.0*resident/in.size(), llama_direct_bytes()/1e9, failed);
         if (direct && (resident*10 > in.size() || llama_direct_bytes() < bytes)) { failed++; }
         if (!direct && llama_direct_bytes() != 0) { failed++; }
+
+        // where a part of the file was unmapped, the system may put other memory: its own bytes must come over, not the
+        // file's. The slot map of the expert cache landed there, and a model wrote only commas (docs/RESEARCH.md section 54).
+        const size_t hole = 4*page;
+        map.unmap_fragment(0, hole);
+        void * other = mmap((void *) src, hole, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE | MAP_FIXED, -1, 0);
+        if (other != (void *) src) { perror("mmap"); return 1; }
+        memset(other, 0x5a, hole);
+        llama_upload_parallel({ { bank, 0, src + 512, 2048 }, { bank, 4096, src + hole, 2048 } });
+        ggml_backend_tensor_get(bank, got.data(), 0, got.size());
+        const bool own  = std::all_of(got.begin(), got.begin() + 2048, [](uint8_t b) { return b == 0x5a; });
+        const bool rest = memcmp(got.data() + 4096, src + hole, 2048) == 0;
+        printf("%s: memory in an unmapped part of the file: %s\n", direct ? "direct" : "mapped", own && rest ? "right" : "WRONG");
+        if (!own || !rest) { failed++; }
         ggml_backend_buffer_free(buf);
         ggml_free(ctx);
     }

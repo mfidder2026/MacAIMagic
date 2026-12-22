@@ -1422,7 +1422,7 @@
  "Niet teruggezet: %@": "Not put back: %@",
  "Zet deze stap terug": "Put this step back",
  "Experts rechtstreeks van de SSD lezen (proef)": "Read experts straight from the SSD (trial)",
- "Voor een model dat groter is dan het geheugen: wat het van de SSD leest, komt dan niet ook nog in het bestandsgeheugen van macOS. Of het sneller schrijft, is nog niet gemeten; het antwoord blijft hetzelfde. Geldt na het herstarten van de engine.": "For a model larger than memory: what it reads from the SSD then no longer also lands in macOS's file cache. Whether it writes faster has not been measured yet; the answer stays the same. Applies after restarting the engine.",
+ "Voor een model dat groter is dan het geheugen: wat het van de SSD leest, komt dan niet ook nog in het bestandsgeheugen van macOS. Gemeten met 32 GB: een lange vraag leest het ongeveer 14%% sneller, maar het schrijft ongeveer 13%% langzamer. Het antwoord blijft hetzelfde. Geldt na het herstarten van de engine.": "For a model larger than memory: what it reads from the SSD then does not also go into macOS's file cache. Measured with 32 GB: it reads a long question about 14%% faster, but writes about 13%% slower. The answer stays the same. Applies after restarting the engine.",
  "35B MoE · 3B actief · 4 bit, kleiner · 21 GB in het geheugen · past ook helemaal op een Mac met 32 GB · kijkt ook naar afbeeldingen": "35B MoE · 3B active · 4 bit, smaller · 21 GB in memory · also fits whole on a Mac with 32 GB · reads images too",
  "Zoek in alle gesprekken": "Search all conversations",
  "Onthouden: %@": "Remember: %@",

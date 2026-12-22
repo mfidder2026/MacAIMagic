@@ -199,8 +199,8 @@ final class Settings: ObservableObject {
     @AppStorage("keepEngineMemory") var keepEngineMemory = true
     /// Splash (a second engine, on an M3 or newer, when installed) runs the models it can instead of the own engine
     @AppStorage("splash") var splash = true
-    /// Experts of a model larger than memory go past macOS's page cache (LLAMA_MOE_CACHE_DIRECT). Off: not measured yet
-    /// with a model on a Mac that is short of memory (docs/RESEARCH.md section 54).
+    /// Experts of a model larger than memory go past macOS's page cache (LLAMA_MOE_CACHE_DIRECT). Off: with 32 GB
+    /// it reads a prompt 14% faster but writes 13% slower (docs/RESEARCH.md section 54).
     @AppStorage("directExperts") var directExperts = false
     /// Drifting, brightening background colours (off: a still background, calmer)
     @AppStorage("animatedBackground") var animatedBackground = false
