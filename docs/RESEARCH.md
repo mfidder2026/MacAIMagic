@@ -2453,7 +2453,7 @@ Quality of the Q4 with BF16 as reference (`llama-perplexity --kl-divergence` on 
 Through the app's own chat (`SplashIntegrationTests`) both answered without and with thinking, searched the web and read an image.
 The own engine has only read text with them, not chatted.
 
-**Known problem, cause not found:** with thinking off, a Dutch story of 150 words can fall into repetition. With Meta's sampling
+**Known problem (cause and cure in section 59):** with thinking off, a Dutch story of 150 words can fall into repetition. With Meta's sampling
 (temperature 1.0, top_p 0.95, top_k 64) it happened in one of three stories with BF16 and in one of three with Q4; at temperature 0
 in BF16's only story. With thinking off neither called an offered tool in two tries each, and one BF16 answer then claimed to have
 looked the weather up; with thinking on both called it, two out of two. Whether thinking also cures the repetition was not established: that run was stopped
@@ -2461,3 +2461,33 @@ for the release.
 
 **Not measured or tried:** long contexts beyond 8,700 tokens, a Mac other than the M4 Max, memory in use at 1M context, and larger
 tests of answer quality.
+
+## 59. Glimmer without thinking repeated itself and skipped its tools (2026-12-23, M4 Max)
+
+**Cause.** Glimmer's template has efforts but no off. The app sent thinking off as a budget of 0; Splash then holds the turn to
+an answer without the model's own reasoning message (`Frontend._reasoning_off`), a turn Glimmer was not trained to write. The
+size of the weights is not the cause: the full version does it too.
+
+**Cure.** Thinking off is a short thought for Glimmer: effort low and at most 256 tokens of thinking, on top of the answer's room.
+Requests about a conversation that thinks (lessons, summaries) keep its effort, so the prompt stays the same. The same for the
+summary, Documents and the image description. Two story prompts and one question with a weather tool, six seeds each, Splash
+1.9.1, Meta's sampling (temperature 1.0, top_p 0.95, top_k 64), four requests at a time, draft on:
+
+| Version, setting | Stories that looped | Tool called |
+|---|---|---|
+| Q4, budget 0, effort low (before) | 3 of 12 | 3 of 6 |
+| Q4, budget 0, effort xhigh (before, setting High or Max) | 4 of 12 | 2 of 6 |
+| Q4, low, no budget | 0 of 12 | 6 of 6 |
+| **Q4, low, 256 tokens** | **0 of 12** | **6 of 6** |
+| Q4, xhigh, 256 tokens | 0 of 12 | 6 of 6 |
+| BF16, budget 0, effort low (before) | 1 of 12 | 0 of 6 |
+| **BF16, low, 256 tokens** | **0 of 12** | **6 of 6** |
+
+A story counts as looped when more than 15% of its runs of four words occurred before in it. Looking the weather up without calling
+the tool, and saying so all the same, was seen with BF16 before and not after. The price is a short wait: 50 characters of thinking before a
+tool call, 70 to 1,000 before a story.
+
+**Also seen:** at xhigh Glimmer thinks at length about a simple story: 10 of 12 were still at it, or not done, after 2,500 tokens. That
+is the model's own effort; low is quicker.
+
+**Not tried:** thinking off on the own engine (a fallback), more than these three prompts, and long conversations.

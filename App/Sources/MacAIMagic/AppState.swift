@@ -366,7 +366,7 @@ final class AppState: ObservableObject {
         let base = target.baseURL
         // the chat's conversation in this engine is saved first, or the next answer there read it all again
         await SlotKeeper.yield(to: base)
-        let result = try await ImagePrompt.improve(text, model: model.name, send: { body in
+        let result = try await ImagePrompt.improve(text, model: model.name, family: model.family, send: { body in
             var req = URLRequest(url: base.appendingPathComponent("v1/chat/completions"))
             req.httpMethod = "POST"
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")

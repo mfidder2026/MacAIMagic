@@ -40,7 +40,7 @@ enum ImagePrompt {
 
     /// `send` posts one request and returns the decoded answer (tests stand in for the engine); `onStep` names what happens;
     /// `fetch` reads a page (tests stand in for the web).
-    static func improve(_ text: String, model: String, send: ([String: Any]) async throws -> [String: Any],
+    static func improve(_ text: String, model: String, family: String? = nil, send: ([String: Any]) async throws -> [String: Any],
                         fetch: (String) async -> String? = { url in try? await WebTools.fetch(url).1 },
                         onStep: (String) -> Void) async throws -> Result {
         var searchHits: [Source] = []
@@ -54,6 +54,7 @@ enum ImagePrompt {
                 "messages": messages, "stream": false, "temperature": 0.3, "max_tokens": 400,
                 "chat_template_kwargs": ["enable_thinking": false], "thinking_budget_tokens": 0, "thinking_token_budget": 0,
             ]
+            if family == "glimmer" { ChatClient.noThinking(&body, family: family) }
             // the last round may only answer
             if round < maxRounds && !forcedRead { body["tools"] = WebTools.definitions } else { body["tool_choice"] = "none" }
             let answer = try await send(body)

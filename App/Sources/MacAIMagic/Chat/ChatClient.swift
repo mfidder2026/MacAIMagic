@@ -96,6 +96,7 @@ final class ChatClient: ObservableObject {
     /// and with thinking switched off in its template it still thinks (WinAIMagic ac60420, RTX 5060 Ti). A small budget
     /// works: some 60 tokens of thinking, then the answer.
     nonisolated static let inklingLeastThinking = 64
+    nonisolated static let glimmerLeastThinking = 256
 
     /// The thinking budget under both names: the own engine (llama-server) reads `thinking_budget_tokens`, Splash
     /// `thinking_token_budget`. Each ignores the other's.
@@ -106,7 +107,20 @@ final class ChatClient: ObservableObject {
 
     /// What a request without thinking sends: a budget of 0, which stops thinking before it starts; Inkling a small one
     /// (on Splash Inkling takes no budget: thinking off is its effort 0 there, and it thinks briefly).
+    ///
+    /// Glimmer has no off either. A budget of 0 makes Splash hold it to an answer without its reasoning, which it was never
+    /// trained to write: stories fell into repetition and it skipped tools (RESEARCH §59). It thinks briefly instead, at the
+    /// effort the conversation already has (the prompt stays the same), else at low; the answer keeps its own room.
     nonisolated static func noThinking(_ body: inout [String: Any], family: String?) {
+        if family == "glimmer" {
+            var kwargs = body["chat_template_kwargs"] as? [String: Any] ?? [:]
+            kwargs["enable_thinking"] = true
+            if kwargs["reasoning_effort"] == nil { kwargs["reasoning_effort"] = "low" }
+            body["chat_template_kwargs"] = kwargs
+            thinkingBudget(&body, glimmerLeastThinking)
+            if let room = body["max_tokens"] as? Int, room > 0 { body["max_tokens"] = room + glimmerLeastThinking }
+            return
+        }
         guard family == "inkling" else { thinkingBudget(&body, 0); return }
         thinkingBudget(&body, inklingLeastThinking)
         body["reasoning_budget_message"] = "\n\n" + L("Genoeg nagedacht; nu schrijf ik het antwoord.") + "\n"
@@ -1531,9 +1545,9 @@ final class ChatClient: ObservableObject {
         // Qwen4's knows xhigh, high, low and off only, and stops on any other effort, and on an effort beside thinking off
         // ("Conflicting thinking settings"). Its own default is high, which Gemiddeld becomes; Maximaal is its xhigh.
         if qwen4 { effort = !s.thinking ? "off" : ["low": "low", "max": "xhigh"][s.reasoningEffort] ?? "high" }
-        // Glimmer's knows low, medium, high and xhigh, and stops on "max". It has no off: Splash opens the answer itself then
-        if glimmer && effort == "max" { effort = "xhigh" }
-        var kwargs: [String: Any] = ["enable_thinking": s.thinking, "reasoning_effort": effort]
+        // Glimmer's knows low, medium, high and xhigh, and stops on "max". It has no off: off is low (see noThinking)
+        if glimmer { effort = !s.thinking ? "low" : effort == "max" ? "xhigh" : effort }
+        var kwargs: [String: Any] = ["enable_thinking": s.thinking || glimmer, "reasoning_effort": effort]
         // the thinking of the steps since the last question goes back (reasoning_content), that of earlier questions not:
         // Qwen3.8's template keeps all of it by default, which made a conversation grow three times as fast (measured with
         // Qwen3.8-Flash-Next: 2,217 against 729 tokens after three questions). Qwen's card names this for agents.

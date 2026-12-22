@@ -130,7 +130,7 @@ final class SplashIntegrationTests: XCTestCase {
         XCTAssertNil(plain.last?.error)
         XCTAssertFalse(plain.last?.text.isEmpty ?? true)
         XCTAssertGreaterThan(plain.last?.tokensPerSecond ?? 0, 5, "the speed comes from Splash's timings")
-        if model.family != "inkling" { XCTAssertTrue(plain.last?.reasoning.isEmpty ?? false, "thinking off means off") }
+        if !["inkling", "glimmer"].contains(model.family) { XCTAssertTrue(plain.last?.reasoning.isEmpty ?? false, "thinking off means off") }
 
         let thought = try await ask("Hoeveel positieve gehele getallen kleiner dan 100 zijn deelbaar door 3 of door 5? Eindig met: ANTWOORD: <getal>", thinking: true)
         show("thinking", thought)

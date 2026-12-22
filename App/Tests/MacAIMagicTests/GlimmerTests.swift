@@ -39,10 +39,26 @@ final class GlimmerTests: XCTestCase {
             for (chosen, sent) in ["low": "low", "medium": "medium", "high": "high", "max": "xhigh"] {
                 (s.thinking, s.reasoningEffort) = (thinking, chosen)
                 let kwargs = ChatClient.templateKwargs(qwen: chat.isQwen, qwen4: chat.isQwen4, glimmer: chat.isGlimmer)
-                XCTAssertEqual(kwargs["reasoning_effort"] as? String, sent)
-                XCTAssertEqual(kwargs["enable_thinking"] as? Bool, thinking)
+                XCTAssertEqual(kwargs["reasoning_effort"] as? String, thinking ? sent : "low")
+                XCTAssertEqual(kwargs["enable_thinking"] as? Bool, true, "it has no off")
             }
         }
+    }
+
+    /// Thinking off is a short thought: held to no thinking at all it repeated itself and skipped its tools.
+    func testThinkingOffIsAShortThought() {
+        var body: [String: Any] = ["max_tokens": 400, "chat_template_kwargs": ["enable_thinking": false]]
+        ChatClient.noThinking(&body, family: "glimmer")
+        let kwargs = body["chat_template_kwargs"] as? [String: Any]
+        XCTAssertEqual(kwargs?["enable_thinking"] as? Bool, true)
+        XCTAssertEqual(kwargs?["reasoning_effort"] as? String, "low")
+        XCTAssertEqual(body["thinking_token_budget"] as? Int, ChatClient.glimmerLeastThinking)
+        XCTAssertEqual(body["max_tokens"] as? Int, 400 + ChatClient.glimmerLeastThinking, "the answer keeps its room")
+        // a request about a conversation that thinks keeps its effort, so the engine need not read it all again
+        var later: [String: Any] = ["chat_template_kwargs": ["enable_thinking": true, "reasoning_effort": "xhigh"]]
+        ChatClient.noThinking(&later, family: "glimmer")
+        XCTAssertEqual((later["chat_template_kwargs"] as? [String: Any])?["reasoning_effort"] as? String, "xhigh")
+        XCTAssertNil(later["max_tokens"])
     }
 
     /// Planned from the real file when it is on disk: whole on the GPU of a Mac with 128 GB, also with a long context.
