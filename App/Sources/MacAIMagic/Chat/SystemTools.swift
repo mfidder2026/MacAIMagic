@@ -73,10 +73,12 @@ enum SystemTools {
         let args = Array(w.dropFirst())
         let first = args.first ?? ""
         switch program {
-        case "sw_vers", "system_profiler", "df", "du", "uptime", "vm_stat", "whoami", "id", "hostname", "uname", "ps",
+        case "sw_vers", "system_profiler", "df", "du", "uptime", "vm_stat", "whoami", "id", "hostname", "uname",
              "last", "ls", "cat", "head", "tail", "wc", "mdfind", "mdls", "file", "stat", "which", "date", "ioreg",
              "lsof", "networkQuality", "kextstat":
             return true
+        // with -E, or e among the letters without a dash, ps shows the environment of programs, and keys are kept there
+        case "ps": return !args.contains { $0.hasPrefix("-") && $0.contains("E") } && (first.hasPrefix("-") || !first.contains("e"))
         case "sfltool": return first == "dumpbtm"
         case "dscacheutil": return first == "-q"
         case "find": return !args.contains { ["-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprintf", "-fls"].contains($0) }
@@ -242,6 +244,18 @@ enum SystemTools {
         return (clean(out), exitCode(out) == 0)
     }
 
+    /// A command that only looks (system_read, and the check of a step): behind the fence, so that keys, passwords,
+    /// browser profiles and mail stay closed. A check may be any command, and the approval card does not show it.
+    static func read(_ command: String, timeout: Int = 120) async -> (output: String, ok: Bool) {
+        // `launchctl list` and log refuse to work in any sandbox; their reading commands show no files of the user
+        let program = isReadOnly(command) ? words(command).map { ($0[0] as NSString).lastPathComponent } : nil
+        let fence = program == "launchctl" || program == "log" ? nil : CommandSandbox.reading(in: home)
+        // zsh has a log of its own, so `log show` never reached macOS's
+        let line = command.hasPrefix("log ") ? "command " + command : command
+        let out = await WorkspaceTools.runShell(line, in: home, timeout: timeout, sandbox: fence)
+        return (clean(out), exitCode(out) == 0)
+    }
+
     /// A text inside an AppleScript string literal.
     static func appleScriptString(_ s: String) -> String {
         "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
@@ -356,7 +370,7 @@ enum SystemTools {
         var out: [String?] = []
         for s in steps {
             if !s.check.isEmpty, let check = readableCheck(s.check) {
-                let r = await runUser(check, timeout: 20)
+                let r = await read(check, timeout: 20)
                 out.append(r.output.isEmpty ? L("(leeg)") : r.output)
             } else {
                 out.append(nil)
@@ -388,7 +402,7 @@ enum SystemTools {
             if exitCode(out) == 0 { change.exports[domain] = file }
         }
         for (i, s) in steps.enumerated() where !s.check.isEmpty {
-            change.results[i].before = await runUser(s.check, timeout: 30).output
+            change.results[i].before = await read(s.check, timeout: 30).output
         }
         let ran = await runInOrder(steps.map { ($0.apply, $0.admin) }, prompt: L("MacAIMagic wil deze wijziging maken: \(summary)"), snapshot: change.snapshot)
         for (i, r) in ran.enumerated() {
@@ -396,7 +410,7 @@ enum SystemTools {
             change.results[i].ran = true
             change.results[i].ok = r.ok
             change.results[i].output = r.output
-            if !steps[i].check.isEmpty { change.results[i].after = await runUser(steps[i].check, timeout: 30).output }
+            if !steps[i].check.isEmpty { change.results[i].after = await read(steps[i].check, timeout: 30).output }
         }
         save(change, folder: folder)
         return change
@@ -433,7 +447,7 @@ enum SystemTools {
             for p in programs.sorted() { _ = await runUser("killall \(p)", timeout: 20) }
         }
         for (i, s) in change.steps.enumerated() where change.results[i].ran && !s.check.isEmpty {
-            let now = await runUser(s.check, timeout: 30).output
+            let now = await read(s.check, timeout: 30).output
             let before = change.results[i].before
             lines.append("\(i + 1). check: " + (now == before ? "back to \"\(before.prefix(200))\"" : "now \"\(now.prefix(200))\", before it was \"\(before.prefix(200))\""))
         }

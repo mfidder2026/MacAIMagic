@@ -94,6 +94,21 @@ final class SystemToolsTests: XCTestCase {
         }
     }
 
+    /// Behind the fence what a diagnosis needs still answers (launchctl list and top need a rule of their own), and the
+    /// environment of programs, where keys are kept, is not shown.
+    func testReadingWorksBehindTheFence() async {
+        let on = Settings.shared.sandboxCommands
+        Settings.shared.sandboxCommands = true
+        defer { Settings.shared.sandboxCommands = on }
+        for c in ["launchctl list", "top -l 1 -n 3", "ps aux", "defaults read com.apple.dock", "pmset -g", "scutil --dns", "df -h", "sysctl vm.swapusage", "log show --last 1s"] {
+            let r = await SystemTools.read(c, timeout: 30)
+            XCTAssertTrue(r.ok && !r.output.isEmpty, "\(c): \(r.output)")
+        }
+        for c in ["ps -E", "ps -axEww", "ps eww", "ps auxe"] { XCTAssertFalse(SystemTools.isReadOnly(c), c) }
+        for c in ["ps", "ps aux", "ps -ef", "ps -axo pid,etime,command"] { XCTAssertTrue(SystemTools.isReadOnly(c), c) }
+        XCTAssertNotNil(CommandSandbox.note("cat: x: Operation not permitted", policy: .init(root: SystemTools.home, readOnly: true)))
+    }
+
     /// The check and zsh must read a command the same way: whatever zsh would read as a second command, an escaped
     /// option, an expansion or another program is refused (each of these was tried with harmless echoes in zsh).
     func testTheShellReadsACommandAsTheCheckDoes() {

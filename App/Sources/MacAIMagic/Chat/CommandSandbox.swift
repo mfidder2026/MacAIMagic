@@ -23,11 +23,19 @@ enum CommandSandbox {
         var writable: [URL] = []
         /// The internet; without it only this Mac (a test server, VICE's monitor).
         var network = true
+        /// For system_read and the checks of a plan: the whole Mac may be read except the secrets, and only temporary
+        /// folders written.
+        var readOnly = false
     }
 
     /// The fence for a command in `root` as the user set it, or nil when it is switched off.
     static func policy(_ root: URL, writable: [URL] = []) -> Policy? {
         Settings.shared.sandboxCommands ? Policy(root: root, writable: writable, network: Settings.shared.sandboxNetwork) : nil
+    }
+
+    /// The fence for a command that only looks at this Mac, or nil when the fence is switched off.
+    static func reading(in root: URL) -> Policy? {
+        Settings.shared.sandboxCommands ? Policy(root: root, readOnly: true) : nil
     }
 
     // MARK: - folders
@@ -126,8 +134,8 @@ enum CommandSandbox {
         let root = real(policy.root.path)
         let data = real(appData.path)
         let inHome = { (paths: [String]) in paths.map { home + "/" + $0 } }
-        var writable = [root] + policy.writable.map { real($0.path) } + temporary + inHome(caches)
-        let git = worktreeGitFolder(policy.root)
+        var writable = policy.readOnly ? temporary : [root] + policy.writable.map { real($0.path) } + temporary + inHome(caches)
+        let git = policy.readOnly ? nil : worktreeGitFolder(policy.root)
         if let git { writable.append(git) }
 
         var p = """
@@ -143,7 +151,7 @@ enum CommandSandbox {
         // the app's own data (conversations, connectors with their keys): only what a command needs of it
         p += "(deny file-read* file-write* \(try folders([data])))\n"
         p += "(allow file-read* (literal \(try quoted(data))) \(try folders(["Skills", "Studio", "StudioAttempts", "Sandbox", "models"].map { data + "/" + $0 })))\n"
-        let inside = ([root] + policy.writable.map { real($0.path) }).filter { $0.hasPrefix(data + "/") }
+        let inside = policy.readOnly ? [] : ([root] + policy.writable.map { real($0.path) }).filter { $0.hasPrefix(data + "/") }
         if !inside.isEmpty { p += "(allow file-read* file-write* \(try folders(inside)))\n" }
         p += "(deny file-read* file-write* \(try folders(inHome(secrets))))\n"
         // the ways out: an app or a job started by another process runs without the fence
@@ -155,7 +163,7 @@ enum CommandSandbox {
         (deny user-preference-read (preference-domain "app.fremen.macaimagic") (preference-domain "app.fremen.macaimagic.portable"))
         (deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") (global-name "com.apple.securityd") (global-name "com.apple.secd"))
         (deny network-outbound (remote unix-socket (path-regex #"/(docker|com\\.apple\\.launchd\\.[^/]*/Listeners|agent\\.[0-9]+|S\\.gpg-agent.*)(\\.sock)?$")))
-        (allow process-exec (with no-sandbox) (literal "/bin/ps"))
+        (allow process-exec (with no-sandbox) (literal "/bin/ps")\(policy.readOnly ? " (literal \"/usr/bin/top\")" : ""))
 
         """
         if !policy.network {
@@ -210,6 +218,10 @@ enum CommandSandbox {
     /// would change the start of every conversation.
     static func note(_ output: String, policy: Policy) -> String? {
         let text = output.lowercased()
+        if policy.readOnly {
+            guard text.contains("operation not permitted") else { return nil }
+            return "[Reading the system cannot open keys, passwords, browser profiles, mail or MacAIMagic's own data. If this command needs one of those, do not try to get around it: tell the user what you wanted to look at.]"
+        }
         var signs = ["operation not permitted", "sandbox_apply", "error -54", "could not read username", "eperm", "permission denied (publickey"]
         if !policy.network { signs += ["could not resolve", "enotfound", "network is unreachable", "nodename nor servname", "eai_again"] }
         guard signs.contains(where: text.contains) else { return nil }

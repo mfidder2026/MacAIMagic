@@ -13,14 +13,14 @@ While an engine runs, the lowest free memory and the highest pressure level are 
 engine this script started is stopped and the run ends.
 
 Usage: tools/engine_compare.py <out.json> [engines, default mtplx,splash,own; splash@<version> for an earlier Splash]
-Needs: the app without a running model, MTPLX with its model in ~/.mtplx/models, Splash installed by the app.
+Needs: the app without a running model (MACAIMAGIC_DATA=<folder> uses another data folder than the app's), MTPLX with its model in ~/.mtplx/models, Splash installed by the app.
 Results: docs/RESEARCH.md sections 35 and 50.
 """
 import importlib.util, json, os, re, signal, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser("~")
-APP = HOME + "/Library/Application Support/MacAIMagic"
+APP = os.environ.get("MACAIMAGIC_DATA") or HOME + "/Library/Application Support/MacAIMagic"
 PORT = 8098
 URL = f"http://127.0.0.1:{PORT}"
 OUT = sys.argv[1]

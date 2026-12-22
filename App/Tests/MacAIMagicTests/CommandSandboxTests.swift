@@ -51,6 +51,19 @@ final class CommandSandboxTests: XCTestCase {
         }
         let fine = await cat("cat '\(home.path)/Documents/gewoon.txt' '\(home.path)/data/Skills/s/SKILL.md'")
         XCTAssertTrue(fine.contains("inhoud-van-gewoon.txt") && fine.contains("inhoud-van-SKILL.md"), fine)
+        // system_read: the same secrets, and nothing written, also not in the folder it runs in
+        let reading = try CommandSandbox.profile(.init(root: home, readOnly: true), home: home, appData: home.appendingPathComponent("data"))
+        func look(_ command: String) async -> String {
+            await WorkspaceTools.runShell("", in: home, timeout: 20, executable: CommandSandbox.executable, arguments: ["-p", reading, "/bin/zsh", "-fc", command])
+        }
+        for f in files + ["data/conversations.json"] {
+            let path = home.appendingPathComponent(f).path
+            let out = await look("cat '\(path)'; head -c 100 '\(path)'; tail '\(path)'; find '\((path as NSString).deletingLastPathComponent)' -type f")
+            XCTAssertFalse(out.contains("inhoud-van"), "\(f): \(out)")
+        }
+        let plain = await look("cat Documents/gewoon.txt; echo nee > nieuw.txt; mkdir .cache")
+        XCTAssertTrue(plain.contains("inhoud-van-gewoon.txt"), plain)
+        XCTAssertFalse(fm.fileExists(atPath: home.appendingPathComponent("nieuw.txt").path) || fm.fileExists(atPath: home.appendingPathComponent(".cache").path), plain)
     }
 
     /// The home folder as work folder: its files are free, its keys and start files are not.

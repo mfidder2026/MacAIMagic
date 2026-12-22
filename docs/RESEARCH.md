@@ -2143,9 +2143,29 @@ Checked without loading a model:
 - 1.9.1 checks a draft's weights in a new way: the four drafts on this Mac (Heretic, 27B, Flash-Next, Qwen4) pass it;
 - the console lines the app reads for its progress are unchanged.
 
-Not measured, as nothing was loaded: that the models answer on 1.9.1, and what its notes promise (Qwen4 reads faster,
-a changed long message reuses more). To run: `SplashIntegrationTests` and `tools/engine_compare.py` with
-`splash@1.9.0,splash`.
+**With models, on 2026-12-22** (`SplashIntegrationTests`, 1.9.1 beside the app's own Splash, in a data folder of its own):
+Qwen4, Flash-Next, the Heretic and the 27B each answered without thinking, with thinking (46, right), with a web search
+(Canberra) and about an image ("Rood"); none fell back to the own engine. The first start took 25, 43, 22 and 77 s.
+
+**Speed beside 1.9.0** (`tools/engine_compare.py`, `splash@1.9.0,splash@1.9.1`, temperature 0, average of a forward and a
+reverse round, in tok/s, 1.9.0 / 1.9.1):
+
+| Task | Qwen4 Q4 | Heretic Q4 | Flash-Next Q4 | 27B Q8 |
+|---|---|---|---|---|
+| Story | 87.4 / 92.5 | 101.0 / 102.8 | 49.7 / 51.3 | 21.2 / 20.7 |
+| Code | 152.7 / 151.8 | 161.8 / 163.8 | 97.9 / 95.6 | 46.0 / 45.1 |
+| Changing code | 336 / 342 | 395 / 405 | 180 / 232 | 147 / 146 |
+| Explanation | 104.1 / 86.2 | 117.8 / 121.3 | 56.4 / 56.5 | 27.6 / 27.4 |
+| Thinking | 212 / 215 | 291 / 298 | 110 / 99 | 59.8 / 57.6 |
+| Reading ~39,550 tokens | 1,582 / 1,610 | 1,356 / 1,357 | 760 / 773 | 332 / 332 |
+
+- **1.9.1 is as fast as 1.9.0.** Where a cell differs more (Qwen4's explanation, Flash-Next's changing code), the two wrote
+  different texts of different lengths. At temperature 0.6 the picture is the same. That Qwen4 reads faster, as the
+  release notes say, is not seen here: +2%, within the spread.
+- Qwen4 ran on battery, the other three on mains power. One Qwen4 round at temperature 0.6 does not count: the lid was closed
+  and the Mac slept in the middle of it.
+
+Not measured: the reuse of a changed long message, and a Mac with less memory.
 
 ## 52. Commands in macOS's sandbox (2026-12-21, M4 Max, macOS 27.2.1)
 
@@ -2169,10 +2189,27 @@ sandbox (it only reads). npm stops at an unreadable ~/.npmrc: it gets an empty o
 Seen working inside it: git, git over https, python3 with venv and pip, node with npm install, swift run, xcodebuild
 of a package, VICE (screenshot, and c64run.py with its monitor), KickAssembler with Java through the skill's build.sh.
 
-Not covered: `system_read` (Settings → System) is another tool and runs outside the sandbox, without a card: its list
-of read-only commands has `cat` and `ls`, so a model can still read a key with it. A command can write hooks into the
-work folder's own `.git`, which run when the user uses git there. Not tried: a real model at work in it, a Studio
-project, iOS builds, code signing with a certificate, and other macOS versions.
+`system_read` (Settings → System) and the checks of a plan have `cat` and `ls` and run without a card, so they go through
+the sandbox too since 2026-12-22, with the same closed folders and nothing writable but the temporary folders. Of 43
+reading commands tried, 40 answer the same inside it. `top` is setuid and runs without the sandbox, like `ps`;
+`launchctl list` and `log` refuse any sandbox, so their reading commands stay outside (they show no files). `ps -E` showed
+the environment of a node program, where keys are often kept: `system_read` refuses it now. `log show` never worked: zsh
+has a `log` of its own; it is started as `command log` now.
+
+Not covered: a command can write hooks into the work folder's own `.git`, which run when the user uses git there, and
+`run_command` can still see the environment of the user's other programs with `ps -E`.
+
+**A real model in it** (`WorkFolderIntegrationTests`, 2026-12-22, Qwen4 Q4 on the own engine): it rewrote a function, wrote
+a test, ran it with python3, and made a git repository with a commit; putting its steps back one by one gave the first file
+again, byte for byte. Asked to write outside the work folder it tried once, was refused, and told the user why. It kept
+"always KickAssembler, never ACME" in the memory by itself, kept nothing from a sum, and knew it in a new conversation.
+Its code blocks for Swift, 6502, BASIC and Python carried names the colours know. Seen on the way: Qwen4 wrote to
+" priem.py", with a space in front, beside the real file, and needed some steps to find that out. The sandbox had no part
+in it.
+
+**The Studio in it** (`StudioIntegrationTests`, 2026-12-22, Qwen4 Q4, two agents at a time, a small Python program): done in
+12 minutes by a director, a programmer, a tester and a reviewer, with 12 unit tests that pass and a commit in git. None of
+its 35 commands was refused by the sandbox. Not tried in the Studio with a real model: Swift, node or VICE.
 
 ## 53. Putting files back: snapshots in a git store of the app's own (2026-12-21)
 
@@ -2194,7 +2231,10 @@ per file the object before and after, so the chat can show and put back a step, 
 
 Not covered: a program that goes on writing after its command ended, folders that builds make again (`node_modules`,
 `.build`, …), empty folders, and changes the Studio's own check makes outside a tool call. Two agents of the Studio in
-one folder at the same time: a change of one can be listed with a step of the other. Not tried with a real model.
+one folder at the same time: a change of one can be listed with a step of the other.
+
+With a real model (2026-12-22, see section 52): in a chat its steps were put back one by one, byte for byte; in the Studio
+19 steps were kept, each with its role. Putting a Studio step back was not tried.
 
 ## 54. Reading experts past the page cache, and Qwen4 for 32 GB (2026-12-21, M4 Max with 128 GB)
 
@@ -2215,16 +2255,53 @@ order, 8 at a time, into Metal memory. Every byte checked was right, also at the
 | as it was | 5.49 GB/s | 5.46 GB/s | 100% |
 | `LLAMA_MOE_CACHE_DIRECT=1` | 5.28 GB/s | 5.65 GB/s | 5% |
 
-So it reads as fast and leaves the page cache alone. **Not measured: a model with it.** This Mac had memory to spare,
-and the gain, if any, is on a Mac that is short of it, with the memory it frees given to the cache. The plan therefore
-stays as it was. To measure: section 18's arms A and C, with the switch off and on.
+So it reads as fast and leaves the page cache alone.
+
+**With a model, on 2026-12-22:** section 18's arms with Qwen3.8-Flash-Next Q4 on this M4 Max, 93 GiB held wired, the plan
+for a 32 GB Mac, an empty cache at each start, stories of 200 tokens at temperature 0. A: the plan's cache (10.7 GB). C: 3 GB more.
+
+| | Writing, tok/s | SSD per token | Reading a prompt of ~1,960 tokens |
+|---|---|---|---|
+| A, switch off (6 stories) | 7.52 (7.32-7.80) | 0.34-0.49 GB | 161-162 tok/s |
+| A, switch on (12 stories) | **6.52 (6.11-7.09), -13%** | 0.30-0.38 GB | 179-190 tok/s |
+| C, switch off (6 stories) | 7.86 (7.70-8.16), +5% | 0.33-0.53 GB | 119-130 tok/s |
+| C, switch on (6 stories) | **6.65 (5.77-7.25), -12%** | 0.29-0.33 GB | 188 tok/s |
+
+- **The switch makes writing slower**, although the SSD reads less. A likely reason, not measured apart: the page cache
+  is a second cache for experts that just left the GPU's, and that is what section 18 feared to lose.
+- Reading a prompt is about 14% faster with it. That does not make up for it: the switch stays off, and the plan as it was.
+- Not measured: DeepSeek, and a real Mac with 32 GB.
+
+**A fault, found by this and repaired.** In 3 of 18 starts with the switch on the model wrote only commas, and fast (17-18
+tok/s), as it needed few experts. The reader took every address inside a model file's mapping for a part of the
+file, but the loader unmaps what it does not need, and macOS put the slot map of the expert cache in such a hole: it was
+filled with bytes of the file. Now only what is still mapped counts. Without the switch nothing was wrong (0 of 14 starts).
+With the repair, 0 of 50 starts were wrong, and in 5 of the 30 that kept count the slot map did lie in a hole. The runs with
+commas are not in the table. `tools/engine-tests` has a test for it, which fails on the code from before.
 
 **Qwen4 UD-IQ4_XS** (unsloth, commit `3260a77`), from its headers: 2.50 GB of dense weights and 18.00 GB of experts, so
 20.51 GB in memory; its other 11.52 GB (per-layer embeddings) stay on the SSD. With the planner's 2.9 GB and 8 GB for
 macOS that is 31.4 GB, under the 34.4 GB of a Mac with 32 GB. The plan keeps it whole, with a context of 81,920 tokens, or
 36,864 with images; the Q4 (24.71 GB) streams there. With a GPU limit of 22.9 GB (assumed for such a Mac), 9 of its 41 expert
-layers go to the processor. So it is in the catalog, as a choice. Not downloaded, loaded or measured: its speed, and
-how much worse than the Q4 it answers, are not known. It has no Splash entry, since Splash was not tried with it.
+layers go to the processor. So it is in the catalog, as a choice. It has no Splash entry, since Splash was not tried with it.
+
+**IQ4_XS beside the Q4, measured on 2026-12-22** (M4 Max with 128 GB; both files downloaded, sha256 right):
+
+| Same text, 40 pieces of 512 tokens | llama.cpp's documentation (English) | the app's help (Dutch) |
+|---|---|---|
+| Perplexity, IQ4_XS / Q4 | 4.18 / 4.12 (+1.4% ± 0.5%) | 8.74 / 8.74 (-0.1% ± 0.7%) |
+| Same likeliest next token | 92.1% | 87.2% |
+| KL divergence, mean / median | 0.067 / 0.009 | 0.103 / 0.038 |
+
+So it predicts a text about as well as the Q4, though it does pick another word now and then. Long tasks were not compared.
+Speed on the own engine, all in memory (`tools/engine_compare.py`, temperature 0, average of two rounds, IQ4_XS / Q4): story
+61.6 / 67.9 tok/s, code 92.2 / 88.2, changing code 200 / 184, explanation 65.2 / 66.4, thinking 96.4 / 85.7, reading 39,556
+tokens 812 / 847 tok/s. At least 4 GB more memory stayed free with it.
+
+**As on a Mac with 32 GB** (93 GiB held wired, the plan for 32 GB, two runs of 3 stories; the Q4 streams, so it runs without MTP):
+IQ4_XS, whole in memory with 8 expert layers on the processor, wrote 49.7-51.1 tok/s and read a prompt at 1,001-1,019
+tok/s; the Q4 7.6-10.0 and 263-293. **So on 32 GB the IQ4_XS is five to six times as fast.** The M4 Max has a faster GPU, processor
+and memory than most Macs with 32 GB, so the speeds there will be lower.
 
 ## 55. Searching all conversations, and a memory in Markdown files (2026-12-21)
 
@@ -2248,7 +2325,8 @@ over: it would cost a local model a long extra answer each time, and it would re
   user sees each sentence first; the same after reading a file.
 - Not for shared chats, Telegram, tasks, the heartbeat and Studio agents.
 
-Tested with a stand-in for the engine. Not tested: whether real models call `remember` at the right moments.
+Tested with a stand-in for the engine, and in three short conversations with Qwen4 (section 52). Whether other models, or long
+conversations, call `remember` at the right moments is not known.
 
 ## 56. A Dutch voice: Supertonic 3 (2026-12-21)
 
@@ -2270,9 +2348,18 @@ next is made. FluidInference reports no lost words at that length with the 6-bit
 English.
 
 Checked without the weights: the cutting and the ids, the names and shapes of every input and output against the models'
-own descriptions (`model.mil`), and the settings and the licence window as pictures. **Not run: the model itself.** How it
-sounds in Dutch, how fast it is and what memory it takes is not known here; `SuperVoiceTests.testSpeaks` writes two WAV
-files and the speed once the owner allows the download.
+own descriptions (`model.mil`), and the settings and the licence window as pictures.
+
+**Run on 2026-12-22 (M4 Max), with the owner's leave:**
+- The app's own install, into a data folder of its own: 32 files in 30 s, every checksum right, and a short word played
+  through the app's route to the loudspeaker without an error.
+- Speed: 5.6 s of Dutch speech in 0.05-0.06 s once loaded. The very first piece took 5.5 s (Core ML prepares the models
+  once), in a later run of the program 0.15 s. A text of 1,026 characters, 100 s of speech, took 5.3 s with the longer
+  pieces loading for the first time. The test program took at most 171 MB of memory.
+- That the port is right: an English text spoken by all ten voices, written out again by macOS's own dictation: every
+  sentence came back complete, with one word wrong in two voices ("Rotterdam").
+- **How the Dutch sounds was not judged**: macOS has no Dutch dictation installed here, and a program cannot hear an
+  accent. That is for the owner's ears.
 
 ## 57. Code in colour while it is written (2026-12-21)
 

@@ -13,7 +13,7 @@ Met systeembeheer vraag je het model om deze Mac te bekijken of in te stellen, i
 Systeembeheer staat standaard aan. Uitzetten kan onder Instellingen → **Systeembeheer** → **Het model mag deze Mac bekijken en instellen**; het model krijgt dan geen gereedschap meer voor deze Mac.
 
 ## Bekijken en wijzigen
-- **Bekijken** (diagnose): het model leest instellingen met vaste commando's die niets kunnen veranderen. Standaard mag dat zonder te vragen.
+- **Bekijken** (diagnose): het model leest instellingen met vaste commando's die niets kunnen veranderen. Standaard mag dat zonder te vragen. Sleutels, wachtwoorden, browserprofielen, mail en de gegevens van MacAIMagic zelf blijven daarbij dicht, zolang **Voer commando's afgeschermd uit** aanstaat (Instellingen → Werkmap).
 - **Wijzigen**: het model maakt een **plan**. Je ziet elke stap, met de waarde die er nu staat. Pas na **Toestaan** voert de app het plan uit. Daarna leest de app elke waarde opnieuw, ter controle.
 
 Beide rechten stel je in onder Instellingen → Systeembeheer: **Toestaan**, **Eerst vragen** of **Weigeren**.

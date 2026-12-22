@@ -698,7 +698,7 @@ final class ChatClient: ObservableObject {
                 if !ok { return ("The user did not allow this. Ask what they want instead, or continue without it.", true) }
             default: break
             }
-            let out = await SystemTools.runUser(command, timeout: 120)
+            let out = await SystemTools.read(command, timeout: 120)
             return ((out.output.isEmpty ? "(no output)" : out.output) + (out.ok ? "" : "\n[the command failed]"), false)
 
         case "system_change":

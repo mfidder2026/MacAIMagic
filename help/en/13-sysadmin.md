@@ -13,7 +13,7 @@ With system management you ask the model, in plain words, to look at this Mac or
 System management is on by default. Turn it off under Settings → **System management** → **The model may look at and set up this Mac**; the model then gets no tools for this Mac.
 
 ## Looking and changing
-- **Looking** (diagnosis): the model reads settings with fixed commands that cannot change anything. By default this is allowed without asking.
+- **Looking** (diagnosis): the model reads settings with fixed commands that cannot change anything. By default this is allowed without asking. Keys, passwords, browser profiles, mail and MacAIMagic's own data stay closed, as long as **Run commands in a sandbox** is on (Settings → Work folder).
 - **Changing**: the model makes a **plan**. You see every step, with the value it has now. Only after **Allow** does the app carry out the plan. Then it reads every value again, as a check.
 
 You set both rights under Settings → System management: **Allow**, **Ask first** or **Deny**.
