@@ -75,6 +75,9 @@ struct GGUFIndex {
         // Inkling-2-Mini: 8 of its 24 layers have full attention, the others a sliding window of 1024 positions with a
         // fixed cache; WinAIMagic measured 512 MiB for 16K positions in 16 bits (RTX 5060 Ti)
         case "inkling2_loop": return 32_768
+        // Glimmer 1.5: 13 of its 52 layers have full attention, 2 KV heads of 128 in 16 bits; the others a sliding window of
+        // 2,048 positions with a fixed cache of some 80 MB. Worked out from its header, not measured
+        case "muse-glimmer": return 13_312
         // Qwen3.6-35B-A3B: 10 of its 40 layers have attention, 20,480 bytes per token in f16, and its MTP layer 2,048
         // more (llama-server log, M3 Max). With 32,000 a Mac with 32 GB got 24K of context once the MTP file came.
         case "qwen35moe": return 22_528

@@ -30,6 +30,9 @@ struct ModelInfo: Codable, Identifiable, Hashable {
     let recommend: Bool?
     /// Splash can run it (a second engine, on an M3 or newer): its DFlash2 draft. Nil: only MacAIMagic's own engine.
     let splash: SplashInfo?
+    /// Only Splash reads this model's images: the own engine does not know its vision file (Glimmer 1.5's came to llama.cpp
+    /// after b12828) and would not start with it, so there it runs on text alone.
+    let visionOnSplashOnly: Bool?
 
     var totalSize: UInt64 { files.reduce(0) { $0 + $1.size } }
     var isDeepSeek: Bool { family == "deepseek" }

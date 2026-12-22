@@ -18,13 +18,15 @@ Elke kaart zegt voor deze Mac of het model **helemaal in het geheugen past**, **
 
 **Qwen4-35B-A3B** is er in twee maten: de **Q4** (25 GB in het geheugen) past helemaal vanaf een Mac met 48 GB, de kleinere **IQ4_XS** (21 GB) ook op 32 GB. De kleinere antwoordt bijna even goed. Met 32 GB is hij vijf tot zes keer zo snel als de Q4, omdat hij niets van de SSD hoeft te lezen (gemeten op een M4 Max met zoveel geheugen vrij; andere Macs zijn trager).
 
+**Muse-Glimmer-1.5-30B** (Meta, december 2026) is een dicht model van 30B voor programmeren en agentwerk. Meta heeft het zelf op 4 bit getraind, dus het neemt maar 16 GB in en past vanaf een Mac met 32 GB. Het is gemaakt voor **Splash** (zie hieronder); alleen daarop leest het ook afbeeldingen. Snelheid op deze app is nog niet gemeten.
+
 **Voor een Mac met 8 of 16 GB** zijn er twee kleine modellen. **Ministral-3-8B** leest ook afbeeldingen en wordt aangeraden op 16 GB. **Ling-3.0-tiny** gebruikt maar 1B van zijn 8B per woord en is daardoor drie keer zo snel, maar leest geen afbeeldingen. Het wordt aangeraden op 8 GB, waar macOS het grootste deel in het geheugen houdt en de rest van de SSD leest.
 
 ## Splash: sneller op een M3 of nieuwer
-Op een Mac met een **M3 of nieuwer** en **macOS 26.4** kan een tweede engine, **Splash** (van incoAI, open source), vijf modellen draaien: **Qwen3.6**, de **Heretic** daarvan, **Qwen3.8-27B**, **Qwen3.8-Flash-Next** en **Inkling-2-Mini**. Gemeten op een M3 Max met Qwen3.6 is hij even snel op gewone tekst en 40 tot 100% sneller op code en met nadenken. Qwen3.8-Flash-Next is er 45 tot 70% sneller op code, en met nadenken bijna 60%. De antwoorden komen op dezelfde manier binnen; de chat, taken, Telegram en de API merken het verschil niet.
+Op een Mac met een **M3 of nieuwer** en **macOS 26.4** kan een tweede engine, **Splash** (van incoAI, open source), zeven modellen draaien: **Qwen3.6**, de **Heretic** daarvan, **Qwen3.8-27B**, **Qwen3.8-Flash-Next**, **Qwen4-35B-A3B Q4**, **Inkling-2-Mini** en **Muse-Glimmer-1.5-30B**. Gemeten op een M3 Max met Qwen3.6 is hij even snel op gewone tekst en 40 tot 100% sneller op code en met nadenken. Qwen3.8-Flash-Next is er 45 tot 70% sneller op code, en met nadenken bijna 60%. De antwoorden komen op dezelfde manier binnen; de chat, taken, Telegram en de API merken het verschil niet.
 
 1. **Instellingen → Engine → Splash → Installeer Splash** (ongeveer 120 MB, wordt gecontroleerd).
-2. Op de kaart van het model: **Sneller met Splash: gokmodel downloaden** (ongeveer 1 GB, voor Qwen3.8-Flash-Next 1,2 GB, voor Qwen3.8-27B 3,85 GB). Het gokmodel raadt de volgende woorden; Splash controleert ze in één keer.
+2. Op de kaart van het model: **Sneller met Splash: gokmodel downloaden** (ongeveer 1 GB, voor Qwen3.8-Flash-Next 1,2 GB, voor Qwen3.8-27B 3,85 GB, voor Muse-Glimmer 5,5 GB). Het gokmodel raadt de volgende woorden; Splash controleert ze in één keer.
 3. Start het model. Op de kaart staat dan **ACTIEF · SPLASH**. De eerste start leest het hele modelbestand één keer en duurt daarom langer.
 
 Een model blijft op de eigen engine als het niet helemaal in het geheugen past, als er een cluster meedoet, of als **Splash gebruiken waar het kan** uit staat. Start Splash niet, dan neemt de eigen engine het model meteen over, en een melding boven de chat zegt waarom. Op een M1 of M2 zie je alleen waarom het niet kan.

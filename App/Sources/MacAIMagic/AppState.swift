@@ -157,6 +157,11 @@ final class AppState: ObservableObject {
                         cluster: cluster.rpcArgument != nil, refused: splashRefused.contains(m.id))
     }
 
+    /// Whether the engine can read images with this model's vision file (see `visionOnSplashOnly`).
+    nonisolated static func readsImages(_ m: ModelInfo, on kind: EngineController.Kind) -> Bool {
+        kind == .splash || m.visionOnSplashOnly != true
+    }
+
     /// Splash did not start (or stopped by itself): the own engine takes the model over, and the chat says why.
     private func splashFailed(_ why: String) {
         guard let m = engine.model else { return }
@@ -278,14 +283,15 @@ final class AppState: ObservableObject {
         }
         let slots = max(1, studioSlots)
         chat.contextLimit = plan.contextSize / slots
-        chat.seesImages = useVision(index) && models.visionURL(m) != nil
         let rpc = cluster.rpcArgument
         // Splash writes one answer at a time: the Studio's agents run on the own engine
         let kind = slots > 1 ? .llama : engineKind(for: m, plan: plan)
         engine.parallel = kind == .llama ? slots : 1
         chat.gate.capacity = engine.parallel
+        let vision = useVision(index) && Self.readsImages(m, on: kind) ? models.visionURL(m) : nil
+        chat.seesImages = vision != nil
         engine.start(model: m, shards: models.shardURLs(m), plan: plan,
-                     vision: useVision(index) ? models.visionURL(m) : nil, draft: models.draftURL(m),
+                     vision: vision, draft: models.draftURL(m),
                      rpc: rpc, kind: kind, splashDraft: kind == .splash ? models.splashDraftURL(m) : nil)
         if rpc != nil {
             // the model parts go to the helpers while it loads: Cluster shows how far

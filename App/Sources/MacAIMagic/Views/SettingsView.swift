@@ -467,7 +467,7 @@ struct SplashSection: View {
                 Text(why).font(.caption).foregroundStyle(.secondary)
             } else {
                 Toggle(L("Splash gebruiken waar het kan"), isOn: $settings.splash)
-                Text(L("Een tweede engine, van incoAI, voor Qwen3.6 (ook de Heretic), Qwen3.8-27B, Qwen3.8-Flash-Next, Qwen4 en Inkling-2-Mini. Gemeten op een M3 Max met Qwen3.6: even snel op gewone tekst, 40 tot 100% sneller op code en met nadenken. Op een M4 Max met Qwen4: 36 tot 40% sneller op een verhaal, 64 tot 96% op code en meer dan twee keer zo snel met nadenken. Een model draait erop als zijn gokmodel gedownload is (bij Modellen) en het helemaal in het geheugen past. Andere modellen, een cluster en een model dat van de SSD leest blijven op de eigen engine. Geldt na het herstarten van de engine."))
+                Text(L("Een tweede engine, van incoAI, voor Qwen3.6 (ook de Heretic), Qwen3.8-27B, Qwen3.8-Flash-Next, Qwen4, Inkling-2-Mini en Muse-Glimmer. Gemeten op een M3 Max met Qwen3.6: even snel op gewone tekst, 40 tot 100% sneller op code en met nadenken. Op een M4 Max met Qwen4: 36 tot 40% sneller op een verhaal, 64 tot 96% op code en meer dan twee keer zo snel met nadenken. Een model draait erop als zijn gokmodel gedownload is (bij Modellen) en het helemaal in het geheugen past. Andere modellen, een cluster en een model dat van de SSD leest blijven op de eigen engine. Geldt na het herstarten van de engine."))
                     .font(.caption).foregroundStyle(.secondary)
                 status
             }

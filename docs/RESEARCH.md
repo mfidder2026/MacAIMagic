@@ -2397,3 +2397,32 @@ blocks, two widths) gives the same scroll positions, heights and number of moves
 line is looked at again. After 60,000 characters the rest of a block stays white.
 
 Not tested: a real model writing long code in the app. The chat page for colleagues (web/) has no colours.
+
+## 58. Muse Glimmer 1.5 in the catalog (2026-12-22, M4 Max with 128 GB)
+
+The owner asked for the newest Glimmer, the largest that fits in 128 GB and its fastest variant. Meta's Muse Glimmer 1.5
+(December 2026, Apache 2.0) comes in one size: 30B, dense. So the choice was between weights of the same model:
+
+| Variant | Weights | Why (not) |
+|---|---|---|
+| BF16 | 55.7 GB | fits, but reads three and a half times as many bytes per token |
+| Q8_0 | 29.6 GB | fits, reads nearly twice as many bytes per token |
+| **INT4 as Q4_K, by Meta** | **15.7 GB** | trained at 4 bit; Meta gives 2.0% average accuracy loss against BF16 |
+
+A dense model reads all its weights for every token, so fewer bytes should write faster. That is reasoning, not a measurement.
+
+**Engine.** Splash 1.9.1 knows the model and suggests this same file (`install/suggested-models.tsv`). It takes the draft only
+as safetensors, so Meta's BF16 draft (5.54 GB) is used, not the small GGUF one. The own engine (b12828) knows the
+architecture but not the vision file (`muse-glimmer-1.5`, llama.cpp PR 35153 of 18 December): `visionOnSplashOnly` keeps that
+file away from it, so a fallback runs on text alone.
+
+**Read from the files and the template:** 13 of 52 layers have full attention with 2 KV heads, so 13,312 bytes of KV per token in
+16 bits (worked out, not measured). The template takes the efforts low, medium, high and xhigh and stops on any other: the
+app's "max" becomes xhigh. It has no way to switch thinking off; Splash then opens the answer itself.
+
+**Checked without loading the model:** the three downloads have Meta's checksums, and Splash's own preparation
+(`prepare_local_model`, in a folder of its own) takes them as `Muse-Glimmer-1.5-30B` with its draft and its vision file, in 9 s.
+The plan from the real file keeps it whole on the GPU at 128 GB, also with a context of 1,048,576 tokens.
+
+**Not measured or tried:** any start of the model, its speed on either engine, images, tool calls, Dutch, long contexts, and the
+own engine with this model at all.

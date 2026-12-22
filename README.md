@@ -30,6 +30,7 @@ from Claude Code).
 | **Qwen3.6-35B-A3B Q4**: 35B MoE, 3B active, 4 bit, MTP; the model for a Mac with 32 GB | 23 GB | fits (23 GB) | **64–72 tok/s, 73–97 with MTP** (307 changing code) | ~180 tok/s (short prompt) |
 | **Qwen3.6-35B-A3B Heretic Q4**: the same model without refusals ([Heretic](https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved-GGUF)), 4 bit, MTP | 22 GB | fits (22 GB) | **79–108 tok/s with MTP** (299 changing code)¹ | ~1,180 tok/s¹ |
 | **Inkling-2-Mini Q4**: 26B MoE, about 5B active (layers 6–17 run three times per token), 4 bit, reads images; by Thinking Machines | 18 GB | fits (18 GB) | **33 tok/s**, 50 changing code | – |
+| **Muse-Glimmer-1.5-30B Q4**: 30B, all weights active, 4 bit as trained by Meta, reads images on Splash; new, made for Splash, not measured yet | 23 GB with its draft | fits from 32 GB (16 GB) | – | – |
 | **Ministral-3-8B Q4**: 8B, 4 bit, reads images; the model for a Mac with 16 GB | 6 GB | fits (5 GB) | **51 tok/s** | ~630 tok/s |
 | **Ling-3.0-tiny Q4**: 8B MoE, 1B active, 4 bit, no images; the model for a Mac with 8 GB | 5 GB | fits (5 GB) | **136 tok/s**² | ~2,960 tok/s² |
 
@@ -61,7 +62,7 @@ cache saved by the previous run).
 - **MTP** (multi-token prediction): GLM and Qwen have a small head that guesses the next tokens; the model checks them in
   one pass. The answers stay exactly the same, and writing gets up to 65% faster.
 - **Splash** (on an M3 or newer with macOS 26.4): a second engine, [Splash](https://github.com/incoai/splash) by incoAI,
-  runs Qwen3.6, its Heretic, Qwen3.8-27B, Qwen3.8-Flash-Next, Qwen4-35B-A3B and Inkling-2-Mini with a trained draft (DFlash2). Measured on
+  runs Qwen3.6, its Heretic, Qwen3.8-27B, Qwen3.8-Flash-Next, Qwen4-35B-A3B, Inkling-2-Mini and Muse-Glimmer-1.5-30B with a trained draft (DFlash2). Measured on
   the M3 Max with Qwen3.6, against the own engine with MTP: as fast on a story (77 against 79 tok/s), 40% faster on code
   (147 against 107) and twice as fast with thinking (230 against 103); Inkling-2-Mini runs 1.4 to 3 times as fast, Qwen3.8-27B 65% faster
   on code and twice as fast with thinking; Qwen3.8-Flash-Next 46% faster on code, 68% on changing code, 58% with thinking and
@@ -619,6 +620,7 @@ MacAIMagic is MIT-licensed (see [LICENSE](LICENSE)). It builds on:
 - [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) (Apache 2.0), by Qwen, quantized by unsloth
 - [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) (Apache 2.0), by Qwen, quantized by unsloth
 - [Inkling-2-Mini](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF) (Apache 2.0), by Thinking Machines, quantized by Unsloth
+- [Muse Glimmer 1.5 30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) (Apache 2.0), by Meta, with its own [draft](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant)
 - [Ministral-3-8B](https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF) (Apache 2.0), by Mistral AI
 - [Ling-3.0-tiny](https://huggingface.co/bartowski/Ling-3.0-tiny-GGUF) (MIT), by inclusionAI, quantized by bartowski
 - [Qwen3.6-35B-A3B Heretic](https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved-GGUF), Qwen3.6-35B-A3B with its refusals removed by llmfan46 (Apache 2.0)
