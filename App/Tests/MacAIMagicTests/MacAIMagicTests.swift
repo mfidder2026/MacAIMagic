@@ -116,7 +116,7 @@ final class GGUFIndexTests: XCTestCase {
 final class CatalogTests: XCTestCase {
     func testCatalogLoads() throws {
         let c = ModelCatalog.shared
-        XCTAssertEqual(c.models.count, 16)
+        XCTAssertEqual(c.models.count, 17)
         for m in c.models {
             XCTAssertFalse(m.files.isEmpty)
             // Ling-3.0-tiny and Qwen3-Coder-Next read no pictures: their makers publish no vision files

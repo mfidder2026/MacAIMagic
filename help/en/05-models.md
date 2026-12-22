@@ -18,7 +18,7 @@ Each card says for this Mac whether the model **fits whole in memory**, **stream
 
 **Qwen4-35B-A3B** comes in two sizes: the **Q4** (25 GB in memory) fits whole from a Mac with 48 GB, the smaller **IQ4_XS** (21 GB) on 32 GB too. The smaller one answers almost as well. With 32 GB it is five to six times as fast as the Q4, because it reads nothing from the SSD (measured on an M4 Max with that much memory free; other Macs are slower).
 
-**Muse-Glimmer-1.5-30B** (Meta, December 2026) is a dense 30B model for programming and agent work. Meta trained it at 4 bit itself, so it takes only 16 GB and fits from a Mac with 32 GB. It is made for **Splash** (see below); only there does it read images too. Its speed in this app has not been measured yet.
+**Muse-Glimmer-1.5-30B** (Meta, December 2026) is a dense 30B model for programming and agent work. Meta trained it at 4 bit itself, so it takes only 16 GB and fits from a Mac with 32 GB. It is made for **Splash** (see below); only there does it read images too. There is also the full version, **BF16** (56 GB, for a Mac with 96 GB or more): Meta's original weights, nothing made smaller. Measured on an M4 Max with 128 GB the Q4 writes 1.3 to 2.3 times as fast, and picks the same next word as the full version about 9 times in 10. Known problem: with thinking off, both sometimes repeat themselves in a Dutch story.
 
 **For a Mac with 8 or 16 GB** there are two small models. **Ministral-3-8B** also reads images and is recommended on 16 GB. **Ling-3.0-tiny** uses only 1B of its 8B per word, which makes it three times as fast, but it reads no images. It is recommended on 8 GB, where macOS keeps most of it in memory and reads the rest from the SSD.
 

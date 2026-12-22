@@ -212,6 +212,7 @@ final class EngineController: ObservableObject {
             "--offline",                     // the files on this Mac, never a question to the Hub
             "--idle-release", "off",         // the app stops the engine itself
         ]
+        if let kv = model.splash?.kvFormat { args += ["--kv-format", kv] }
         // conversations kept: Splash keeps their shared start on the SSD across restarts (it has no slots to save)
         if keepConversations { args.append("--persistent-cache") }
         if let vision { args += ["--mmproj", vision.path] } else { args.append("--language-only") }

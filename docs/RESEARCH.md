@@ -2409,7 +2409,7 @@ The owner asked for the newest Glimmer, the largest that fits in 128 GB and its 
 | Q8_0 | 29.6 GB | fits, reads nearly twice as many bytes per token |
 | **INT4 as Q4_K, by Meta** | **15.7 GB** | trained at 4 bit; Meta gives 2.0% average accuracy loss against BF16 |
 
-A dense model reads all its weights for every token, so fewer bytes should write faster. That is reasoning, not a measurement.
+A dense model reads all its weights for every token, so fewer bytes should write faster; measured below.
 
 **Engine.** Splash 1.9.1 knows the model and suggests this same file (`install/suggested-models.tsv`). It takes the draft only
 as safetensors, so Meta's BF16 draft (5.54 GB) is used, not the small GGUF one. The own engine (b12828) knows the
@@ -2424,5 +2424,40 @@ app's "max" becomes xhigh. It has no way to switch thinking off; Splash then ope
 (`prepare_local_model`, in a folder of its own) takes them as `Muse-Glimmer-1.5-30B` with its draft and its vision file, in 9 s.
 The plan from the real file keeps it whole on the GPU at 128 GB, also with a context of 1,048,576 tokens.
 
-**Not measured or tried:** any start of the model, its speed on either engine, images, tool calls, Dutch, long contexts, and the
-own engine with this model at all.
+**The full version beside it.** The owner then asked for the full weights, for quality, and for the Q4 set against them. The
+catalog's `muse-glimmer-1.5-30b-bf16` is ggml-org's GGUF of Meta's weights (55.7 GB, all matrices BF16) with the BF16 vision
+file (3.9 GB) and the same draft. Splash loads BF16 as stored; its conversation memory is 8 bit unless told otherwise, so this
+model gets `--kv-format bf16` (`kvFormat` in the catalog). The plan is 59.5 GB at 64K context and 72.6 GB at 1M.
+
+Speed on Splash 1.9.1, M4 Max on mains power, temperature 0, 64K context, at most 300 tokens an answer, order Q4, BF16, BF16, Q4
+(two runs each, both given). Texts differ between the versions, and so does what the draft guesses right:
+
+| Task | BF16 tok/s | Q4 tok/s |
+|---|---|---|
+| Dutch story | 17.5, 18.3 | 23.5, 23.0 |
+| code | 24.7, 25.8 | 55.6, 58.1 |
+| changing code | 102.3, 107.9 | 141.5, 145.4 |
+| explanation | 17.4, 18.7 | 41.2, 42.6 |
+| thinking | 37.4, 39.9 | 75.0, 78.9 |
+| first word after 8,660 tokens | 26.2 s, 24.6 s | 22.5 s, 19.5 s |
+
+The very first start took 98 s (Q4) and 115 s (BF16), later ones 22-27 s.
+
+Quality of the Q4 with BF16 as reference (`llama-perplexity --kl-divergence` on the own engine, 24 chunks of 512 tokens, text only):
+
+| Text | Perplexity BF16 | Perplexity Q4 | Mean KLD | Same next token |
+|---|---|---|---|---|
+| English (llama.cpp's documentation) | 4.721 | 4.879 (+3.3% ±0.5) | 0.041 | 93.2% ±0.3 |
+| Dutch (this app's help and README) | 6.071 | 6.344 (+4.5% ±0.6) | 0.055 | 89.9% ±0.4 |
+
+Through the app's own chat (`SplashIntegrationTests`) both answered without and with thinking, searched the web and read an image.
+The own engine has only read text with them, not chatted.
+
+**Known problem, cause not found:** with thinking off, a Dutch story of 150 words can fall into repetition. With Meta's sampling
+(temperature 1.0, top_p 0.95, top_k 64) it happened in one of three stories with BF16 and in one of three with Q4; at temperature 0
+in BF16's only story. With thinking off neither called an offered tool in two tries each, and one BF16 answer then claimed to have
+looked the weather up; with thinking on both called it, two out of two. Whether thinking also cures the repetition was not established: that run was stopped
+for the release.
+
+**Not measured or tried:** long contexts beyond 8,700 tokens, a Mac other than the M4 Max, memory in use at 1M context, and larger
+tests of answer quality.

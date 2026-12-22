@@ -514,6 +514,42 @@
       }
     },
     {
+      "id": "muse-glimmer-1.5-30b-bf16",
+      "name": "Muse-Glimmer-1.5-30B BF16",
+      "family": "glimmer",
+      "summary": "30B · alle gewichten actief · volle 16 bit, de originele gewichten van Meta · 56 GB in het geheugen · de beste kwaliteit van Glimmer, trager dan de Q4 · kijkt ook naar afbeeldingen (met Splash)",
+      "vision": "muse-glimmer-1.5-bf16",
+      "visionOnSplashOnly": true,
+      "files": [
+        {
+          "local": "muse-glimmer-1.5-30b-bf16.gguf",
+          "size": 55725521120,
+          "sha256": "651f3e7ef198452db679b9c8d45f77a04dc74d8a8d60df0a569a4440044deecb",
+          "url": "https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF/resolve/4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa/Muse-Glimmer-1.5-30B-BF16.gguf"
+        }
+      ],
+      "memory": 55712397312,
+      "dense": 55712397312,
+      "recommend": false,
+      "splash": {
+        "draft": [
+          {
+            "local": "dflash2/config.json",
+            "size": 1173,
+            "sha256": "95cc5118840ab82671bce4f68b05d670b27794a1c7eedc4fdfe15e39a404f92c",
+            "url": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant/resolve/f8417c127ef82fd30337acd210ea2a89c9f9f65c/config.json"
+          },
+          {
+            "local": "dflash2/model.safetensors",
+            "size": 5544328424,
+            "sha256": "8efd4ed1bdafd9f0b606a58a5c6d7fe36ae56cc0b64989140a0c5f1a8cbeecfa",
+            "url": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant/resolve/f8417c127ef82fd30337acd210ea2a89c9f9f65c/model.safetensors"
+          }
+        ],
+        "kvFormat": "bf16"
+      }
+    },
+    {
       "id": "muse-glimmer-1.5-30b-q4",
       "name": "Muse-Glimmer-1.5-30B Q4",
       "family": "glimmer",
@@ -681,6 +717,13 @@
       "sha256": "3bff75ffeb2d6e0371ba7bd42e30d26a7d98aea681fa44b03b5a20891cfa2c5f",
       "url": "https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/resolve/8078d149286eec7193795413b9e0643da6d11fa1/mmproj-F16.gguf",
       "files": []
+    },
+    {
+      "id": "muse-glimmer-1.5-bf16",
+      "local": "muse-glimmer-1.5-bf16-vision.gguf",
+      "size": 3852786720,
+      "sha256": "96ae317bb6741636efe642451abe709c223b6d435977b0ba3134e0483ad2f057",
+      "url": "https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF/resolve/4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa/mmproj-Muse-Glimmer-1.5-30B-BF16.gguf"
     },
     {
       "id": "muse-glimmer-1.5",

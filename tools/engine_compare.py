@@ -57,7 +57,8 @@ def command(engine):
         env.update(HOME=APP + "/Splash/home", PYTHONDONTWRITEBYTECODE="1", SPLASH_APP_PID=str(os.getpid()))
         return [SPLASH + "/python/bin/python3", "-B", "-u", SPLASH + "/install/launcher.py", "serve", "--model", "local/" + ID,
                 "--model-dir", FIRST, "--draft-model", MODEL + "/dflash2", "--host", "127.0.0.1", "--port", str(PORT),
-                "--max-context", "65536", "--max-memory", "116G", "--offline", "--idle-release", "off", "--language-only"], env
+                "--max-context", "65536", "--max-memory", "116G", "--offline", "--idle-release", "off", "--language-only",
+                *(["--kv-format", INFO["splash"]["kvFormat"]] if INFO.get("splash", {}).get("kvFormat") else [])], env
     return [ROOT + "/engine/bin/llama-server", "--model", FIRST, "--host", "127.0.0.1", "--port", str(PORT),
             "--ctx-size", "65536", "--n-gpu-layers", "999", "--flash-attn", "on", "--ubatch-size", "1024", "--batch-size", "2048", "--fit", "off",
             "--threads", "12", "--poll", "0", "--parallel", "1", "--jinja", "--reasoning-format", "deepseek", "--metrics", "--alias", "q",

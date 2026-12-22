@@ -46,6 +46,9 @@ struct ModelInfo: Codable, Identifiable, Hashable {
 /// pinned to one commit of the maker's repository.
 struct SplashInfo: Codable, Hashable {
     let draft: [ModelFile]
+    /// How Splash keeps the conversation in memory (`--kv-format`); nil: its own default, 8 bit. "bf16" for a model chosen for
+    /// its full precision, at twice the memory.
+    let kvFormat: String?
     var draftSize: UInt64 { draft.reduce(0) { $0 + $1.size } }
 }
 

@@ -29,7 +29,7 @@ final class SplashTests: XCTestCase {
         XCTAssertEqual(engine.sha256.count, 64)
         XCTAssertTrue(engine.url.contains("/releases/download/1.9.1/"))
         let withSplash = c.models.filter { $0.splash != nil }.map(\.id).sorted()
-        XCTAssertEqual(withSplash, ["inkling-2-mini-q4", "muse-glimmer-1.5-30b-q4", "qwen3.6-35b-a3b-heretic-q4", "qwen3.6-35b-a3b-q4", "qwen3.8-27b-q8", "qwen3.8-flash-next-q4",
+        XCTAssertEqual(withSplash, ["inkling-2-mini-q4", "muse-glimmer-1.5-30b-bf16", "muse-glimmer-1.5-30b-q4", "qwen3.6-35b-a3b-heretic-q4", "qwen3.6-35b-a3b-q4", "qwen3.8-27b-q8", "qwen3.8-flash-next-q4",
                                      "qwen4-35b-a3b-q4"])
         for m in c.models.compactMap({ $0.splash.map { ($0, $0) } }).map(\.0) {
             XCTAssertEqual(Set(m.draft.map(\.local)), ["dflash2/config.json", "dflash2/model.safetensors"])
