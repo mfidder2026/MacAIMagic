@@ -44,9 +44,9 @@ final class ReviewTests: XCTestCase {
 
     func testTheLiveGistOfALongThought() {
         let long = String(repeating: "een regel denkwerk\n", count: 20_000) + "nu dit"
-        XCTAssertTrue(PartView.gist(long, live: true).hasSuffix("denkwerk\nnu dit"))
+        XCTAssertEqual(LiveThought.lines(long, columns: 100), ["een regel denkwerk", "een regel denkwerk", "een regel denkwerk", "nu dit"])
         let start = Date()
-        for _ in 0..<100 { _ = PartView.gist(long, live: true) }
+        for _ in 0..<100 { _ = LiveThought.lines(long, columns: 100) }
         print("MEASURE gist of \(long.count) characters: \(Date().timeIntervalSince(start) / 100 * 1000) ms")
     }
 

@@ -59,11 +59,15 @@ struct ChatView: View {
                                 }
                             }
                             ForEach(items[split...]) { item in row(item, c, isLast: item.id == items.last?.id, summarized: summarized) }
-                            Color.clear.frame(height: 1).id("bottom")
+                            // the room under the last message belongs to it: a scroll to a mark above that room stopped 20
+                            // points short of the end that the scroll view itself keeps to, and the two took turns
+                            Color.clear.frame(height: 21).id("bottom")
                         }
-                        .animation(.spring(response: 0.45, dampingFraction: 0.85), value: c.messages.count)
+                        // a new question or answer slides in, without a bounce. By row, not by message: each round of a
+                        // working model is a message, and every one made the whole conversation spring
+                        .animation(.easeOut(duration: 0.2), value: items.count)
                         .frame(maxWidth: 860)
-                        .padding(.horizontal, 24).padding(.vertical, 20)
+                        .padding(.horizontal, 24).padding(.top, 20)
                         .frame(maxWidth: .infinity)
                     }
                     .scrollContentBackground(.hidden)
@@ -771,6 +775,12 @@ enum AnswerPart: Identifiable {
         }
     }
 
+    /// A text that stays as it is when the model goes on to the next one: folding a few lines away only made the chat jump.
+    var isShortText: Bool {
+        guard case .text(_, let text) = self, text.utf8.count <= 1000 else { return false }
+        return text.utf8.reduce(0) { $1 == 0x0A ? $0 + 1 : $0 } <= 12
+    }
+
     var isStep: Bool { if case .step = self { return true } else { return false } }
 
     nonisolated static let maxPictures = 8
@@ -850,7 +860,7 @@ struct AnswerView: View {
                 PulseRing(active: streaming).frame(width: 30, height: 30)
                 BrandMark(size: 30, active: streaming)
             }
-            VStack(alignment: .leading, spacing: 10) {
+            SteadyHeight(active: streaming) { VStack(alignment: .leading, spacing: 10) {
                 if streaming {
                     let hidden = showEarlier ? 0 : parts.count - Self.live
                     if hidden > 0 {
@@ -863,7 +873,7 @@ struct AnswerView: View {
                     // macOS draws in one view, and shrank by thousands when one left the window: the chat went blank
                     let newest = parts.last { if case .text = $0 { return true }; return false }?.id
                     ForEach(Array(parts.suffix(hidden > 0 ? Self.live : parts.count))) { part in
-                        PartView(part: part, compact: part.id != newest)
+                        PartView(part: part, compact: part.id != newest && !part.isShortText)
                     }
                     working
                 } else {
@@ -885,7 +895,7 @@ struct AnswerView: View {
                     }
                     .font(.caption).foregroundStyle(.tertiary)
                 }
-            }
+            } }
             .padding(16)
             .background(Theme.glass.opacity(0.7), in: RoundedRectangle(cornerRadius: 18))
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(streaming ? AnyShapeStyle(Theme.brand.opacity(0.6)) : AnyShapeStyle(.white.opacity(0.07))))
@@ -997,8 +1007,10 @@ struct PartView: View {
                         .shimmer(live)
                     if !open {
                         // what it thinks now, or what it thought: the gist without opening it
-                        Text(Self.gist(text, live: live)).font(.caption).foregroundStyle(.tertiary)
-                            .lineLimit(live ? Self.gistLines : 1).truncationMode(.tail)
+                        Group {
+                            if live { LiveThought(text: text) } else { Text(Self.gist(text)).lineLimit(1).truncationMode(.tail) }
+                        }
+                        .font(.caption).foregroundStyle(.tertiary)
                     }
                 }
             }
@@ -1051,19 +1063,10 @@ struct PartView: View {
         return hidden > 200 ? (shown, hidden) : nil
     }
 
-    /// The thinking without opening it. While the model thinks: its last lines, one below the other (they ran together
-    /// into one fast-moving block, and pixel art and lists became unreadable); the line being written keeps its end, an
-    /// earlier one its start. Afterwards: its start as one line.
-    nonisolated static func gist(_ text: String, live: Bool) -> String {
-        // only the piece it shows: a long train of thought was split whole, ten times a second
-        let part = live ? text.suffix(4000) : text.prefix(2000)
-        let lines = part.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        guard live else { return String(lines.joined(separator: " ").prefix(200)) }
-        var last = Array(lines.suffix(gistLines))
-        for i in last.indices where last[i].count > gistWidth {
-            last[i] = i == last.count - 1 ? "…" + last[i].suffix(gistWidth - 1) : last[i].prefix(gistWidth - 1) + "…"
-        }
-        return last.joined(separator: "\n")
+    /// A finished thought without opening it: its start as one line. (While the model thinks: `LiveThought`.)
+    nonisolated static func gist(_ text: String) -> String {
+        let lines = text.prefix(2000).split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        return String(lines.joined(separator: " ").prefix(200))
     }
 }
 

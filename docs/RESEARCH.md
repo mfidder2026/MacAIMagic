@@ -2612,3 +2612,19 @@ changed version, one after the other, on this Mac:
 The command waited in fixed steps (0.1 s poll, 0.1 s for the last output); now it hears the end. The model itself writes no faster: that is the
 engine, and it was not touched. **Not measured:** the files panel, the log window, the pictures and the sidebar, which were moved off the main thread or
 drawn less often on the ground of the code alone, and a release build.
+
+## 63. The chat fell back while the model worked (2026-12-23, M4 Max 128 GB)
+
+The owner saw the whole chat drop a line whenever the box with the live thinking became a line shorter. `WritingJitterTests` plays a model that
+thinks, says something and uses a tool four times and then answers (29 s), in a real window outside the screens, and follows where the answer stands on
+screen 60 times a second:
+
+| Window | Before: fell back | points in all | changed direction | After |
+|---|---|---|---|---|
+| 1,000 points wide | 10 times | 274 (at most 55) | 20 times | 0, 0, 0 |
+| 640 points wide | 8 times | 171 (at most 37) | 16 times | 0, 0, 0 |
+
+The chat holds on to its end, so whatever gets shorter in the answer pulls everything down. Four causes: the thinking box had 1 to 4 lines; a
+finished thought, a line of progress and an earlier text folded; `scrollTo("bottom")` stopped 20 points short of the end that the scroll view keeps
+to, and the two took turns; and each round of the model made the conversation spring. "Before" is the branch at 747fa95. The scroll position itself is no
+measure: it also changes, unseen, when the lazy stack guesses the height of older messages again. **Not measured:** with a real model.

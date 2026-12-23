@@ -78,16 +78,39 @@ final class AnswerTimelineTests: XCTestCase {
     }
 
     func testGist() {
-        XCTAssertEqual(PartView.gist("regel een\nregel twee", live: false), "regel een regel twee")
+        XCTAssertEqual(PartView.gist("regel een\nregel twee"), "regel een regel twee")
         // while thinking: the last lines one below the other, not one block that runs together
-        XCTAssertEqual(PartView.gist("een\ntwee\n\n  drie\nvier\nvijf", live: true), "twee\ndrie\nvier\nvijf")
-        // the line being written keeps its end, an earlier long one its start
-        let live = PartView.gist(String(repeating: "b", count: 300) + "\n" + String(repeating: "a", count: 500) + "einde", live: true)
-            .components(separatedBy: "\n")
-        XCTAssertEqual(live[0].count, PartView.gistWidth)
-        XCTAssertTrue(live[0].hasSuffix("…"))
-        XCTAssertTrue(live[1].hasSuffix("einde"))
-        XCTAssertEqual(live[1].count, PartView.gistWidth)
+        XCTAssertEqual(LiveThought.lines("een\ntwee\n\n  drie\nvier\nvijf", columns: 40), ["twee", "drie", "vier", "vijf"])
+        XCTAssertEqual(LiveThought.lines("", columns: 40), [])
+        XCTAssertEqual(LiveThought.lines(String(repeating: "a", count: 45), columns: 20), [String(repeating: "a", count: 20), String(repeating: "a", count: 20), "aaaaa"])
+    }
+
+    /// A line that was full keeps its words while the model writes on: only the last line grows.
+    func testLiveLinesKeepTheirPlace() {
+        let words = (0..<3000).map { "woord\($0)é" }
+        var text = "", before: [String] = [], moved = 0
+        for w in words {
+            text += (text.isEmpty ? "" : " ") + w
+            let now = LiveThought.lines(text, columns: 60, count: 1000)
+            XCTAssertTrue(now.allSatisfy { $0.count <= 60 })
+            XCTAssertTrue(now.last?.hasSuffix(w) == true)
+            if before.count > 1, now.first != before.first { moved += 1 }
+            before = now
+        }
+        XCTAssertLessThan(moved, 12, "the start of a long thought moves in large steps")
+    }
+
+    func testAnAnswerThatIsWrittenKeepsItsHeight() {
+        XCTAssertEqual(SteadyHeight.height(needed: 100, before: 0, most: 160), 100)
+        XCTAssertEqual(SteadyHeight.height(needed: 60, before: 100, most: 160), 100, "something folded: the room stays")
+        XCTAssertEqual(SteadyHeight.height(needed: 130, before: 100, most: 160), 130)
+        XCTAssertEqual(SteadyHeight.height(needed: 60, before: 900, most: 160), 220, "not an empty screen")
+    }
+
+    func testAShortTextStaysWhenTheNextOneComes() {
+        XCTAssertTrue(AnswerPart.text(id: "a", text: "Ik kijk in de map.").isShortText)
+        XCTAssertFalse(AnswerPart.text(id: "a", text: String(repeating: "x\n", count: 30)).isShortText)
+        XCTAssertFalse(AnswerPart.step(ToolActivity(label: "x", done: true)).isShortText)
     }
 }
 
