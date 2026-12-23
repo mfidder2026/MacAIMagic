@@ -135,7 +135,8 @@ struct Sidebar: View {
                 Label(L("Documenten"), systemImage: "doc.richtext").tag(Pane.documents)
                 Label(L("Beeld"), systemImage: "photo").tag(Pane.images)
                 Label(L("Taken"), systemImage: "clock.badge.checkmark").tag(Pane.tasks)
-                Label(L("Studio"), systemImage: "person.3.sequence").tag(Pane.studio)
+                // three figures side by side are wider than the column of icons: at the normal size they touched the name
+                Label { Text(L("Studio")) } icon: { Image(systemName: "person.3.sequence").font(.system(size: 8.5, weight: .medium)) }.tag(Pane.studio)
                 Label(L("Cluster"), systemImage: "point.3.connected.trianglepath.dotted").tag(Pane.cluster)
                 Label(L("Vergelijken"), systemImage: "chart.bar.xaxis").tag(Pane.compare)
                 Label(L("Systeem"), systemImage: "checkmark.shield").tag(Pane.system)

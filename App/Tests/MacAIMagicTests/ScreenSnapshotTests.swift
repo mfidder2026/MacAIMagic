@@ -42,6 +42,20 @@ final class ScreenSnapshotTests: XCTestCase {
         print("SNAPSHOT \(name) \(view.bounds.size)")
     }
 
+    /// The sidebar, with the Studio not chosen and chosen, and the Studio's own button above a conversation.
+    func testDrawTheSidebar() async throws {
+        guard folder != nil else { throw XCTSkip("MACAIMAGIC_SNAPSHOT not set") }
+        let app = AppState()
+        for (name, pane) in [("sidebar", Pane.live), ("sidebar-studio", Pane.studio)] {
+            let w = host(Sidebar(pane: .constant(pane)), app, size: NSSize(width: 250, height: 520))
+            try await settle(w)
+            try save(w, name)
+        }
+        let bar = host(StudioChatBar(conversation: Conversation()), app, size: NSSize(width: 760, height: 90))
+        try await settle(bar)
+        try save(bar, "studio-bar")
+    }
+
     func testDrawTheSplashScreens() async throws {
         guard folder != nil else { throw XCTSkip("MACAIMAGIC_SNAPSHOT not set") }
         let app = AppState()
