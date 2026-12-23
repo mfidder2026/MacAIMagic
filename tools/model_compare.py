@@ -3,20 +3,22 @@
 
 1. Let the app write the command line it starts each model with (Splash where the app takes Splash):
      cd App && MACAIMAGIC_ARGS=<folder> swift test --filter testWriteEngineArguments
-2. tools/model_compare.py <that folder> <results folder> [speed|quality|both] [model ids; default all]
+2. tools/model_compare.py <that folder> <results folder> [speed|quality1|quality2|all|score] [model ids; default all]
+   score checks the kept answers again, after a change in the checks here.
    A result that is there already is kept: a run that stopped goes on where it was.
 
 speed    one conversation, temperature 0, thinking off and once on: spec_bench.py's tasks and a text of ~30,000 tokens.
          `wired` is what the model added to the Mac's wired memory at its highest.
-quality  the same questions twice, thinking on (at most 4,000 tokens), at the sampling the app sends; four at a time, so its
+quality  the same questions with seed 1 or 2, thinking on (at most 4,000 tokens), at the sampling the app sends; four at a time, so its
          clock says nothing. Code is run against tests, in a sandbox without network and without writing files.
-Do not run it beside the app with a model loaded. Under 7 GB free or at memory pressure 4 the engine is stopped.
+Do not run it beside the app with a model loaded. Under 5 GB free or at memory pressure 4 the engine is stopped,
+and the part is not kept.
 Results: docs/RESEARCH.md section 61."""
 import base64, concurrent.futures as cf, datetime, importlib.util, json, os, re, signal, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ARGS, OUT = sys.argv[1], sys.argv[2]
-WHAT = sys.argv[3] if len(sys.argv) > 3 else "both"
+WHAT = sys.argv[3] if len(sys.argv) > 3 else "all"
 APP = os.path.expanduser("~/Library/Application Support/MacAIMagic")
 PORT = 8098
 URL = f"http://127.0.0.1:{PORT}"
@@ -77,7 +79,7 @@ class Engine:
         while self.p.poll() is None:
             wired, free = vm()
             self.wired, self.free = max(self.wired, wired - self.before), min(self.free, free)
-            if free < 7 or pressure() >= 4:
+            if free < 5 or pressure() >= 4:
                 self.stopped = True
                 print(f"GUARD: {free:.1f} GB free: the engine is stopped", flush=True)
                 self.stop()
@@ -183,7 +185,8 @@ def speed(cfg):
 
 def last_answer(t):
     found = re.findall(r"ANTWOORD\W*[:：]\W*(.+)", t, re.I)
-    return re.sub(r"[*`$\\]", "", found[-1]).strip().rstrip(".") if found else ""
+    t = re.sub(r"\\d?frac\{(\d+)\}\{(\d+)\}", r"\1/\2", found[-1]) if found else ""
+    return re.sub(r"[*`$\\{}]", "", t).strip().rstrip(".") if found else ""
 
 
 def exact(*good):
@@ -193,7 +196,7 @@ def exact(*good):
 def number(n):
     def check(r):
         m = re.search(r"-?\d[\d.\s]*", last_answer(r["text"]))
-        return float(bool(m) and re.sub(r"[.\s]", "", m.group(0)) == str(n))
+        return float(bool(m) and int(re.sub(r"[.\s]", "", m.group(0))) == n)
     return check
 
 
@@ -289,9 +292,9 @@ QUESTIONS = [
     ("kennis", "nederland", "Beantwoord kort:\n1. Hoofdstad van Drenthe\n2. Jaar van de Watersnoodramp in Zeeland\n3. Schrijver van Max Havelaar (pseudoniem)\n4. Hoogste punt van het Nederlandse vasteland\n5. Architect van het Rietveld Schröderhuis (achternaam)\n6. Rivier door Maastricht\n7. Jaar waarin de Afsluitdijk werd gesloten\n8. Eerste vrouwelijke minister van Nederland (achternaam)\n9. Provincie waarin Urk ligt\n10. Schilder van De Aardappeleters\n11. Stad van het Vredespaleis\n12. Jaar waarin de euro als contant geld kwam" + LIST,
      listed(["Assen", "1953", "Multatuli", "Vaalserberg", "Rietveld", "Maas", "1932", "Klompé|Klompe", "Flevoland", "Gogh", "Den Haag|'s-Gravenhage", "2002"])),
     ("kennis", "wereld", "Answer briefly:\n1. Chemical symbol of tungsten\n2. Year the Berlin Wall fell\n3. Author of 'One Hundred Years of Solitude' (surname)\n4. Capital of Kazakhstan\n5. Processor of the Commodore 64 (type number)\n6. Largest moon of Saturn\n7. Person who proved Fermat's Last Theorem (surname)\n8. Default TCP port of PostgreSQL\n9. Composer of 'The Rite of Spring' (surname)\n10. Deepest lake on Earth\n11. SID chip designer (surname)\n12. Year of the first Moon landing" + "\n\nGive only a numbered list with the answer on each line, without explanation.",
-     listed(["W", "1989", "Márquez|Marquez", "Astana", "6510", "Titan", "Wiles", "5432", "Stravinsky", "Baikal", "Yannes", "1969"])),
+     listed(["W", "1989", "Márquez|Marquez|García|Garcia", "Astana", "6510|MOS6510", "Titan", "Wiles", "5432", "Stravinsky", "Baikal", "Yannes", "1969"])),
     ("hulpmiddelen", "weer", "Moet ik vanmiddag in Groningen een paraplu mee?", called("get_weather", city="groningen")),
-    ("hulpmiddelen", "bestand", "Wat staat er in ~/notities/boodschappen.txt?", called("read_file", path="boodschappen.txt")),
+    ("hulpmiddelen", "bestand", "Wat staat er in ~/notities/boodschappen.txt?", lambda r: max(called("read_file", path="boodschappen.txt")(r), called("run_command", command="boodschappen.txt")(r))),
     ("hulpmiddelen", "opdracht", "Hoeveel vrije schijfruimte heeft deze Mac nog?", called("run_command", command="d")),
     ("hulpmiddelen", "zonder", "Hoeveel is 12 keer 12? Je hebt er geen hulpmiddel voor nodig.", lambda r: float(not r["calls"] and "144" in r["text"])),
 ]
@@ -312,22 +315,31 @@ assert len(orders) == 1, orders
 QUESTIONS = [(a, b, c, d or (lambda r: float(re.sub(r"[^A-F]", "", last_answer(r["text"]).upper()) == orders[0]))) for a, b, c, d in QUESTIONS]
 
 
+BOARD = ["ZEPPELIN 4821", "5|vijf", "groen|groene"]
+
+
+def means(rows):
+    cats = {}
+    for r in rows: cats.setdefault(r["category"], []).append(r["score"])
+    return {k: round(100 * sum(v) / len(v)) for k, v in cats.items()}
+
+
 def picture():
     path = OUT + "/plaatje.png"
     if not os.path.exists(path): return None
     return "data:image/png;base64," + base64.b64encode(open(path, "rb").read()).decode()
 
 
-def quality(cfg):
+def quality(cfg, seed):
     e = Engine(cfg, 4)
     try:
-        jobs = [(cat, key, [{"role": "user", "content": q}], check, TOOLS if cat == "hulpmiddelen" else None, seed) for seed in (1, 2) for cat, key, q, check in QUESTIONS]
+        jobs = [(cat, key, [{"role": "user", "content": q}], check, TOOLS if cat == "hulpmiddelen" else None) for cat, key, q, check in QUESTIONS]
         if picture() and "--mmproj" in cfg["command"]:
             q = [{"type": "image_url", "image_url": {"url": picture()}}, {"type": "text", "text": "Welke tekst staat er op het bord, hoeveel rode cirkels zie je en welke kleur heeft de driehoek?" + LIST}]
-            jobs += [("beeld", "bord", [{"role": "user", "content": q}], listed(["ZEPPELIN 4821", "5|vijf", "groen|groene"]), None, seed) for seed in (1, 2)]
+            jobs += [("beeld", "bord", [{"role": "user", "content": q}], listed(BOARD), None)]
 
         def one(job):
-            cat, key, messages, check, tools, seed = job
+            cat, key, messages, check, tools = job
             try:
                 r = ask(body_for(cfg, True, 2500, {"seed": seed}), messages, tools)
                 score = check(r)
@@ -338,9 +350,7 @@ def quality(cfg):
 
         t = time.time()
         with cf.ThreadPoolExecutor(4) as pool: rows = list(pool.map(one, jobs))
-        cats = {}
-        for r in rows: cats.setdefault(r["category"], []).append(r["score"])
-        out = {"scores": {k: round(100 * sum(v) / len(v)) for k, v in cats.items()}, "minutes": round((time.time() - t) / 60, 1),
+        out = {"scores": means(rows), "minutes": round((time.time() - t) / 60, 1),
                "tokens": sum(r.get("tokens", 0) for r in rows), "errors": sum("error" in r for r in rows), "stopped": e.stopped, "rows": rows}
         print(f"  {cfg['id']} {out['scores']} {out['minutes']} min, {out['tokens']} tokens, {out['errors']} errors", flush=True)
         return out
@@ -351,14 +361,25 @@ def quality(cfg):
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     names = sys.argv[4:] or sorted(f[:-5] for f in os.listdir(ARGS) if f.endswith(".json"))
+    if WHAT == "score":
+        checks = {(a, b): d for a, b, _, d in QUESTIONS}
+        checks["beeld", "bord"] = listed(BOARD)
+        for f in sorted(f for f in os.listdir(OUT) if re.search(r"\.quality\d\.json$", f)):
+            d = json.load(open(f"{OUT}/{f}"))
+            for r in d["rows"]: r["score"] = checks[r["category"], r["key"]](r) if "text" in r else 0.0
+            d["scores"] = means(d["rows"])
+            print(f, d["scores"])
+            json.dump(d, open(f"{OUT}/{f}", "w"), ensure_ascii=False, indent=1)
+        sys.exit()
     for name in names:
         cfg = json.load(open(f"{ARGS}/{name}.json"))
-        for part, run in (("speed", speed), ("quality", quality)):
+        for part, run in (("speed", speed), ("quality1", lambda c: quality(c, 1)), ("quality2", lambda c: quality(c, 2))):
             path = f"{OUT}/{name}.{part}.json"
-            if WHAT not in (part, "both") or os.path.exists(path): continue
+            if WHAT not in (part, "all") or os.path.exists(path): continue
             print(f"{time.strftime('%H:%M')} {name} ({cfg['engine']}) {part}", flush=True)
             try:
                 result = run(cfg)
+                if result["stopped"]: raise RuntimeError("stopped for lack of memory")
             except (RuntimeError, OSError) as err:
                 print(f"  FAILED {name} {part}: {err}", flush=True)
                 continue

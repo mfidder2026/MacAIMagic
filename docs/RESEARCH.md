@@ -2532,3 +2532,66 @@ Nano also called the tool three out of three times with a budget of 0. Both read
 at Normal.
 
 **Not measured or tried:** a Mac other than this one, Flash with MTP, Flash's original weights from the SSD, long conversations.
+
+## 61. Twelve chat models side by side (2026-12-23, M4 Max 128 GB)
+
+The owner asked for a comparison of everything, with the two Mistral 5 models of section 60. "Everything" is the twelve chat models
+downloaded on this Mac, each on the engine the app gives it (Splash 1.9.1 or the own engine `b12828`), at 64K context, with
+`tools/model_compare.py`.
+
+**Speed and memory.** Tokens per second from the first to the last piece of text, temperature 0, one run each, 400 tokens a task. "Long" is
+writing after a text of 32,000-36,000 tokens, "Reading" how fast that text was read. Memory is what the model added to the wired memory.
+
+| Model | Engine | Story | Code | Changing code | Explanation | Thinking | Long | Reading | Memory |
+|---|---|---|---|---|---|---|---|---|---|
+| Ling-3.0-tiny Q4 | own | 172.9 | 166.3 | 920.9 | 168.2 | 165.0 | 103.2 | 1,345 | 6.2 GB |
+| Qwen3.6-35B-A3B Heretic Q4 | Splash | 97.0 | 156.3 | 397.0 | 81.9 | 204.3 | 67.7 | 1,273 | 24.3 GB |
+| Qwen4-35B-A3B Q4 | Splash | 82.3 | 111.4 | 417.2 | 79.8 | 173.8 | 74.5 | 1,472 | 28.0 GB |
+| Qwen3-Coder-Next Q4 | own | 79.5 | 78.6 | 264.9 | 79.1 | 79.3 | 61.6 | 672 | 50.9 GB |
+| Ministral 3 8B Q4 | own | 75.0 | 73.2 | 93.3 | 67.5 | 60.0 | 29.2 | 342 | 16.0 GB |
+| Qwen3.8-Flash-Next Q4 | Splash | 46.6 | 90.2 | 264.5 | 47.9 | 127.2 | 49.2 | 779 | 86.8 GB |
+| **Mistral 5 Nano** (original quality) | own | 33.6 | 43.4 | 79.6 | 37.4 | 45.9 | 37.9 | 437 | 64.8 GB |
+| Muse Glimmer 1.5 30B Q4 | Splash | 29.5 | 55.4 | 76.5 | 42.3 | 58.4 | 28.3 | 412 | 21.6 GB |
+| DeepSeek-V4.1-Flash Compact | own | 23.4 | 23.7 | 49.9 | 23.4 | 22.7 | 22.6 | 160 | 117.0 GB |
+| Qwen3.8-27B Q8 | Splash | 19.6 | 42.6 | 143.5 | 24.9 | 61.3 | 18.6 | 307 | 35.0 GB |
+| Muse Glimmer 1.5 30B BF16 | Splash | 15.5 | 33.4 | 45.9 | 19.3 | 34.7 | 13.5 | 339 | 66.4 GB |
+| **Mistral 5 Flash Compact** (experts 2 bit) | own | 10.0 | 9.8 | 19.3 | 9.8 | 9.8 | 8.9 | 120 | 113.1 GB |
+
+Eleven found the code word in the long text; Ling did not. With DeepSeek 6.5 GB stayed free, with Mistral 5 Flash 8.8 GB.
+
+**Answers.** 23 questions with a checkable answer (22 for the two without image reading), twice (seed 1 and 2), thinking on with at most
+4,000 tokens, at the app's sampling. Code was run against tests. Percent right, mean of both rounds:
+
+| Model | Reasoning | Code | Dutch | Knowledge | Tools | Image |
+|---|---|---|---|---|---|---|
+| **Mistral 5 Nano** | 100 | 100 | 100 | 96 | 100 | 100 |
+| Muse Glimmer 1.5 30B BF16 | 100 | 100 | 99 | 94 | 100 | 100 |
+| DeepSeek-V4.1-Flash Compact | 92 | 100 | 100 | 100 | 100 | 100 |
+| **Mistral 5 Flash Compact** | 100 | 90 | 100 | 100 | 100 | 100 |
+| Qwen3.8-Flash-Next Q4 | 100 | 80 | 97 | 100 | 100 | 100 |
+| Muse Glimmer 1.5 30B Q4 | 100 | 90 | 96 | 92 | 100 | 100 |
+| Qwen3.8-27B Q8 | 100 | 100 | 94 | 90 | 100 | 84 |
+| Qwen4-35B-A3B Q4 | 100 | 70 | 95 | 94 | 100 | 100 |
+| Qwen3.6-35B-A3B Heretic Q4 | 100 | 70 | 90 | 96 | 100 | 100 |
+| Qwen3-Coder-Next Q4 | 92 | 70 | 94 | 90 | 100 | - |
+| Ling-3.0-tiny Q4 | 83 | 40 | 52 | 81 | 100 | - |
+| Ministral 3 8B Q4 | 16 | 10 | 66 | 90 | 88 | 100 |
+
+**How far this goes.** The questions are easy for the best models: between the top seven or so the order means little, since one question more
+or less is 8 to 10 points in reasoning or code. What does stand out: Ling and Ministral are clearly weaker. The question that told
+most apart was a Dutch duration parser ("drie kwartier", "2,5 minuten"): Nano, Glimmer BF16, DeepSeek and Qwen3.8-27B had it right twice, Glimmer Q4
+and Mistral 5 Flash once, the other six never. Mistral 5 Flash's miss was a loop: it wrote the same line until the limit. It happened in one of
+its 46 answers; whether the 2-bit experts cause it was not looked into.
+
+**The stories, read by one reader:** Nano, Flash, Glimmer and DeepSeek write good Dutch, the Qwens fluent Dutch with a few wrong words, Ministral
+clumsy Dutch, Ling incoherent Dutch.
+
+**What follows for this Mac.** Nano is the best new choice: nothing here did clearly better on the answers, at 34-46 tok/s and 65 GB. Mistral 5 Flash
+gave no better answers than Nano here, three to four times slower and with the Mac full. The recommendations in the catalog were not changed.
+
+**The runs.** The guard at 7 GB free stopped DeepSeek and Mistral 5 Flash; their parts were done again with the guard at 5 GB, and one more Flash
+part was stopped at 4.8 GB and done again. No swap was used. The lid was closed 08:26-08:54, during a Flash answer round that was redone. The 65 W
+charger did not keep up: the battery went from 100% to about 22% in two hours. DeepSeek's speed, measured twice, was the same
+within 2%.
+
+**Not measured:** another Mac, harder questions, long conversations, answers with thinking off, and the models in the catalog that are not downloaded.
