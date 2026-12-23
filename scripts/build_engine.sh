@@ -16,7 +16,9 @@ if [ ! -d "$SRC/.git" ]; then
 fi
 cd "$SRC"
 if [ "$(git rev-parse HEAD)" != "$COMMIT" ]; then
-  # the old commit's patches are applied in this folder: they go first, or git will not switch
+  # the old commit's patches are applied in this folder: they go first, or git will not switch. The files they added too
+  # (add -A: a reset leaves files git does not know)
+  git add -A
   git reset -q --hard
   git fetch -q --depth 1 origin "$COMMIT" || git fetch --depth 200 origin master || true
   git checkout -q "$COMMIT"
@@ -26,7 +28,8 @@ fi
 for p in "$ROOT"/patches/*.patch; do
   if ! git apply --reverse --check "$p" 2>/dev/null && ! git apply --check "$p" 2>/dev/null; then
     OLD="$ROOT/third_party/llama.cpp-$(date +%Y%m%d-%H%M%S).diff"
-    git diff > "$OLD"
+    git add -A
+    git diff --cached > "$OLD"
     git reset -q --hard
     echo "patches gewijzigd: opnieuw vanaf ${COMMIT:0:7} (de oude staat: $OLD)"
     break
@@ -37,7 +40,8 @@ for p in "$ROOT"/patches/*.patch; do
   if git apply --reverse --check "$p" 2>/dev/null; then
     echo "patch al toegepast: $(basename "$p")"
   else
-    git apply "$p" && echo "patch toegepast: $(basename "$p")"
+    git apply "$p"
+    echo "patch toegepast: $(basename "$p")"
   fi
 done
 

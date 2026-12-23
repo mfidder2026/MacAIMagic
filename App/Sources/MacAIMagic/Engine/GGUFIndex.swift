@@ -78,6 +78,8 @@ struct GGUFIndex {
         // Glimmer 1.5: 13 of its 52 layers have full attention, 2 KV heads of 128 in 16 bits; the others a sliding window of
         // 2,048 positions with a fixed cache of some 80 MB. Worked out from its header, not measured
         case "muse-glimmer": return 13_312
+        // Mistral 5: only 8 (Nano) or 12 (Flash) of its layers have attention, with one KV head of 256 and an index of 128
+        case "nemochonk": return 24_000
         // Qwen3.6-35B-A3B: 10 of its 40 layers have attention, 20,480 bytes per token in f16, and its MTP layer 2,048
         // more (llama-server log, M3 Max). With 32,000 a Mac with 32 GB got 24K of context once the MTP file came.
         case "qwen35moe": return 22_528
@@ -99,6 +101,12 @@ struct GGUFIndex {
             let shard = try readShard(url, fileSize: size)
             index.tensors += shard.tensors
             index.metadata.merge(shard.metadata) { a, _ in a }
+        }
+        // Mistral 5 Flash carries its MTP layer behind its own layers. The app runs it without (no room for it beside the
+        // model), and the engine then skips that layer: it takes no memory
+        if index.architecture == "nemochonk", let extra = index.metadata["nemochonk.nextn_predict_layers"] as? UInt32, extra > 0 {
+            let first = index.layerCount - Int(extra)
+            index.tensors.removeAll { (layer(of: $0.name) ?? -1) >= first }
         }
         return index
     }

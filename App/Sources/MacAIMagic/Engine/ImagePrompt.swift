@@ -54,7 +54,7 @@ enum ImagePrompt {
                 "messages": messages, "stream": false, "temperature": 0.3, "max_tokens": 400,
                 "chat_template_kwargs": ["enable_thinking": false], "thinking_budget_tokens": 0, "thinking_token_budget": 0,
             ]
-            if family == "glimmer" { ChatClient.noThinking(&body, family: family) }
+            if family == "glimmer" || family == "mistral5" { ChatClient.noThinking(&body, family: family) }
             // the last round may only answer
             if round < maxRounds && !forcedRead { body["tools"] = WebTools.definitions } else { body["tool_choice"] = "none" }
             let answer = try await send(body)

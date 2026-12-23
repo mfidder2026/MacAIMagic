@@ -2491,3 +2491,44 @@ tool call, 70 to 1,000 before a story.
 is the model's own effort; low is quicker.
 
 **Not tried:** thinking off on the own engine (a fallback), more than these three prompts, and long conversations.
+
+## 60. Mistral 5 Nano and Flash in the catalog (2026-12-23, M4 Max 128 GB)
+
+Mistral's `NemoChonk-Nano-95B-A7B-Preview` and `NemoChonk-Flash-422B-A24B-Preview` (17 December 2026). Splash 1.9.1 does not know the
+architecture, so both run on the own engine.
+
+**Engine.** `b12828` does not know `nemochonk`; upstream added it later (#35028, MTP #35052, recurrent rollback #35206). Moving the
+whole engine to `b13642` conflicts with the expert streaming of patch 0002 and would touch every model, so those three were taken
+back as patch 0004. ggml did not change. Two additions of our own: patch 0002's guess of the next experts is skipped when the experts
+read another input than the router (Mistral 5's latent experts), and norms in BF16 are turned into F32 in the graph.
+
+**Files.** Nano: unsloth UD-Q8_K_XL, in which the experts keep Mistral's own MXFP4 and the rest is BF16, so nothing was made smaller.
+Flash: the original (about 240 GB) does not fit in 128 GB; `magnitudedev` IQ2_XXS (experts 2 bit) does. Its maker reports a mean KLD of
+0.069 and the same next token 93.65% of the time against the original; not checked here. Its own BF16 image reader stops the engine
+(norms in BF16, which ggml's processor side cannot multiply), so the one of ggml-org (Q8_0) is used.
+
+**Nano, writing speed** (tokens per second from the first to the last piece of text, temperature 0, 64K context, one run each):
+
+| Speculative writing | Story | Code | Changing code | Explanation | Thinking | Wired memory |
+|---|---|---|---|---|---|---|
+| none | 35.2 | 35.4 | 35.5 | 35.9 | 35.5 | 61.9 GB |
+| MTP 1 | 38.5 | 46.2 | 48.3 | 38.3 | 44.5 | 65.1 GB |
+| MTP 2 | 36.4 | 47.9 | 51.7 | 34.8 | 45.0 | 65.1 GB |
+| **MTP 2 + ngram-mod (the app)** | 37.9 | 45.2 | 77.9 | 34.3 | 44.1 | 65.1 GB |
+
+**Flash**, ngram-mod only (no room for its MTP layer), 6 expert layers on the processor, 64K: story 9.4, code 9.6, changing code 16.3,
+explanation 9.8, thinking 9.9. 114.1 GB wired, at least 8.0 GB free, no swap. Also at 276K context (8 layers on the processor): 114.1 GB
+wired, 8.3 GB free. A text of 31,847 tokens was read at 440 tok/s by Nano and 123 tok/s by Flash (at 276K); both found the code word in it.
+
+**Memory for the context.** Nano went from 65.3 GB wired at 64K to 88.6 GB at 1M: 23,700 bytes per token with the MTP context. The plan
+counts 24,000 for both; for Flash that was not measured apart.
+
+**Thinking off.** The template knows low, high and max and stops on anything else; there is no off. With a budget of 0 Nano answered three of six
+Dutch stories with the question itself or an English refusal. At low with at most 256 tokens of thinking, six of six were stories, none
+repeated itself (measured as in section 59; one counted along behind every word), and the weather tool was called three out of three times. Flash the same way: two of two stories, one of one tool.
+Nano also called the tool three out of three times with a budget of 0. Both read an image (text, a count and a colour) correctly.
+
+**Through the app's chat** (`Mistral5IntegrationTests`) both wrote a script in a folder, ran it and gave the right outcome, with thinking off and
+at Normal.
+
+**Not measured or tried:** a Mac other than this one, Flash with MTP, Flash's original weights from the SSD, long conversations.

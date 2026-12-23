@@ -30,6 +30,8 @@ from Claude Code).
 | **Qwen3.6-35B-A3B Q4**: 35B MoE, 3B active, 4 bit, MTP; the model for a Mac with 32 GB | 23 GB | fits (23 GB) | **64–72 tok/s, 73–97 with MTP** (307 changing code) | ~180 tok/s (short prompt) |
 | **Qwen3.6-35B-A3B Heretic Q4**: the same model without refusals ([Heretic](https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved-GGUF)), 4 bit, MTP | 22 GB | fits (22 GB) | **79–108 tok/s with MTP** (299 changing code)¹ | ~1,180 tok/s¹ |
 | **Inkling-2-Mini Q4**: 26B MoE, about 5B active (layers 6–17 run three times per token), 4 bit, reads images; by Thinking Machines | 18 GB | fits (18 GB) | **33 tok/s**, 50 changing code | – |
+| **Mistral-5-Nano**: 95B MoE, 7B active, Mistral's original weights (experts 4 bit, the rest 16 bit), MTP, reads images; new, a choice, not the recommendation⁸ | 65 GB with its draft and vision | needs 96 GB to fit whole (58 GB) | **34–48 tok/s with MTP** (78 changing code)⁸ | ~440 tok/s⁸ |
+| **Mistral-5-Flash Compact**: 422B MoE, 24B active, experts 2 bit, reads images; new, Mistral's largest that fits on a Mac with 128 GB; a choice, not the recommendation⁸ | 127 GB with vision | needs 128 GB (118 GB, 6 expert layers on the processor) | **9–10 tok/s** (16 changing code)⁸ | ~120 tok/s⁸ |
 | **Muse-Glimmer-1.5-30B BF16**: the same model at full 16 bit, Meta's original weights; closest to the original, 18 tokens/s on a Dutch story, 25-26 on code (M4 Max) | 65 GB with its draft | needs 96 GB to fit whole | – | – |
 | **Muse-Glimmer-1.5-30B Q4**: 30B, all weights active, 4 bit as trained by Meta, reads images on Splash; made for Splash: 23 tokens/s on a Dutch story, 56-58 on code (M4 Max) | 23 GB with its draft | fits from 32 GB (16 GB) | – | – |
 | **Ministral-3-8B Q4**: 8B, 4 bit, reads images; the model for a Mac with 16 GB | 6 GB | fits (5 GB) | **51 tok/s** | ~630 tok/s |
@@ -51,6 +53,7 @@ above, so the two rows cannot be compared. With macOS's default GPU memory limit
 on the processor. Its Engram tables (111 GB) stay on the SSD, as with 1017.
 ⁷ That it fits is computed from the file's own headers with the app's memory plan (docs/RESEARCH.md section 54); it has not
 been loaded or measured on any Mac yet.
+⁸ Measured on the M4 Max (docs/RESEARCH.md section 60) with five short tasks and a text of 31,800 tokens, not with the app's benchmark.
 
 Measured on a MacBook Pro **M3 Max, 128 GB**, macOS 27, with 64K context, vision on, and the default macOS GPU memory
 limit. *Writing* is decode speed. *Prompt reading* is prefill speed on a 2,500-token prompt. The MTP ranges go from
@@ -539,7 +542,7 @@ wrong codes from one address close the door to it for ten minutes. Each request 
 ## How it works
 
 **Engine.** [llama.cpp](https://github.com/ggml-org/llama.cpp), pinned to release `b12828` (commit `2881150`), which supports
-`deepseek41`, `glm5-next`, `qwen4exp` (Qwen3.8-Flash-Next) and `inkling2_loop` (Inkling-2-Mini) natively, built with Metal. MacAIMagic adds three patches:
+`deepseek41`, `glm5-next`, `qwen4exp` (Qwen3.8-Flash-Next) and `inkling2_loop` (Inkling-2-Mini) natively, built with Metal. MacAIMagic adds four patches:
 
 [`patches/0001-deepseek41-split-engram.patch`](patches/0001-deepseek41-split-engram.patch) lets it load DeepSeek GGUFs that
 store the Engram n-gram tables differently:
@@ -567,6 +570,10 @@ through page faults on one thread, at 0.8 GB/s. The patch:
 [`patches/0003-qwen4.patch`](patches/0003-qwen4.patch) (from WinAIMagic) is the engine part of upstream `74e7f4465`
 ("model: qwen4"), which `b12828` does not have: Qwen4's pre-tokenizer (without it the engine stops on "qwen4"), its compact
 `<think></think>` and its tool role. Drop it when the engine moves past that commit.
+
+[`patches/0004-mistral5-nemochonk.patch`](patches/0004-mistral5-nemochonk.patch) is upstream's support for Mistral 5 (`nemochonk`),
+which `b12828` does not have either: the model, its MTP layer and its image reader. It also accepts files that keep the norms in
+BF16. Drop it when the engine moves to a release that has these commits.
 
 **Memory plan.** The app reads the GGUF headers and decides where each part goes:
 
@@ -621,6 +628,7 @@ MacAIMagic is MIT-licensed (see [LICENSE](LICENSE)). It builds on:
 - [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) (Apache 2.0), by Qwen, quantized by unsloth
 - [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) (Apache 2.0), by Qwen, quantized by unsloth
 - [Inkling-2-Mini](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF) (Apache 2.0), by Thinking Machines, quantized by Unsloth
+- [Mistral 5 Nano](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) and [Mistral 5 Flash](https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview) (Mistral 5 Ecosystem Open-Weight License: free to use, a commercial licence is needed to sell the model as a service or above $1 billion revenue), by Mistral AI; Nano converted by unsloth, Flash quantized by magnitudedev, its image reader by ggml-org
 - [Muse Glimmer 1.5 30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) (Apache 2.0), by Meta, with its own [draft](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant)
 - [Ministral-3-8B](https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF) (Apache 2.0), by Mistral AI
 - [Ling-3.0-tiny](https://huggingface.co/bartowski/Ling-3.0-tiny-GGUF) (MIT), by inclusionAI, quantized by bartowski

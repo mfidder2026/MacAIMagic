@@ -91,6 +91,7 @@ final class ChatClient: ObservableObject {
     var isQwen4: Bool { activeModel.map { $0.family == "qwen" && $0.name.hasPrefix("Qwen4") } ?? false }
 
     var isGlimmer: Bool { activeModel?.family == "glimmer" }
+    var isMistral5: Bool { activeModel?.family == "mistral5" }
 
     /// Inkling-2-Mini cannot take a thinking budget of 0: with 0 it wrote its template's own tokens instead of an answer,
     /// and with thinking switched off in its template it still thinks (WinAIMagic ac60420, RTX 5060 Ti). A small budget
@@ -112,7 +113,8 @@ final class ChatClient: ObservableObject {
     /// trained to write: stories fell into repetition and it skipped tools (RESEARCH §59). It thinks briefly instead, at the
     /// effort the conversation already has (the prompt stays the same), else at low; the answer keeps its own room.
     nonisolated static func noThinking(_ body: inout [String: Any], family: String?) {
-        if family == "glimmer" {
+        // Mistral 5 has no off either: the same short thought
+        if family == "glimmer" || family == "mistral5" {
             var kwargs = body["chat_template_kwargs"] as? [String: Any] ?? [:]
             kwargs["enable_thinking"] = true
             if kwargs["reasoning_effort"] == nil { kwargs["reasoning_effort"] = "low" }
@@ -886,7 +888,7 @@ final class ChatClient: ObservableObject {
             // "Reasoning Effort" from the start of the system prompt and the old thoughts, so the engine read the whole
             // conversation again after every task (52,232 tokens, 383 s). Thinking is stopped by the budget instead,
             // which does not change the prompt (checked with /apply-template).
-            "chat_template_kwargs": Self.templateKwargs(qwen: isQwen, qwen4: isQwen4, glimmer: isGlimmer),
+            "chat_template_kwargs": Self.templateKwargs(qwen: isQwen, qwen4: isQwen4, glimmer: isGlimmer, mistral5: isMistral5),
         ]
         Self.noThinking(&body, family: activeModel?.family)
         // the same tools as the conversation, so its start stays the same for the engine; it must only write here
@@ -1178,7 +1180,7 @@ final class ChatClient: ObservableObject {
             "temperature": 0.3,
             "max_tokens": 3000,
             // as the conversation's requests: thinking is stopped by the budget, which leaves the prompt as it was
-            "chat_template_kwargs": Self.templateKwargs(qwen: isQwen, qwen4: isQwen4, glimmer: isGlimmer),
+            "chat_template_kwargs": Self.templateKwargs(qwen: isQwen, qwen4: isQwen4, glimmer: isGlimmer, mistral5: isMistral5),
         ]
         Self.noThinking(&body, family: activeModel?.family)
         let tools = currentTools
@@ -1538,7 +1540,7 @@ final class ChatClient: ObservableObject {
     /// What the chat template is rendered with, the same for every request about a conversation (its answers and the
     /// lessons after them): these change the start of the prompt (DeepSeek writes "Reasoning Effort" into the system
     /// part and drops old thoughts without thinking), and then the engine reads the whole conversation again.
-    static func templateKwargs(qwen: Bool = false, qwen4: Bool = false, glimmer: Bool = false) -> [String: Any] {
+    static func templateKwargs(qwen: Bool = false, qwen4: Bool = false, glimmer: Bool = false, mistral5: Bool = false) -> [String: Any] {
         let s = Settings.shared
         // Qwen's template knows low, medium, high/xhigh only: "max" (Maximaal) stopped every request with a template error
         var effort = qwen && s.reasoningEffort == "max" ? "high" : s.reasoningEffort
@@ -1547,7 +1549,9 @@ final class ChatClient: ObservableObject {
         if qwen4 { effort = !s.thinking ? "off" : ["low": "low", "max": "xhigh"][s.reasoningEffort] ?? "high" }
         // Glimmer's knows low, medium, high and xhigh, and stops on "max". It has no off: off is low (see noThinking)
         if glimmer { effort = !s.thinking ? "low" : effort == "max" ? "xhigh" : effort }
-        var kwargs: [String: Any] = ["enable_thinking": s.thinking || glimmer, "reasoning_effort": effort]
+        // Mistral 5's knows low, high and max, and stops on "medium". It has no off either
+        if mistral5 { effort = !s.thinking ? "low" : effort == "medium" ? "high" : effort }
+        var kwargs: [String: Any] = ["enable_thinking": s.thinking || glimmer || mistral5, "reasoning_effort": effort]
         // the thinking of the steps since the last question goes back (reasoning_content), that of earlier questions not:
         // Qwen3.8's template keeps all of it by default, which made a conversation grow three times as fast (measured with
         // Qwen3.8-Flash-Next: 2,217 against 729 tokens after three questions). Qwen's card names this for agents.
@@ -1571,7 +1575,7 @@ final class ChatClient: ObservableObject {
             "top_p": 1.0,
             "max_tokens": maxAnswerTokens,
             // enable_thinking is understood by both templates (DeepSeek maps it to thinking_mode)
-            "chat_template_kwargs": Self.templateKwargs(qwen: isQwen, qwen4: isQwen4, glimmer: isGlimmer),
+            "chat_template_kwargs": Self.templateKwargs(qwen: isQwen, qwen4: isQwen4, glimmer: isGlimmer, mistral5: isMistral5),
         ]
         // without a limit a model can keep doubting on a hard question and never get to its answer
         // off means off: GLM's template ignores enable_thinking and always opens with <think>
@@ -1593,6 +1597,11 @@ final class ChatClient: ObservableObject {
             body["top_p"] = 0.95
             body["top_k"] = 64
             body["min_p"] = 0.0
+        }
+        // Mistral's settings for Mistral 5 (its model card): temperature 1.0, top_p 1.0, min_p 0.005 and no top_k
+        if isMistral5 {
+            body["top_k"] = 0
+            body["min_p"] = 0.005
         }
         let tools = currentTools
         if !tools.isEmpty { body["tools"] = tools }

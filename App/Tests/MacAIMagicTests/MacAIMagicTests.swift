@@ -116,7 +116,7 @@ final class GGUFIndexTests: XCTestCase {
 final class CatalogTests: XCTestCase {
     func testCatalogLoads() throws {
         let c = ModelCatalog.shared
-        XCTAssertEqual(c.models.count, 17)
+        XCTAssertEqual(c.models.count, 19)
         for m in c.models {
             XCTAssertFalse(m.files.isEmpty)
             // Ling-3.0-tiny and Qwen3-Coder-Next read no pictures: their makers publish no vision files
@@ -134,7 +134,7 @@ final class CatalogTests: XCTestCase {
     /// The names the user sees are our own: the model name starts with the base model, files are named after the id.
     func testNamesAreOurOwn() {
         for m in ModelCatalog.shared.models {
-            XCTAssertTrue(["DeepSeek-V4.1-Flash", "GLM-5.3-Flash", "Qwen3.8-Flash-Next", "Qwen3.8-27B", "Qwen4-35B-A3B", "Qwen3-Coder-Next", "Qwen3.6-35B-A3B", "Inkling-2-Mini", "Muse-Glimmer-1.5-30B", "Ministral-3-8B", "Ling-3.0-tiny"].contains { m.name.hasPrefix($0) }, m.name)
+            XCTAssertTrue(["DeepSeek-V4.1-Flash", "GLM-5.3-Flash", "Qwen3.8-Flash-Next", "Qwen3.8-27B", "Qwen4-35B-A3B", "Qwen3-Coder-Next", "Qwen3.6-35B-A3B", "Inkling-2-Mini", "Mistral-5-Nano", "Mistral-5-Flash", "Muse-Glimmer-1.5-30B", "Ministral-3-8B", "Ling-3.0-tiny"].contains { m.name.hasPrefix($0) }, m.name)
             XCTAssertTrue(m.files.allSatisfy { $0.local.hasPrefix(m.id) })
         }
     }
@@ -187,6 +187,39 @@ final class PlanReportTests: XCTestCase {
             print(String(format: "PLAN %@: layers %d, dense %.1f GB, experts %.1f GB, engram %.1f GB, cpu layers %d, gpu experts %.1f GB, cpu experts %.1f GB, expert cache %.1f GB, streamed %.1f GB, fits %@",
                          m.id, p.layers, Double(p.dense) / 1e9, Double(p.experts) / 1e9, Double(p.engram) / 1e9, p.cpuMoELayers,
                          Double(p.gpuExperts) / 1e9, Double(p.cpuExperts) / 1e9, Double(p.expertCache) / 1e9, Double(p.streamedExperts) / 1e9, p.fitsInMemory ? "yes" : "no"))
+        }
+    }
+
+    /// Writes the command line the app starts each downloaded model with, for tools/model_compare.py (MACAIMAGIC_ARGS=<folder>;
+    /// MACAIMAGIC_TEST_CONTEXT another context than 64K). On Splash where the app would take Splash, with the user's own GPU limit.
+    func testWriteEngineArguments() throws {
+        guard let dir = ProcessInfo.processInfo.environment["MACAIMAGIC_ARGS"] else { throw XCTSkip("set MACAIMAGIC_ARGS") }
+        let context = ProcessInfo.processInfo.environment["MACAIMAGIC_TEST_CONTEXT"].flatMap(Int.init) ?? 65_536
+        let s = Settings.shared, saved = (s.mtp, s.ngramMod, s.keepEngineMemory)
+        defer { (s.mtp, s.ngramMod, s.keepEngineMemory) = saved }
+        (s.mtp, s.ngramMod, s.keepEngineMemory) = (true, true, false)
+        let store = ModelStore(), runtime = SplashRuntime.shared
+        let engine = EngineController(port: 8098)
+        for m in ModelCatalog.shared.models where store.status(m.id).isComplete {
+            let shards = store.shardURLs(m)
+            let index = try GGUFIndex.load(shards: shards, sizes: m.files.map(\.size))
+            let draft = store.splashDraftURL(m)
+            let splash = m.splash != nil && draft != nil && runtime.isInstalled
+            let vision = AppState.readsImages(m, on: splash ? .splash : .llama) ? store.visionURL(m) : nil
+            let plan = MemoryPlanner.plan(index: index, system: .current(), contextSize: context, vision: vision != nil)
+            var out: [String: Any] = ["id": m.id, "name": m.name, "family": m.family, "cpuLayers": plan.cpuMoELayers, "planGB": Double(plan.resident) / 1e9]
+            if splash, plan.fitsInMemory, let draft, let python = runtime.python, let launcher = runtime.launcher {
+                out["engine"] = "splash"
+                out["command"] = [python.path, "-B", "-u", launcher.path] + engine.splashArguments(
+                    model: m, shards: shards, plan: plan, vision: vision, splashDraft: draft,
+                    gpuWorkingSet: SystemInfo.current().gpuWorkingSet, keepConversations: false)
+            } else {
+                out["engine"] = "own"
+                out["command"] = ["llama-server"] + engine.arguments(model: m, shards: shards, plan: plan, vision: vision, draft: store.draftURL(m))
+            }
+            let data = try JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+            try data.write(to: URL(fileURLWithPath: dir).appendingPathComponent(m.id + ".json"))
+            print("ARGS \(m.id) \(out["engine"]!) cpu layers \(plan.cpuMoELayers) \(plan.resident.gb)")
         }
     }
 }
@@ -436,8 +469,11 @@ final class MachineFitTests: XCTestCase {
         // and the smaller Qwen4 (20.5 GB) fit whole on 32 GB
         let fitOn32 = ["qwen4-35b-a3b-iq4xs", "qwen3.6-35b-a3b-q4", "qwen3.6-35b-a3b-heretic-q4", "inkling-2-mini-q4", "ling-3.0-tiny-q4"]
         for id in fitOn32 { XCTAssertEqual(MemoryPlanner.fit(byID[id]!, physical: small), .fits, id) }
-        // larger than memory is what the app is for: everything else streams on 32 GB, nothing is too big
-        for m in ModelCatalog.shared.models where !fitOn32.contains(m.id) && !m.isPlain {
+        // larger than memory is what the app is for: everything else streams on 32 GB. Only Mistral 5 Flash is too big there:
+        // the weights it needs for every token alone take 13.5 GB
+        XCTAssertEqual(MemoryPlanner.fit(byID["mistral-5-flash-compact"]!, physical: small), .tooBig)
+        XCTAssertEqual(MemoryPlanner.fit(byID["mistral-5-flash-compact"]!, physical: big), .fits)
+        for m in ModelCatalog.shared.models where !fitOn32.contains(m.id) && !m.isPlain && m.id != "mistral-5-flash-compact" {
             XCTAssertEqual(MemoryPlanner.fit(m, physical: small), .streams, m.id)
         }
         XCTAssertEqual(MemoryPlanner.fit(byID["glm-5.3-flash-q4"]!, physical: mac(16).physicalMemory), .tooBig)
@@ -476,7 +512,7 @@ final class MachineFitTests: XCTestCase {
         var checked = 0
         // the two Qwen3.6 versions fit whole on 32 GB (testFitPerMac), so they are not streaming plans
         let fitOn32 = ["qwen4-35b-a3b-iq4xs", "qwen3.6-35b-a3b-q4", "qwen3.6-35b-a3b-heretic-q4", "inkling-2-mini-q4", "ling-3.0-tiny-q4"]
-        for m in ModelCatalog.shared.models where !fitOn32.contains(m.id) && !m.isPlain && store.status(m.id).isComplete {
+        for m in ModelCatalog.shared.models where !fitOn32.contains(m.id) && !m.isPlain && m.id != "mistral-5-flash-compact" && store.status(m.id).isComplete {
             let index = try GGUFIndex.load(shards: store.shardURLs(m), sizes: m.files.map(\.size))
             XCTAssertFalse(MemoryPlanner.fitsWhole(index: index, system: m1), m.id)
             let context = try XCTUnwrap(MemoryPlanner.contextRoom(index: index, system: m1, vision: false))
