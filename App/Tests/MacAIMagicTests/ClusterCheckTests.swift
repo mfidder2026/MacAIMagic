@@ -107,3 +107,28 @@ final class ClusterCheckTests: XCTestCase {
         XCTAssertGreaterThan(ClusterController.bytesSent(), 0, "this Mac has sent something since it started")
     }
 }
+
+final class ClusterAnnouncementTests: XCTestCase {
+    /// Any device on the network can announce itself: strange numbers stopped the app.
+    func testStrangeNumbersAreZero() {
+        for bad in ["inf", "nan", "1e30", "-5", "x", ""] { XCTAssertEqual(ClusterController.gigabytes(bad), 0, bad) }
+        XCTAssertEqual(ClusterController.gigabytes(nil), 0)
+        XCTAssertEqual(ClusterController.gigabytes("127.8"), 127.8)
+    }
+
+    func testInternetSharingIsNotThunderbolt() {
+        XCTAssertTrue(ClusterController.isThunderbolt("bridge0"))
+        XCTAssertFalse(ClusterController.isThunderbolt("bridge100"))
+        XCTAssertFalse(ClusterController.isThunderbolt("en0"))
+    }
+
+    func testAFileWithTheWrongHashIsNotComplete() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("hash-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try Data("abc".utf8).write(to: dir.appendingPathComponent("m.gguf"))
+        XCTAssertTrue(ModelStore.fileStatus(dir, "m.gguf", 3, sha: "x").complete)
+        try Data("y".utf8).write(to: dir.appendingPathComponent("m.gguf.bad"))
+        XCTAssertFalse(ModelStore.fileStatus(dir, "m.gguf", 3, sha: "x").complete)
+    }
+}

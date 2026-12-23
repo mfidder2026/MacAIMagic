@@ -9,6 +9,7 @@ keywords: shortcut keyboard keys
 | ⇧⌘F | Search all conversations |
 | ↩ or ⌘↩ | Send the message |
 | ⌥↩ | New line in your message |
+| ⌘. | Stop the answer |
 | ⌘V | Paste, also images and screenshots |
 | ⌘, | Settings |
 | ⌘? | This help |

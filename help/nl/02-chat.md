@@ -4,11 +4,13 @@ icon: bubble.left.and.bubble.right
 keywords: gesprek vraag denken nadenken temperatuur systeemprompt context samenvatting ga door afbeelding plakken kopiëren stop schermafdruk screenshot meekijken geheugen onthouden zoeken fout foutmelding herhaald vastlopen
 ---
 ## Een vraag stellen
-Typ je vraag onderin en druk op **↩** of **⌘↩**. Met **⌥↩** begin je een nieuwe regel. Het antwoord verschijnt terwijl het model schrijft; **Stop** breekt het af.
+Typ je vraag onderin en druk op **↩** of **⌘↩**. Met **⌥↩** begin je een nieuwe regel. Het antwoord verschijnt terwijl het model schrijft; **Stop** (⌘.) breekt het af.
+
+Scrol je omhoog om iets terug te lezen, dan blijft het beeld daar staan terwijl het model verder schrijft. **Naar het einde** brengt je terug. Een vraag die je nog niet verstuurde, blijft met zijn afbeeldingen bij het gesprek staan zolang de app open is.
 
 ## Gesprekken beheren
 - **Nieuw gesprek**: **Nieuw gesprek** bovenaan de gesprekken in de zijbalk, het potlood rechtsboven, of ⌘N. Er is geen maximum; de lijst scrolt.
-- **Verwijderen**: beweeg over een gesprek en klik op de prullenbak, of selecteer het en druk op Delete (ook met een rechtermuisklik). De app vraagt eerst of je het zeker weet. Een gesprek dat bezig is, stop je eerst.
+- **Verwijderen**: beweeg over een gesprek en klik op de prullenbak, of selecteer het en druk op Delete (ook met een rechtermuisklik). De app vraagt eerst of je het zeker weet. Een gesprek dat bezig is, stop je eerst. Verwijder je een Studio-project, dan gaan de gesprekken van zijn agents mee; de bestanden blijven.
 - **Zoeken**: typ in **Zoek in alle gesprekken** bovenin de zijbalk (⇧⌘F). De app zoekt in titels, vragen en antwoorden, ook op een half laatste woord; accenten en hoofdletters maken niet uit. Een klik opent het gesprek bij dat bericht. Gereedschapsuitvoer en gedachten doen niet mee. De zoekindex staat alleen op deze Mac, en een verwijderd gesprek gaat er meteen uit.
 
 ## Geheugen

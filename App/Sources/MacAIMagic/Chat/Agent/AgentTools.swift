@@ -54,15 +54,16 @@ enum AgentTools {
             do { try p.run() } catch { return ("", error.localizedDescription) }
             input.fileHandleForWriting.write(Data(script.utf8))
             try? input.fileHandleForWriting.close()
-            let deadline = Date().addingTimeInterval(timeout)
-            var data = Data()
-            let reader = out.fileHandleForReading
-            while p.isRunning && Date() < deadline {
-                let chunk = reader.availableData
-                if chunk.isEmpty { try? await Task.sleep(for: .milliseconds(50)) } else { data.append(chunk) }
+            // the read below waits for output; an app that hangs gives none, so the end comes from outside
+            let late = DispatchWorkItem { p.terminate() }
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: late)
+            let start = Date()
+            let data = out.fileHandleForReading.readDataToEndOfFile()
+            p.waitUntilExit()
+            late.cancel()
+            if p.terminationReason == .uncaughtSignal, Date().timeIntervalSince(start) >= timeout {
+                return (String(decoding: data, as: UTF8.self), "timed out after \(Int(timeout)) s")
             }
-            if p.isRunning { p.terminate(); return (String(decoding: data, as: UTF8.self), "timed out after \(Int(timeout)) s") }
-            data.append(reader.readDataToEndOfFile())
             let e = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             return (String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines),
                     p.terminationStatus == 0 ? nil : (e.isEmpty ? "osascript \(p.terminationStatus)" : e))

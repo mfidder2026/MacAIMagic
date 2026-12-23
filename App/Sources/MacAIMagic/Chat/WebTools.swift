@@ -201,6 +201,69 @@ enum WebTools {
 
     // MARK: - fetch
 
+    struct PrivateAddress: LocalizedError {
+        var errorDescription: String? { "That address is inside this Mac's own network; it is not fetched." }
+    }
+
+    /// An address of this Mac or its network: a page on the internet has no business there.
+    static func isPrivate(_ url: URL) async -> Bool {
+        guard let host = url.host?.trimmingCharacters(in: CharacterSet(charactersIn: "[]")), !host.isEmpty else { return true }
+        if host.lowercased() == "localhost" || host.lowercased().hasSuffix(".local") { return true }
+        return await Task.detached {
+            var hints = addrinfo(), list: UnsafeMutablePointer<addrinfo>?
+            hints.ai_socktype = SOCK_STREAM
+            guard getaddrinfo(host, nil, &hints, &list) == 0, let first = list else { return false }   // no such name: the fetch says so
+            defer { freeaddrinfo(list) }
+            return sequence(first: first, next: { $0.pointee.ai_next }).contains { p in
+                switch p.pointee.ai_family {
+                case AF_INET:
+                    return p.pointee.ai_addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { isPrivate(v4: UInt32(bigEndian: $0.pointee.sin_addr.s_addr)) }
+                case AF_INET6:
+                    return p.pointee.ai_addr.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { a in
+                        let b = withUnsafeBytes(of: a.pointee.sin6_addr) { Array($0) }
+                        if b[0..<10].allSatisfy({ $0 == 0 }), (b[10] == 0xFF && b[11] == 0xFF) || (b[10] == 0 && b[11] == 0) {
+                            return isPrivate(v4: b[12...].reduce(0) { $0 << 8 | UInt32($1) })   // ::1, ::, and an IPv4 address in IPv6 form
+                        }
+                        return b[0] & 0xFE == 0xFC || (b[0] == 0xFE && b[1] & 0xC0 == 0x80)
+                    }
+                default: return false
+                }
+            }
+        }.value
+    }
+
+    static func isPrivate(v4 a: UInt32) -> Bool {
+        let nets: [(UInt32, UInt32)] = [(0, 8), (10, 8), (127, 8), (0xA9FE, 16), (0xAC1, 12), (0xC0A8, 16), (0x191, 10), (0xE, 4), (0xF, 4)]
+        return nets.contains { a >> (32 - $0.1) == $0.0 }
+    }
+
+    /// Reads at most `most` bytes, and stops there: a page of many GB filled the memory. A page on the internet that
+    /// sends on to this Mac or its network is not followed.
+    private static func start(_ req: URLRequest, most: Int, fromPrivate: Bool) async throws -> (Data, URLResponse) {
+        let guardian = RedirectGuard(open: fromPrivate)
+        let (bytes, resp) = try await URLSession.shared.bytes(for: req, delegate: guardian)
+        if guardian.stopped { throw PrivateAddress() }
+        var data = Data()
+        data.reserveCapacity(min(most, max(0, Int(clamping: resp.expectedContentLength))))
+        for try await b in bytes {
+            data.append(b)
+            if data.count >= most { bytes.task.cancel(); break }
+        }
+        return (data, resp)
+    }
+
+    private final class RedirectGuard: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+        let open: Bool
+        private(set) var stopped = false
+        init(open: Bool) { self.open = open }
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest) async -> URLRequest? {
+            guard !open, let url = request.url, await WebTools.isPrivate(url) else { return request }
+            stopped = true
+            return nil
+        }
+    }
+
     static func fetch(_ urlString: String) async throws -> (String, String) {
         guard let url = URL(string: urlString), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else {
             throw URLError(.badURL)
@@ -208,7 +271,8 @@ enum WebTools {
         var req = URLRequest(url: url)
         req.setValue(HTML.userAgent, forHTTPHeaderField: "User-Agent")
         req.timeoutInterval = 20
-        let (data, resp) = try await URLSession.shared.data(for: req)
+        if await ChatClient.runWeb, await isPrivate(url) { throw PrivateAddress() }
+        let (data, resp) = try await start(req, most: 3 << 20, fromPrivate: isPrivate(url))
         let type = (resp as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type") ?? ""
         let raw = String(decoding: data.prefix(3 << 20), as: UTF8.self)
         if !type.contains("html") {

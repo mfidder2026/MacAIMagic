@@ -59,6 +59,33 @@ final class TelegramAccessTests: XCTestCase {
         XCTAssertEqual(access.decide(message(code, from: 7), now: now), .ignored, "not for a second account")
     }
 
+    /// Six digits can be tried; after ten wrong ones the code is gone.
+    func testTenWrongCodesEndTheCode() throws {
+        func message(_ text: String) throws -> TelegramBot.Message {
+            let decoder = JSONDecoder()
+            decoder.keyDecodingStrategy = .convertFromSnakeCase
+            return try decoder.decode(TelegramBot.Message.self, from: Data(#"{"message_id":1,"date":0,"text":"\#(text)","chat":{"id":7,"type":"private"},"from":{"id":7,"is_bot":false,"first_name":"X"}}"#.utf8))
+        }
+        var access = TelegramAccess()
+        let code = access.newCode()
+        let wrong = code == "111111" ? "222222" : "111111"
+        for _ in 0..<9 { XCTAssertEqual(access.decide(try message(wrong)), .ignored) }
+        XCTAssertEqual(access.decide(try message("hallo daar")), .ignored)
+        XCTAssertNotNil(access.code)
+        XCTAssertEqual(access.decide(try message(wrong)), .ignored)
+        XCTAssertNil(access.code)
+        XCTAssertEqual(access.decide(try message(code)), .ignored)
+    }
+
+    func testPiecesHoldEveryCharacter() {
+        let text = "a\n\n```x\n" + String(repeating: "é👍 ", count: 3000) + "\n  einde"
+        let parts = TelegramFormat.pieces(text)
+        XCTAssertGreaterThan(parts.count, 1)
+        XCTAssertEqual(parts.joined(), text)
+        XCTAssertTrue(parts.allSatisfy { $0.utf16.count <= TelegramFormat.limit })
+        XCTAssertEqual(TelegramFormat.pieces(""), [""])
+    }
+
     func testTheCodeExpires() {
         var access = TelegramAccess()
         let now = Date()
@@ -241,6 +268,26 @@ final class TelegramBridgeTests: XCTestCase {
         try await push(["callback_query": ["id": "q2", "from": ["id": 42, "is_bot": false, "first_name": "Mila"], "data": allow["callback_data"]!]])
         let late = try await waitForSent { $0["method"] as? String == "answerCallbackQuery" && $0["callback_query_id"] as? String == "q2" }
         XCTAssertNotNil(late["text"])
+    }
+
+    /// A long command is shown to its end before the buttons come; one that is too long is for the Mac.
+    func testALongQuestionIsShownWhole() async throws {
+        let (service, bridge, _, store) = make()
+        service.start()
+        defer { service.stop() }
+        try await pair(service)
+        let id = bridge.conversation(for: service.accounts[0])
+        let a = ChatClient.Approval(conversation: id, call: ToolCall(id: "c", name: "run_command", arguments: "{}"),
+                                    title: "Commando", detail: String(repeating: "# niets\n", count: 800) + "rm -r EINDE")
+        bridge.approval(a, isTask: false)
+        let last = try await waitForSent { self.text($0).contains("rm -r EINDE") }
+        XCTAssertFalse(self.text(last).contains("Commando"), "the start went in an earlier message")
+        let long = ChatClient.Approval(conversation: id, call: ToolCall(id: "d", name: "run_command", arguments: "{}"),
+                                       title: "Lang", detail: String(repeating: "# niets\n", count: 9000))
+        bridge.approval(long, isTask: false)
+        let refused = try await waitForSent { self.text($0).contains("te lang") || self.text($0).contains("too long") }
+        XCTAssertNil(refused["reply_markup"])
+        _ = store
     }
 
     func testAdministratorRightsHaveNoButtons() async throws {

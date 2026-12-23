@@ -9,6 +9,15 @@ import WebKit
 @MainActor
 final class BrowserTools: NSObject, AgentToolSet, WKNavigationDelegate {
     static let shared = BrowserTools()
+    /// For the conversations of the shared chat page: another browser, without the owner's logins, and not into the
+    /// owner's network. A colleague could read the owner's webmail in the shared one.
+    static let web = BrowserTools(guest: true)
+    let guest: Bool
+
+    init(guest: Bool = false) {
+        self.guest = guest
+        super.init()
+    }
 
     let names: Set<String> = ["browser_open", "browser_read", "browser_click", "browser_type", "browser_back"]
     var isOn: Bool { Settings.shared.featureBrowser || forTests }
@@ -71,6 +80,15 @@ final class BrowserTools: NSObject, AgentToolSet, WKNavigationDelegate {
     }
     private struct Page: Decodable { let title: String; let url: String; let text: String; let els: [Element] }
     private var elements: [Int: Element] = [:]
+    /// Counts the pages read. What the user approved is for the page as it was then: another conversation may have opened
+    /// another one while the question stood there, and the same number is another button.
+    private var reading = 0
+    private var approved: [String: (reading: Int, url: URL?)] = [:]
+
+    private func moved(_ call: ToolCall) -> Bool {
+        guard let then = approved.removeValue(forKey: call.id) else { return false }
+        return then.reading != reading || then.url != webView?.url
+    }
 
     nonisolated static func isSecret(_ e: Element) -> Bool {
         if e.password { return true }
@@ -90,6 +108,12 @@ final class BrowserTools: NSObject, AgentToolSet, WKNavigationDelegate {
     }
 
     func check(_ call: ToolCall) async -> AgentStep {
+        let step = await look(call)
+        if case .ask = step { approved[call.id] = (reading, webView?.url) }
+        return step
+    }
+
+    private func look(_ call: ToolCall) async -> AgentStep {
         let a = WorkspaceTools.args(call)
         switch call.name {
         case "browser_open":
@@ -98,6 +122,7 @@ final class BrowserTools: NSObject, AgentToolSet, WKNavigationDelegate {
                   scheme == "https" || scheme == "http" || (forTests && scheme == "file") else {
                 return .refuse("Error: give a web address that starts with https://.")
             }
+            if guest, await WebTools.isPrivate(u) { return .refuse("That address is inside the network of the Mac's owner; it is not open to a conversation from the shared chat page.") }
             return .run
         case "browser_read", "browser_back":
             return webView == nil && call.name == "browser_back" ? .refuse("No page is open. Use browser_open first.") : .run
@@ -115,7 +140,7 @@ final class BrowserTools: NSObject, AgentToolSet, WKNavigationDelegate {
             }
             if (a["submit"] as? Bool) == true {
                 return .ask(title: L("Browser: formulier versturen"), detail: "\(e.label.isEmpty ? e.kind : e.label): \(a["text"] as? String ?? "")",
-                            warnings: [L("Dit verstuurt het formulier. Kijk eerst in het browservenster wat er staat.")])
+                            warnings: [L("Dit verstuurt het formulier. Kijk eerst in het browservenster wat er staat.")], everyTime: true)
             }
             return .run
         }
@@ -125,6 +150,7 @@ final class BrowserTools: NSObject, AgentToolSet, WKNavigationDelegate {
 
     func run(_ call: ToolCall) async -> String {
         let a = WorkspaceTools.args(call)
+        if moved(call) { return "The page changed while the user was asked, so nothing was done. Use browser_read and try again." }
         switch call.name {
         case "browser_open":
             let url = URL(string: (a["url"] as? String ?? "").trimmingCharacters(in: .whitespaces))!
@@ -180,7 +206,7 @@ final class BrowserTools: NSObject, AgentToolSet, WKNavigationDelegate {
         if let webView { showWindow(); return webView }
         let config = WKWebViewConfiguration()
         // cookies of its own, kept between starts, apart from Safari
-        config.websiteDataStore = forTests ? .nonPersistent() : WKWebsiteDataStore(forIdentifier: UUID(uuidString: "6D41C0DE-0000-4000-8000-00000000B0B0")!)
+        config.websiteDataStore = forTests || guest ? .nonPersistent() : WKWebsiteDataStore(forIdentifier: UUID(uuidString: "6D41C0DE-0000-4000-8000-00000000B0B0")!)
         let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1100, height: 800), configuration: config)
         web.navigationDelegate = self
         web.customUserAgent = nil
@@ -274,6 +300,7 @@ final class BrowserTools: NSObject, AgentToolSet, WKNavigationDelegate {
         guard let raw = await js(Self.markScript) as? String, let page = try? JSONDecoder().decode(Page.self, from: Data(raw.utf8)) else {
             return "The page could not be read (it may still be loading). Try browser_read."
         }
+        reading += 1
         elements = Dictionary(uniqueKeysWithValues: page.els.map { ($0.n, $0) })
         showWindow()
         let list = page.els.map { e -> String in
@@ -288,6 +315,14 @@ final class BrowserTools: NSObject, AgentToolSet, WKNavigationDelegate {
     }
 
     // MARK: - WKNavigationDelegate
+
+    /// A page may not send the colleagues' browser into the owner's network either.
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard guest, let u = action.request.url, ["http", "https"].contains(u.scheme?.lowercased() ?? "") else {
+            return guest && action.request.url?.scheme?.lowercased() == "file" ? .cancel : .allow
+        }
+        return await WebTools.isPrivate(u) ? .cancel : .allow
+    }
 
     nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         Task { @MainActor in

@@ -2595,3 +2595,20 @@ charger did not keep up: the battery went from 100% to about 22% in two hours. D
 within 2%.
 
 **Not measured:** another Mac, harder questions, long conversations, answers with thinking off, and the models in the catalog that are not downloaded.
+
+## 62. The app's own waiting, before and after (2026-12-23, M4 Max 128 GB)
+
+The whole app was read for speed, safety and ease of use. The same measuring test, built the same way (debug), ran on 1.14.55 and on the
+changed version, one after the other, on this Mac:
+
+| What | 1.14.55 | After |
+|---|---|---|
+| A command (`echo hi`) as the model's tool, median of 20 | 275 ms | 12 ms |
+| Saving 10 MB of conversations, time the window stands still, median of 10 | 23.8 ms | 0.001 ms |
+| Markdown of a growing answer of 5,600 characters, one redraw, median of 50 | 1.4 ms | 0.3 ms |
+| The live lines of 95,000 characters of thinking, one redraw, median of 50 | 4.7 ms | 0.3 ms |
+| The headers of the 40 GGUF files on this Mac, second visit to Modellen | 2,724 ms | 3 ms (the first: 2,745 ms) |
+
+The command waited in fixed steps (0.1 s poll, 0.1 s for the last output); now it hears the end. The model itself writes no faster: that is the
+engine, and it was not touched. **Not measured:** the files panel, the log window, the pictures and the sidebar, which were moved off the main thread or
+drawn less often on the ground of the code alone, and a release build.

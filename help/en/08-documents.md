@@ -16,6 +16,8 @@ Make Word documents without cloud AI. A **project** is a folder with:
 
 You fill in what the cover needs once per project.
 
+When a draft was changed in another program meanwhile, the app keeps that version beside it as "… (other version)". When the model stops halfway through a change, or starts repeating itself, your old text is back.
+
 > A fast model does the small work (notes per page, spelling) and a heavy model the writing. Choose them under Models with **Fast** and **Heavy**. When they do not fit together, one model does everything.
 
 ## Deleting a project

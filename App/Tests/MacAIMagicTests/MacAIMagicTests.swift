@@ -323,7 +323,7 @@ final class ChatScrollTests: XCTestCase {
     private func show(_ view: some View, app: AppState, wait: TimeInterval) throws -> NSScrollView {
         let root = view
             .environmentObject(app).environmentObject(app.engine).environmentObject(app.models)
-            .environmentObject(app.store).environmentObject(app.chat).environmentObject(Settings.shared)
+            .environmentObject(app.store).environmentObject(app.chat).environmentObject(app.images).environmentObject(Settings.shared)
             .environmentObject(app.metrics).environmentObject(app.bench).environmentObject(app.cluster)
             .frame(width: 1000, height: 700)
         let host = NSHostingView(rootView: root)

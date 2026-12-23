@@ -41,12 +41,12 @@ import AppKit
         defer { try? FileManager.default.removeItem(at: outside) }
 
         let found = WorkspaceTools.$current.withValue(folder.path) {
-            WorkspaceTools.newImages(since: start, mentioned: "python3 c64run.py test.prg --shot \(outside.path)\nscreenshot: intro.png", limit: 10)
+            WorkspaceTools.newImages(in: WorkspaceTools.workspace, since: start, mentioned: "python3 c64run.py test.prg --shot \(outside.path)\nscreenshot: intro.png", limit: 10)
         }
         let names = Set(found.map(\.lastPathComponent))
         XCTAssertEqual(names, ["intro.png", "kasteel.png", outside.lastPathComponent], "\(names)")
         // at most `limit`, the newest
-        let two = WorkspaceTools.$current.withValue(folder.path) { WorkspaceTools.newImages(since: start, mentioned: "", limit: 1) }
+        let two = WorkspaceTools.$current.withValue(folder.path) { WorkspaceTools.newImages(in: WorkspaceTools.workspace, since: start, mentioned: "", limit: 1) }
         XCTAssertEqual(two.count, 1)
     }
 

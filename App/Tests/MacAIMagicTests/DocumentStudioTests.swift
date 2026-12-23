@@ -529,6 +529,37 @@ final class DocumentStudioTests: XCTestCase {
 
     // MARK: - the house style
 
+    func testAFileThatCannotBeReadIsNotOpenedAsEmpty() throws {
+        let gone = folder.appendingPathComponent("weg.md")
+        studio.open(gone)
+        XCTAssertNil(studio.selected)
+        XCTAssertNotNil(studio.problem)
+        studio.save()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: gone.path), "saving made an empty file of it")
+        // an older file from a PC: é as one byte, which is no UTF-8
+        let old = folder.appendingPathComponent("oud.md")
+        try Data([0x43, 0x61, 0x66, 0xE9]).write(to: old)
+        studio.open(old)
+        XCTAssertEqual(studio.text, "Café")
+        studio.save()
+        XCTAssertEqual(try Data(contentsOf: old), Data([0x43, 0x61, 0x66, 0xE9]), "nothing was changed, so nothing is written")
+    }
+
+    func testAChangeMadeElsewhereIsKept() throws {
+        let file = folder.appendingPathComponent("concept.md")
+        try "eerste".write(to: file, atomically: true, encoding: .utf8)
+        studio.open(file)
+        try "van een ander programma".write(to: file, atomically: true, encoding: .utf8)
+        studio.save()
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "van een ander programma", "not changed here: left alone")
+        studio.text = "van mij"
+        studio.save()
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "van mij")
+        let other = try XCTUnwrap(FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .first { $0.lastPathComponent.contains("andere versie") })
+        XCTAssertEqual(try String(contentsOf: other, encoding: .utf8), "van een ander programma")
+    }
+
     func testHouseStyleKeepsItsOwnName() throws {
         studio.useHouseStyle(try named("aqs template.docx"))
         XCTAssertEqual(studio.houseStyle?.lastPathComponent, "aqs template.docx")

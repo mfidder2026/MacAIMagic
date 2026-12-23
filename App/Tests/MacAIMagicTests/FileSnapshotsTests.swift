@@ -185,6 +185,7 @@ final class FileSnapshotsTests: XCTestCase {
         store.update(id) { $0.messages = [ChatMessage(role: .user, text: "v"), answer] }
         let failed = try await store.restore(change, message: answer.id, in: id, snapshots: snaps)
         XCTAssertEqual(failed, [])
+        store.waitForDisk()
         let again = ConversationStore(file: base.appendingPathComponent("c.json"))
         let steps = again.conversations.first { $0.id == id }?.messages.last?.activities.compactMap(\.change) ?? []
         XCTAssertEqual(steps.count, 2)

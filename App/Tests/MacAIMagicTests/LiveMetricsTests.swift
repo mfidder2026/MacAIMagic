@@ -3,6 +3,12 @@ import XCTest
 
 /// The speed gauge counts every engine and every slot: the Studio writes on two engines, several answers at once.
 final class LiveMetricsTests: XCTestCase {
+    /// Past 2^31 the counter looks negative; that stopped the app on a Mac that is up for months.
+    func testAProcessorCounterPastItsSignBit() {
+        XCTAssertEqual(LiveMetrics.ticks(integer_t(bitPattern: 3_000_000_000)), 3_000_000_000)
+        XCTAssertEqual(LiveMetrics.ticks(7), 7)
+    }
+
     func testEverySlotThatWritesCounts() {
         let slots: [[String: Any]] = [
             ["id": 0, "is_processing": true, "next_token": [["n_decoded": 120]]],

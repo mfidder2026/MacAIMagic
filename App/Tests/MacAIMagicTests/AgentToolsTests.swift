@@ -142,16 +142,60 @@ final class BrowserToolsTests: XCTestCase {
         let search = try number("Zoeken")
         let typed = await browser.check(call("browser_type", ["element": search, "text": "fiets"]))
         XCTAssertEqual(typed, .run)
-        guard case .ask = await browser.check(call("browser_type", ["element": search, "text": "fiets", "submit": true])) else { return XCTFail("submit asks") }
+        guard case .ask(_, _, _, let each) = await browser.check(call("browser_type", ["element": search, "text": "fiets", "submit": true])) else { return XCTFail("submit asks") }
+        XCTAssertTrue(each, "sending a form asks every time, also after Altijd")
         _ = await browser.run(call("browser_type", ["element": search, "text": "fiets"]))
         let after = await browser.run(call("browser_read", [:]))
         XCTAssertTrue(after.contains("= \"fiets\""), after)
+
+        // the user is asked, another conversation reads another page meanwhile: the yes was for the first one
+        let asked = ToolCall(id: "gevraagd", name: "browser_click", arguments: #"{"element":\#(try number("Meer tonen"))}"#)
+        guard case .ask = await browser.check(asked) else { return XCTFail() }
+        _ = await browser.run(call("browser_read", [:]))
+        let late = await browser.run(asked)
+        XCTAssertTrue(late.contains("page changed"), late)
+        guard case .ask = await browser.check(asked) else { return XCTFail() }
+        let fresh = await browser.run(asked)
+        XCTAssertTrue(fresh.contains("Getoond!"), fresh)
 
         let next = await browser.run(call("browser_click", ["element": try number("Over ons")]))
         XCTAssertTrue(next.contains("Title: Over ons"), next)
         let back = await browser.run(call("browser_back", [:]))
         XCTAssertTrue(back.contains("Title: Testwinkel"), back)
         guard case .refuse = await browser.check(call("browser_open", ["url": "javascript:alert(1)"])) else { return XCTFail("only web addresses") }
+    }
+}
+
+final class WebAddressTests: XCTestCase {
+    func testTheOwnNetworkIsKnown() async {
+        for a in ["http://127.0.0.1:8080/", "http://localhost/", "http://192.168.1.1/", "http://10.0.0.5/", "http://172.20.1.1/", "http://169.254.169.254/",
+                  "http://100.100.1.1/", "http://[::1]/", "http://[::ffff:192.168.1.1]/", "http://[fe80::1]/", "http://2130706433/", "http://mac.local/"] {
+            let own = await WebTools.isPrivate(URL(string: a)!)
+            XCTAssertTrue(own, a)
+        }
+        for a in ["http://1.1.1.1/", "http://172.32.0.1/", "http://100.128.0.1/", "http://[2606:4700::1111]/"] {
+            let own = await WebTools.isPrivate(URL(string: a)!)
+            XCTAssertFalse(own, a)
+        }
+    }
+
+    /// A colleague's conversation does not reach into the owner's network.
+    @MainActor func testAGuestStaysOut() async throws {
+        let step = await BrowserTools(guest: true).check(ToolCall(id: "1", name: "browser_open", arguments: #"{"url":"http://192.168.1.1/"}"#))
+        guard case .refuse = step else { return XCTFail("\(step)") }
+        await ChatClient.$runWeb.withValue(true) {
+            do { _ = try await WebTools.fetch("http://127.0.0.1:9/"); XCTFail() } catch { XCTAssertTrue(error is WebTools.PrivateAddress, "\(error)") }
+        }
+    }
+
+    func testAnAppThatHangsIsLetGo() async {
+        let start = Date()
+        let r = await AgentTools.appleScript("delay 20", timeout: 1)
+        XCTAssertEqual(r.error, "timed out after 1 s")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 5)
+        let ok = await AgentTools.appleScript("return 4")
+        XCTAssertEqual(ok.out, "4")
+        XCTAssertNil(ok.error)
     }
 }
 
@@ -166,6 +210,8 @@ final class ComputerToolsTests: XCTestCase {
         XCTAssertNil(ComputerTools.keyCode("cmd+q"), "never quit an app")
         XCTAssertNil(ComputerTools.keyCode("hyper+x"))
         XCTAssertNil(ComputerTools.keyCode("f13"))
+        for k in ["return", "cmd + return", "Command+Return", "shift+cmd+d", "cmd+backspace", "space"] { XCTAssertTrue(ComputerTools.isRisky(k), k) }
+        for k in ["cmd+s", "d", "tab", "delete", "cmd+d"] { XCTAssertFalse(ComputerTools.isRisky(k), k) }
     }
 
     func testOnlyAllowedAppsAndNeverThePasswordApps() async {

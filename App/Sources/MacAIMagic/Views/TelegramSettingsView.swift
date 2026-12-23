@@ -30,6 +30,7 @@ struct TelegramSettingsView: View {
                         Text(L("Token staat in de sleutelhanger."))
                         Spacer()
                         Button(L("Verwijder token"), role: .destructive) {
+                            guard Confirm.ask(L("De token van de bot verwijderen?"), L("Telegram werkt dan niet meer, tot je hier weer een token plakt."), yes: L("Verwijderen")) else { return }
                             service.setToken("")
                             hasToken = false
                         }

@@ -31,16 +31,8 @@ struct LogsView: View {
             }
             .frame(minWidth: 180, idealWidth: 230, maxWidth: 320)
             VStack(spacing: 0) {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        Text(text.isEmpty ? L("(leeg)") : text)
-                            .font(.caption.monospaced()).textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(10)
-                        Color.clear.frame(height: 1).id("end")
-                    }
-                    .onChange(of: text) { if follow { proxy.scrollTo("end", anchor: .bottom) } }
-                    .onChange(of: selection) { proxy.scrollTo("end", anchor: .bottom) }
-                }
+                // a text view of its own: 300 kB in a SwiftUI Text was laid out again at every new line
+                ReadOnlyText(text: text.isEmpty ? L("(leeg)") : text, follow: follow, wraps: true).id(selection)
                 Divider()
                 HStack {
                     Toggle(L("Volg het einde"), isOn: $follow).toggleStyle(.checkbox)
@@ -74,12 +66,27 @@ struct LogsView: View {
         if now != files { files = now }
     }
 
+    /// Which version of which file is on screen: it is read again only when it changed, away from the main thread.
+    @State private var shown = ""
+
     private func show() {
-        let new: String
-        if let s = selection, s.hasPrefix("mcp:") { new = mcp.logs[String(s.dropFirst(4))] ?? "" }
-        else if let f = selectedFile { new = AppLog.tail(f) }
-        else { new = "" }
-        if new != text { text = new }
+        if let s = selection, s.hasPrefix("mcp:") {
+            shown = ""
+            let new = mcp.logs[String(s.dropFirst(4))] ?? ""
+            if new != text { text = new }
+            return
+        }
+        guard let f = selectedFile else { shown = ""; text = ""; return }
+        var fresh = f
+        fresh.removeAllCachedResourceValues()
+        let v = try? fresh.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+        let stamp = "\(f.path) \(v?.fileSize ?? 0) \(v?.contentModificationDate?.timeIntervalSince1970 ?? 0)"
+        guard stamp != shown else { return }
+        shown = stamp
+        Task {
+            let new = await Task.detached { AppLog.tail(f) }.value
+            if shown == stamp { text = new }
+        }
     }
 
     static func caption(_ f: URL) -> String {

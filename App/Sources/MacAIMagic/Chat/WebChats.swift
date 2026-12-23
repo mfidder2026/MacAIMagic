@@ -220,7 +220,8 @@ extension ShareServer {
         }
         if let steps = c.steps, !steps.isEmpty { out["plan"] = steps.map { ["title": $0.title, "status": $0.status] } }
         if let a = app.chat.approvals[id] {
-            out["approval"] = ["id": a.id.uuidString, "title": a.title, "detail": String(a.detail.prefix(6000)),
+            out["approval"] = ["id": a.id.uuidString, "title": a.title, "detail": a.detail,   // all of it: the yes is for all of it
+                              
                                "warnings": a.warnings, "admin": a.admin, "everyTime": a.everyTime] as [String: Any]
         }
         return out

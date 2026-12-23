@@ -50,6 +50,19 @@ final class AppToolsTests: XCTestCase {
         XCTAssertEqual(AppTools.replaces("energie", userFolder: folder), Paths.bundledSkills == nil ? nil : "builtin")
     }
 
+    /// A page in the browser and a mail are other people's words, as a page of the web tools is.
+    func testWhatCountsAsReadingTheWeb() {
+        let store = ConversationStore(file: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json"))
+        for (tool, web) in [("fetch_url", true), ("browser_read", true), ("mail_read", true), ("read_file", false)] {
+            var c = Conversation()
+            c.messages = [ChatMessage(role: .user, text: "vraag"), ChatMessage(role: .assistant, text: "", toolCalls: [ToolCall(id: "1", name: tool, arguments: "{}")])]
+            store.conversations = [c]
+            XCTAssertEqual(ChatClient().readWeb(c.id, store: store), web, tool)
+        }
+        XCTAssertFalse(ChatClient.asksForPlan(right: "allow", admin: false, afterWeb: false, autoApprove: false))
+        XCTAssertTrue(ChatClient.asksForPlan(right: "allow", admin: false, afterWeb: true, autoApprove: false))
+    }
+
     func testOnlyTheseSettingsAndTheirValues() {
         XCTAssertNotNil(AppControl.setting("Thinking"))
         XCTAssertNil(AppControl.setting("rightWrite"), "its own rights stay the user's")

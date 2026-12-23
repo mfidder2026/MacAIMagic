@@ -40,7 +40,11 @@ struct MacAIMagicApp: App {
         .windowToolbarStyle(.unified)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button(L("Nieuw gesprek")) { app.store.newConversation() }.keyboardShortcut("n")
+                Button(L("Nieuw gesprek")) {
+                    app.store.newConversation()
+                    // (without this the old conversation stayed on screen, under the new one's folder and context)
+                    if let id = app.store.selection { AppNavigator.shared.pane = .chat(id) }
+                }.keyboardShortcut("n")
                 Button(L("Zoek in alle gesprekken")) { AppNavigator.shared.searchRequest += 1 }.keyboardShortcut("f", modifiers: [.command, .shift])
             }
             CommandGroup(replacing: .help) {
@@ -90,9 +94,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         EngineOrphans.stop()
     }
 
+    /// An answer or a document that is being written stops with the app: then it asks first. Not when macOS itself logs
+    /// out or restarts, which this would hold up.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        MainActor.assumeIsolated {
+            let system = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason)) != nil
+            guard let app, !system, let work = app.workInProgress else { return .terminateNow }
+            if Confirm.ask(L("MacAIMagic stoppen?"), L("\(work) Dat stopt dan ook."), yes: L("Stoppen")) { return .terminateNow }
+            // the window may be what was closed: it comes back
+            DispatchQueue.main.async { MainWindow.show() }
+            return .terminateCancel
+        }
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated {
-            app?.store.save()
+            app?.store.saveNow()
             app?.engine.stopForQuit()
             app?.documentEngines.fast.stop()
             app?.studio.reviewEngine.stop()

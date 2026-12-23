@@ -28,6 +28,19 @@ enum TelegramFormat {
         return out.isEmpty ? [""] : out
     }
 
+    /// The text cut in pieces of at most `limit`, every character of it and nothing added: for what the user approves.
+    static func pieces(_ text: String, limit: Int = limit) -> [String] {
+        var out: [String] = [], part = "", size = 0
+        // Telegram counts in UTF-16
+        for c in text {
+            let n = c.utf16.count
+            if size + n > limit { out.append(part); part = ""; size = 0 }
+            part.append(c)
+            size += n
+        }
+        return part.isEmpty && !out.isEmpty ? out : out + [part]
+    }
+
     static func escape(_ s: String) -> String {
         s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
     }

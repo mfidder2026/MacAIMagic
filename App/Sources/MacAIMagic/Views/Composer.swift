@@ -9,8 +9,10 @@ struct Composer: View {
     @EnvironmentObject var engine: EngineController
     @EnvironmentObject var chat: ChatClient
     @EnvironmentObject var settings: Settings
-    @Binding var text: String
-    @State private var attachments: [Attachment] = []
+    @ObservedObject var draft: ChatDraft
+    private var text: String { get { draft.text } nonmutating set { draft.text = newValue } }
+    private var attachments: [Attachment] { get { draft.attachments } nonmutating set { draft.attachments = newValue } }
+    private var waitingForModel: Bool { get { draft.waitingForModel } nonmutating set { draft.waitingForModel = newValue } }
     @State private var importing = false
     @State private var pasteMonitor: Any?
     @State private var dropTarget = false
@@ -19,8 +21,6 @@ struct Composer: View {
     /// The text before speaking started: what is heard comes after it.
     @State private var beforeSpeaking = ""
 
-    /// A question sent while the model is not loaded: it loads first, and the question goes when it is there.
-    @State private var waitingForModel = false
     /// Stops listening and sends after a pause in speaking.
     @State private var silence: Task<Void, Never>?
 
@@ -35,12 +35,19 @@ struct Composer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             waiting
+            if let notice = draft.notice {
+                Label(notice, systemImage: "info.circle").font(.caption).foregroundStyle(Theme.amber)
+                    .task(id: notice) {
+                        try? await Task.sleep(for: .seconds(8))
+                        if !Task.isCancelled { draft.notice = nil }
+                    }
+            }
             if !attachments.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
                         ForEach(attachments) { a in
                             ZStack(alignment: .topTrailing) {
-                                if let img = NSImage(data: a.jpeg) {
+                                if let img = Thumbnail.of(a, side: 200) {
                                     Image(nsImage: img).resizable().scaledToFill()
                                         .frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 8))
                                 }
@@ -48,14 +55,14 @@ struct Composer: View {
                                     Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette)
                                         .foregroundStyle(.white, .black.opacity(0.6))
                                 }
-                                .buttonStyle(.plain).padding(3)
+                                .buttonStyle(.plain).padding(3).help(L("Verwijderen"))
                             }
                         }
                     }
                 }
             }
             TextField(chat.isBusy(conversationID) ? L("Stuur een aanvulling of correctie…")
-                      : L("Vraag \(engine.model?.shortName ?? app.selectedModel?.shortName ?? "DeepSeek") iets…"), text: $text, axis: .vertical)
+                      : L("Vraag \(engine.model?.shortName ?? app.selectedModel?.shortName ?? "DeepSeek") iets…"), text: $draft.text, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.body)
                 .lineLimit(1...10)
@@ -87,7 +94,7 @@ struct Composer: View {
                 Spacer()
                 if settings.featureVoice {
                     Button {
-                        if voice.listening { voice.stopListening() } else {
+                        if voice.listening || voice.starting { voice.stopListening() } else {
                             beforeSpeaking = text.isEmpty ? "" : text + " "
                             Task { await voice.startListening { heard in text = beforeSpeaking + heard } }
                         }
@@ -123,11 +130,11 @@ struct Composer: View {
                             .help(L("Zet klaar: gaat naar het model zodra de huidige stap klaar is"))
                     }
                     Button { chat.stop(conversationID) } label: { Image(systemName: "stop.circle.fill").font(.title2) }
-                        .buttonStyle(.plain).help(L("Stop"))
+                        .buttonStyle(.plain).keyboardShortcut(".", modifiers: .command).help(L("Stop (⌘.)"))
                 } else {
                     Button(action: send) { Image(systemName: "arrow.up.circle.fill").font(.title2) }
                         .buttonStyle(.plain).foregroundStyle(canSend ? Theme.accent : .secondary)
-                        .disabled(!canSend).keyboardShortcut(.return, modifiers: .command)
+                        .disabled(!canSend).keyboardShortcut(.return, modifiers: .command).help(L("Versturen"))
                 }
             }
             .controlSize(.small)
@@ -246,12 +253,19 @@ struct Composer: View {
     }
 
     private func load(_ providers: [NSItemProvider]) {
-        guard settings.vision else { return }
+        guard settings.vision else {
+            draft.notice = L("Afbeeldingen staan uit bij Instellingen (Vision).")
+            return
+        }
         for p in providers {
             if p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
                 _ = p.loadObject(ofClass: URL.self) { url, _ in
-                    guard let url, let a = ImageAttachment.make(from: url) else { return }
-                    Task { @MainActor in attachments.append(a) }
+                    guard let url else { return }
+                    let a = ImageAttachment.make(from: url)
+                    Task { @MainActor in
+                        if let a { attachments.append(a) }
+                        else { draft.notice = L("\(url.lastPathComponent) is geen afbeelding. Zet andere bestanden in de werkmap van dit gesprek; het model kan ze daar lezen.") }
+                    }
                 }
             } else if p.canLoadObject(ofClass: NSImage.self) {
                 _ = p.loadObject(ofClass: NSImage.self) { obj, _ in

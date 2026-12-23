@@ -56,6 +56,20 @@ final class AppState: ObservableObject {
     }
 
 
+    /// What would be cut off by quitting or by another model, in a sentence; nil when nothing works.
+    var workInProgress: String? {
+        if chat.busy { return L("Het model werkt nog aan een antwoord.") }
+        if documents.busy { return L("Er wordt nog aan een document geschreven.") }
+        if images.busy { return L("Er wordt nog een afbeelding gemaakt.") }
+        return nil
+    }
+
+    /// For a button that stops the model or starts another: asks when that cuts off work.
+    func mayStopModel() -> Bool {
+        guard chat.busy || documents.busy, let work = workInProgress else { return true }
+        return Confirm.ask(L("Het model stoppen?"), L("\(work) Dat stopt dan ook."), yes: L("Stoppen"))
+    }
+
     /// There is something that may run with the window closed.
     var hasBackgroundWork: Bool {
         tasks.tasks.contains(where: \.enabled) || Settings.shared.heartbeat || !taskRuns.isEmpty
@@ -431,7 +445,8 @@ final class AppState: ObservableObject {
         default: active = false
         }
         if active && engine.model?.id == id { return }
-        if active {
+        // also one that is still unloading: a start before it is gone did nothing
+        if active || engine.state == .stopping {
             await engine.stopAndWait()
             await documentEngines.fast.stopAndWait()
         }
@@ -445,7 +460,7 @@ final class AppState: ObservableObject {
         case .running, .starting: wasActive = true
         default: wasActive = false
         }
-        if wasActive && engine.model?.id != id {
+        if (wasActive && engine.model?.id != id) || engine.state == .stopping {
             await engine.stopAndWait()
             await documentEngines.fast.stopAndWait()     // what fits next to the new model is worked out again
         }
@@ -454,10 +469,13 @@ final class AppState: ObservableObject {
     }
 
     /// Raise iogpu.wired_limit_mb so the GPU may keep more experts resident (asks for an admin password; resets on reboot).
-    func raiseWiredLimit(mb: Int) {
-        let script = "do shell script \"/usr/sbin/sysctl iogpu.wired_limit_mb=\(mb)\" with administrator privileges"
-        var err: NSDictionary?
-        NSAppleScript(source: script)?.executeAndReturnError(&err)
+    /// Outside the app's main thread: the window stood still until the password was given. True when it is raised.
+    @discardableResult
+    func raiseWiredLimit(mb: Int) async -> Bool {
+        let (_, error) = await AgentTools.appleScript("do shell script \"/usr/sbin/sysctl iogpu.wired_limit_mb=\(mb)\" with administrator privileges", timeout: 600)
         refreshSystem()
+        // -128: the user chose Cancel
+        if let error, !error.contains("-128") { Confirm.tell(L("De GPU-limiet is niet verhoogd"), error) }
+        return error == nil
     }
 }

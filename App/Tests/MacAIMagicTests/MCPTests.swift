@@ -187,6 +187,15 @@ final class MCPPartsTests: XCTestCase {
         XCTAssertEqual(msgs.last?["method"] as? String, "x")
     }
 
+    /// The login addresses come from the connector's server: nothing but https is opened, and no token of another service.
+    func testLoginAddressesAreChecked() {
+        for ok in ["https://login.voorbeeld.nl/authorize?x=1", "http://127.0.0.1:8000/a", "http://localhost/a"] { XCTAssertTrue(MCPOAuth.isSafe(ok), ok) }
+        for bad in ["file:///Applications/Calculator.app", "smb://1.2.3.4/share", "http://login.voorbeeld.nl/a", "x-apple:abc", "https://", ""] { XCTAssertFalse(MCPOAuth.isSafe(bad), bad) }
+        let server = URL(string: "https://mcp.voorbeeld.nl/v1/mcp")!
+        for ok in ["https://mcp.voorbeeld.nl/v1/mcp", "https://MCP.voorbeeld.nl", "https://mcp.voorbeeld.nl/", "https://mcp.voorbeeld.nl:443/v1/"] { XCTAssertTrue(MCPOAuth.covers(ok, server), ok) }
+        for bad in ["https://ander.nl/v1/mcp", "http://mcp.voorbeeld.nl/v1/mcp", "https://mcp.voorbeeld.nl/v2", "https://mcp.voorbeeld.nl/v1/mcp/x", "https://mcp.voorbeeld.nl:8443/"] { XCTAssertFalse(MCPOAuth.covers(bad, server), bad) }
+    }
+
     func testPKCEAndMetadataAddresses() {
         // RFC 7636, appendix B
         XCTAssertEqual(MCPOAuth.challenge(for: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"), "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")

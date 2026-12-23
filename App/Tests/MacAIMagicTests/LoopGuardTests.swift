@@ -12,6 +12,15 @@ final class LoopGuardTests: XCTestCase {
         XCTAssertEqual(String(text[..<at]), "Intro van de sectie.\n" + Self.loop)
     }
 
+    /// Tables: the ruled line and equal rows come back in ordinary documents, and cut a draft off halfway.
+    func testATableIsNoLoop() {
+        let rule = "|------------------|------------------|------------------|\n"
+        XCTAssertNil(LocalModel.loopStart(String(repeating: "| Eis | Uitleg | Status |\n" + rule + "| a | b | c |\n\n", count: 5)))
+        let row = "| Nog niet beoordeeld door de beheerder | n.v.t. | open |\n"
+        XCTAssertNil(LocalModel.loopStart(String(repeating: row, count: 4)))
+        XCTAssertNotNil(LocalModel.loopStart(String(repeating: row, count: 8)), "a table that never ends is one")
+    }
+
     func testOrdinaryTextIsNoLoop() {
         XCTAssertNil(LocalModel.loopStart("Een.\nTwee regels die verschillen van elkaar.\nDrie regels die ook weer anders zijn.\n"))
         // short lines repeat in ordinary text (table rules, "Ja", empty list items)

@@ -168,8 +168,9 @@ final class ConversationStore: ObservableObject {
                 for i in conversations.indices { conversations[i].keepLooksAsSent() }
             } else {
                 // the next save would overwrite it: what can still be rescued stays
-                let bad = file.appendingPathExtension("bad")
-                try? FileManager.default.removeItem(at: bad)
+                // (an earlier one stays: it may be the only copy)
+                var bad = file.appendingPathExtension("bad"), n = 2
+                while FileManager.default.fileExists(atPath: bad.path) { bad = file.appendingPathExtension("\(n).bad"); n += 1 }
                 try? FileManager.default.moveItem(at: file, to: bad)
                 loadProblem = L("De gesprekken konden niet worden gelezen. Het bestand is bewaard als \(bad.lastPathComponent).")
             }
@@ -198,13 +199,21 @@ final class ConversationStore: ObservableObject {
         selection = conversations.first?.id
     }
 
+    /// The agents of a Studio's director.
+    func team(of id: Conversation.ID) -> [Conversation.ID] { conversations.filter { $0.studioLead == id }.map(\.id) }
+
+    /// With a director go its agents: they stand only under it, so they stayed behind where nobody could reach them.
     func delete(_ id: Conversation.ID) {
-        conversations.removeAll { $0.id == id }
-        SlotKeeper.forgetAll(id)
-        Task { [search] in await search.remove(id) }
+        let gone = [id] + team(of: id)
+        conversations.removeAll { gone.contains($0.id) }
+        for g in gone {
+            SlotKeeper.forgetAll(g)
+            ChatDraft.forget(g)
+            Task { [search] in await search.remove(g) }
+        }
         if conversations.isEmpty { conversations = [Conversation()] }
         startInLastFolder()
-        if selection == id { selection = conversations.first?.id }
+        if let s = selection, gone.contains(s) { selection = conversations.first?.id }
         save()
     }
 
@@ -214,10 +223,44 @@ final class ConversationStore: ObservableObject {
         conversations[i].updated = Date()
     }
 
+    /// The last save did not reach the disk (a full disk): the user hears it while the conversations are still here.
+    @Published private(set) var saveProblem: String?
+    private let disk = DispatchQueue(label: "conversations.save", qos: .utility)
+    private let newest = Latest()
+
+    /// Writes the conversations, away from the main thread: 12 MB took a tenth of a second there, every ten seconds
+    /// of an answer. In order, and a save that a newer one has overtaken is left out.
     func save() {
-        guard let data = try? JSONEncoder().encode(conversations) else { return }
-        try? data.write(to: file, options: .atomic)
         lastSaved = Date()
+        let list = conversations, file = file, newest = newest, number = newest.next()
+        disk.async { [weak self] in
+            guard newest.isLast(number) else { return }
+            var problem: String?
+            do { try JSONEncoder().encode(list).write(to: file, options: .atomic) } catch { problem = error.localizedDescription }
+            let failed = problem
+            DispatchQueue.main.async { self?.saved(failed) }
+        }
+    }
+
+    /// The same, and it is on disk when this returns (the app quits).
+    func saveNow() {
+        save()
+        waitForDisk()
+    }
+    func waitForDisk() { disk.sync {} }
+
+    private func saved(_ problem: String?) {
+        let text = problem.map { L("De gesprekken konden niet worden bewaard: \($0)") }
+        guard text != saveProblem else { return }
+        saveProblem = text
+        if let problem { AppLog.error("Gesprek", "not saved: \(problem)") }
+    }
+
+    private final class Latest: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value = 0
+        func next() -> Int { lock.lock(); defer { lock.unlock() }; value += 1; return value }
+        func isLast(_ n: Int) -> Bool { lock.lock(); defer { lock.unlock() }; return n == value }
     }
 
     private var lastSaved = Date.distantPast

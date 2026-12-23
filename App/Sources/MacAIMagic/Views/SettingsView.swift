@@ -357,7 +357,9 @@ struct SettingsView: View {
                              isOn: $settings.keepEngineMemory)
                 HStack {
                     Spacer()
-                    Button(L("Wis (\(SlotKeeper.usedText))")) { SlotKeeper.clearAll() }.controlSize(.small)
+                    Button(L("Wis (\(SlotKeeper.usedText))")) {
+                        if Confirm.ask(L("Bewaarde gesprekken in de engine wissen?"), L("Je gesprekken zelf blijven; het model leest ze bij de volgende vraag opnieuw."), yes: L("Wissen")) { SlotKeeper.clearAll() }
+                    }.controlSize(.small)
                 }
             }
             SplashSection()

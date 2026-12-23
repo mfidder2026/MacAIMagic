@@ -154,8 +154,10 @@ final class SystemCheck: ObservableObject {
         case .openCluster:
             open(.cluster)
         case .raiseGPULimit(let mb):
-            app.raiseWiredLimit(mb: mb)
-            Task { await run(app: app) }
+            Task {
+                await app.raiseWiredLimit(mb: mb)
+                await run(app: app)
+            }
         case .installDeveloperTools:
             // Apple's own installer window; the check notices the tools at its next run
             Task { _ = await Self.run("/usr/bin/xcode-select", ["--install"]) }

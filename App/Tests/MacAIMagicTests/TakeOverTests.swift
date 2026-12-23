@@ -41,6 +41,14 @@ final class PlainModelTests: XCTestCase {
                    gpuWorkingSet: (gb << 30) / 3 * 2, wiredLimitMB: 0, freeDisk: 1 << 40)
     }
 
+    /// Beside a model that streams from the SSD almost nothing can be left: a plan that does not fit, not a crash.
+    func testAPlanWithAlmostNoMemoryLeft() {
+        for mb: UInt64 in [0, 1, 500, 2_000, 4_000] {
+            let s = SystemInfo(chip: "Apple M4 Max", physicalMemory: mb << 20, performanceCores: 4, gpuWorkingSet: mb << 20, wiredLimitMB: 0, freeDisk: 1 << 40)
+            XCTAssertFalse(MemoryPlanner.plan(index: ministral(), system: s, contextSize: 8192, vision: false).fitsInMemory, "\(mb) MB")
+        }
+    }
+
     /// A model without experts never gets an expert cache, on any Mac, and is never called too big.
     func testPlainModelHasNoExpertCache() {
         for gb: UInt64 in [8, 16, 32, 128] {

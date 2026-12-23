@@ -9,7 +9,7 @@ With Telegram you talk with the model on this Mac when you are not at it, from y
 1. Open Telegram, find **@BotFather** and send **/newbot**. Choose a name and a username that ends in `bot`.
 2. BotFather gives you a **token**. Paste it in MacAIMagic under **Settings → Telegram → Bot** and click **Save**. The token goes into your Keychain, not into a file.
 3. Switch **Telegram** on. The status then says "Connected as @yourbot".
-4. Click **Pair an account**. You get a 6-digit code. Send that code to your bot in a private chat within 10 minutes. The bot answers "Paired".
+4. Click **Pair an account**. You get a 6-digit code. Send that code to your bot in a private chat within 10 minutes. The bot answers "Paired". After ten wrong codes the code ends; make a new one then.
 
 Only paired accounts get an answer. Messages from anyone else get no reaction, so they cannot even tell the bot is there. Under **Who may talk** you unpair an account again.
 
@@ -27,6 +27,7 @@ Only paired accounts get an answer. Messages from anyone else get no reaction, s
 ## Approving
 When the model wants to change something, such as writing a file, running a command or using a connector with write rights, Telegram shows a card with **Allow**, **Deny** and **Always in this conversation**. The same rights apply as in the chat on the Mac.
 - Only the account of that conversation can press the buttons.
+- A long command is shown in full, in more messages when needed. When it is too long for that, there are no buttons and you approve it on the Mac.
 - No answer within a day counts as no.
 - **Administrator rights** are never approved through Telegram. The bot tells you to do it on the Mac, and you get a notification there.
 

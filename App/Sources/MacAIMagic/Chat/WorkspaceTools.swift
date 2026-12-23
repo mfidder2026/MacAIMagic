@@ -77,13 +77,14 @@ enum WorkspaceTools {
     // MARK: - paths
 
     enum ToolError: LocalizedError {
-        case noWorkspace, gitSettings(String), outside(String), notFound(String), notUnique(Int), tooBig(String), badBase64, notImage(String)
+        case noWorkspace, notThere, gitSettings(String), outside(String), notFound(String), notUnique(Int), tooBig(String), badBase64, notImage(String)
         var errorDescription: String? {
             switch self {
             case .noWorkspace: return "No workspace folder is set. Ask the user to choose one (Werkmap in the chat)."
             case .gitSettings(let p): return "\(p) belongs to git's own settings or hooks, which git runs outside the sandbox, so this tool does not write it. Tell the user what you wanted to change."
             case .outside(let p): return "\(p) is outside the workspace; this tool only works inside it. Elsewhere on this Mac, use run_command (ls, mdfind, cat)."
             case .notFound(let p): return "\(p) does not exist."
+            case .notThere: return "old_text is not in the file. It must match exactly, spaces and line ends too: read the file again and copy it from there (without the line numbers)."
             case .notUnique(let n): return "old_text occurs \(n) times; it must occur exactly once. Include more surrounding text."
             case .tooBig(let p): return "\(p) is larger than 2 MB; read it with offset/limit or tail."
             case .badBase64: return "content is not valid base64."
@@ -96,7 +97,7 @@ enum WorkspaceTools {
 
     /// The pictures a command made: image files in the work folder (two folders deep) changed since it started, and
     /// image files its command line or output names (a screenshot in /tmp too). The newest `limit`, oldest first.
-    @MainActor static func newImages(since start: Date, mentioned: String, limit: Int = 4) -> [URL] {
+    static func newImages(in root: URL?, since start: Date, mentioned: String, limit: Int = 4) -> [URL] {
         var found: [String: (URL, Date)] = [:]
         func consider(_ url: URL) {
             guard imageExtensions.contains(url.pathExtension.lowercased()),
@@ -105,7 +106,7 @@ enum WorkspaceTools {
             let real = url.resolvingSymlinksInPath()
             found[real.path] = (real, date)
         }
-        if let root = workspace, let e = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey, .isDirectoryKey],
+        if let root, let e = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey, .isDirectoryKey],
                                                                         options: [.skipsHiddenFiles, .skipsPackageDescendants]) {
             var seen = 0
             for case let url as URL in e {
@@ -124,7 +125,7 @@ enum WorkspaceTools {
         for m in names?.matches(in: mentioned, range: NSRange(location: 0, length: ns.length)) ?? [] {
             let path = (ns.substring(with: m.range) as NSString).expandingTildeInPath
             if path.hasPrefix("/") { consider(URL(fileURLWithPath: path)) }
-            else if let root = workspace { consider(root.appendingPathComponent(path)) }
+            else if let root { consider(root.appendingPathComponent(path)) }
         }
         return found.values.sorted { $0.1 < $1.1 }.suffix(limit).map(\.0)
     }
@@ -199,6 +200,12 @@ enum WorkspaceTools {
         }
     }
 
+    /// The start of a text on the approval card, which says so when there is more: the user decides on all of it.
+    private static func shown(_ text: String, _ most: Int) -> String {
+        let more = text.count - most
+        return more > 0 ? String(text.prefix(most)) + "\n… " + L("nog \(more.formatted()) tekens, hier niet getoond") : text
+    }
+
     /// What the user is asked to approve, in plain words.
     static func approvalText(for call: ToolCall) -> (title: String, detail: String) {
         let a = args(call)
@@ -207,10 +214,10 @@ enum WorkspaceTools {
             let content = a["content"] as? String ?? ""
             let binary = (a["encoding"] as? String) == "base64"
             return (L("Bestand schrijven: \(a["path"] as? String ?? "")"),
-                    binary ? L("Binair bestand, \(Data(base64Encoded: content)?.count ?? 0) bytes") : String(content.prefix(1500)))
+                    binary ? L("Binair bestand, \(Data(base64Encoded: content)?.count ?? 0) bytes") : shown(content, 1500))
         case "edit_file":
             return (L("Bestand aanpassen: \(a["path"] as? String ?? "")"),
-                    "− \((a["old_text"] as? String ?? "").prefix(600))\n+ \((a["new_text"] as? String ?? "").prefix(600))")
+                    "− \(shown(a["old_text"] as? String ?? "", 600))\n+ \(shown(a["new_text"] as? String ?? "", 600))")
         case "run_command":
             return (L("Commando uitvoeren in de werkmap"), a["command"] as? String ?? "")
         default:
@@ -223,7 +230,10 @@ enum WorkspaceTools {
         do {
             switch call.name {
             case "list_dir": return try listDir(a["path"] as? String ?? ".")
-            case "read_file": return try readFile(a["path"] as? String ?? "", offset: a["offset"] as? Int, limit: a["limit"] as? Int, tail: a["tail"] as? Int)
+            case "read_file":
+                let path = a["path"] as? String ?? ""
+                let url = try resolve(path), offset = a["offset"] as? Int, limit = a["limit"] as? Int, tail = a["tail"] as? Int
+                return try await Task.detached { try readFile(path, at: url, offset: offset, limit: limit, tail: tail) }.value
             case "write_file": return try writeFile(a["path"] as? String ?? "", content: a["content"] as? String ?? "", base64: (a["encoding"] as? String) == "base64")
             case "edit_file": return try editFile(a["path"] as? String ?? "", old: a["old_text"] as? String ?? "", new: a["new_text"] as? String ?? "")
             case "run_command": return try await runCommand(a["command"] as? String ?? "", timeout: min(max(a["timeout"] as? Int ?? 120, 1), 1800))
@@ -262,18 +272,47 @@ enum WorkspaceTools {
         return lines.isEmpty ? "(empty folder) \(relative(url))" : "\(relative(url)):\n" + lines.joined(separator: "\n")
     }
 
-    @MainActor static func readFile(_ path: String, offset: Int?, limit: Int?, tail: Int?) throws -> String {
-        let url = try resolve(path)
+    /// The part of a large file that was asked for, read in pieces: line `first` and on, or the last `tail` lines.
+    private static func part(of url: URL, size: Int, first: Int, tail: Int?) throws -> (data: Data, first: Int) {
+        let fh = try FileHandle(forReadingFrom: url)
+        defer { try? fh.close() }
+        let most = 2_000_000
+        // the place to read from, and how many lines come before it
+        var from = tail == nil ? size : max(0, size - most), before = 0, at = 0
+        while at < from, let d = try fh.read(upToCount: min(1 << 20, from - at)), !d.isEmpty {
+            var found: Int?
+            d.withUnsafeBytes { (b: UnsafeRawBufferPointer) in
+                var p = 0
+                while p < b.count, let hit = memchr(b.baseAddress! + p, 10, b.count - p) {
+                    p = b.baseAddress!.distance(to: UnsafeRawPointer(hit)) + 1
+                    before += 1
+                    if tail == nil, before == first - 1 { found = at + p; return }
+                }
+            }
+            if let found { from = found; break }
+            at += d.count
+        }
+        if tail == nil {
+            if first <= 1 { from = 0; before = 0 } else if before < first - 1 { return (Data(), before + 1) }
+        }
+        try fh.seek(toOffset: UInt64(from))
+        return (try fh.read(upToCount: most) ?? Data(), before + 1)
+    }
+
+    static func readFile(_ path: String, at url: URL, offset: Int?, limit: Int?, tail: Int?) throws -> String {
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path) else { throw ToolError.notFound(path) }
+        // (a pipe or a device never ends)
+        guard attrs[.type] as? FileAttributeType == .typeRegular else { return "\(path) is a folder or another thing that is not a file; use list_dir." }
         let size = attrs[.size] as? Int ?? 0
+        // a negative tail or limit stopped the whole app (suffix(-50) is a fatal error in Swift)
+        let tail = tail.flatMap { $0 > 0 ? $0 : nil }
+        let limit = limit.map { max(1, $0) }
         let data: Data
+        var start = 1     // the line number of the first line in `data`
         if size > 2_000_000 {
-            guard tail != nil || offset != nil else { throw ToolError.tooBig(path) }
-            // big file: read the end for tail, else the start
-            let fh = try FileHandle(forReadingFrom: url)
-            defer { try? fh.close() }
-            if tail != nil { try fh.seek(toOffset: UInt64(max(0, size - 2_000_000))) }
-            data = try fh.read(upToCount: 2_000_000) ?? Data()
+            guard tail != nil || offset != nil || limit != nil else { throw ToolError.tooBig(path) }
+            (data, start) = try part(of: url, size: size, first: max(1, offset ?? 1), tail: tail)
+            if data.isEmpty { return "\(path) has \(start) lines; there is no line \(offset ?? 1)." }
         } else {
             data = try Data(contentsOf: url)
         }
@@ -281,15 +320,13 @@ enum WorkspaceTools {
         if data.prefix(8000).contains(0) {
             return "\(path) is a binary file (\(size) bytes). Its first bytes as hex: " + data.prefix(64).map { String(format: "%02x", $0) }.joined(separator: " ")
         }
-        // a negative tail or limit stopped the whole app (suffix(-50) is a fatal error in Swift)
-        let tail = tail.flatMap { $0 > 0 ? $0 : nil }
-        let limit = limit.map { max(1, $0) }
         var lines = text.components(separatedBy: "\n")
-        var first = 1
-        if let tail { first = max(1, lines.count - tail + 1); lines = Array(lines.suffix(tail)) }
+        var first = start
+        if let tail { first = start + max(0, lines.count - tail); lines = Array(lines.suffix(tail)) }
         else if offset != nil || limit != nil {
             first = max(1, offset ?? 1)
-            lines = Array(lines.dropFirst(first - 1).prefix(limit ?? 400))
+            if first > start + lines.count - 1 { return "\(path) has \(start + lines.count - 1) lines; there is no line \(first)." }
+            lines = Array(lines.dropFirst(first - start).prefix(limit ?? 400))
         }
         var out = lines.enumerated().map { "\(first + $0.offset)\t\($0.element)" }.joined(separator: "\n")
         if out.count > 40_000 { out = String(out.prefix(40_000)) + "\n… (truncated; use offset/limit)" }
@@ -313,7 +350,9 @@ enum WorkspaceTools {
     @MainActor static func editFile(_ path: String, old: String, new: String) throws -> String {
         let url = try resolveForWriting(path)
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { throw ToolError.notFound(path) }
+        guard !old.isEmpty else { throw ToolError.notThere }
         let count = text.components(separatedBy: old).count - 1
+        guard count > 0 else { throw ToolError.notThere }
         guard count == 1 else { throw ToolError.notUnique(count) }
         try text.replacingOccurrences(of: old, with: new).write(to: url, atomically: true, encoding: .utf8)
         return "Edited \(relative(url))"
@@ -359,12 +398,16 @@ enum WorkspaceTools {
                 p.standardOutput = pipe
                 p.standardError = pipe
                 p.standardInput = FileHandle.nullDevice
-                var output = Data()
+                var output = CommandOutput()
                 let lock = NSLock()
+                // everything the command wrote is in when the pipe closes; the program itself may live on without it
+                let closed = DispatchSemaphore(value: 0), ended = DispatchSemaphore(value: 0)
                 pipe.fileHandleForReading.readabilityHandler = { h in
                     let d = h.availableData
-                    lock.lock(); if output.count < 400_000 { output.append(d) }; lock.unlock()
+                    if d.isEmpty { h.readabilityHandler = nil; closed.signal(); return }
+                    lock.lock(); output.append(d); lock.unlock()
                 }
+                p.terminationHandler = { _ in ended.signal() }
                 do { try p.run() } catch {
                     cont.resume(returning: "Error: could not start the command: \(error.localizedDescription)")
                     return
@@ -375,7 +418,8 @@ enum WorkspaceTools {
                     opener?.poll()
                     if Date() > deadline { timedOut = true; stopTree(p.processIdentifier); break }
                     if stopped.isSet { stopTree(p.processIdentifier); break }
-                    Thread.sleep(forTimeInterval: 0.1)
+                    // (a short command is over at once, not at the next look)
+                    if ended.wait(timeout: .now() + 0.05) == .success { break }
                 }
                 // a program that ignores SIGTERM held the conversation for good (waitUntilExit without a limit)
                 let grace = Date().addingTimeInterval(3)
@@ -388,14 +432,15 @@ enum WorkspaceTools {
                 let leftover = BackgroundPrograms.register(group: p.processIdentifier, owner: owner, studio: studio)
                 // a program started with & keeps this pipe open: what it writes later is read and dropped, so it keeps
                 // running and the command is over now
-                Thread.sleep(forTimeInterval: 0.1)
+                _ = closed.wait(timeout: .now() + 0.1)
                 pipe.fileHandleForReading.readabilityHandler = { h in
                     if h.availableData.isEmpty { h.readabilityHandler = nil }
                 }
                 lock.lock()
-                var text = String(decoding: output, as: UTF8.self)
+                var text = output.text
+                let missing = output.dropped
                 lock.unlock()
-                if text.count > 30_000 { text = String(text.prefix(12_000)) + "\n… (\(text.count - 24_000) characters cut) …\n" + String(text.suffix(12_000)) }
+                if text.count > 30_000 { text = String(text.prefix(12_000)) + "\n… (\(text.count - 24_000 + missing) characters cut) …\n" + String(text.suffix(12_000)) }
                 let status = timedOut ? "stopped after \(timeout) s (timeout)" : stopped.isSet ? "stopped by the user" : "exit code \(p.terminationStatus)"
                 let note = !leftover ? "" : studio
                     ? "\n[the program started in the background keeps running until you start the next one in the background, or your task ends; start at most one emulator and reuse it]"
@@ -404,6 +449,30 @@ enum WorkspaceTools {
                 cont.resume(returning: (text.isEmpty ? "(no output)" : text) + note + (fence.map { "\n" + $0 } ?? "") + (switchedOff.map { "\n" + $0 } ?? "") + "\n[\(status)]")
             }
         } }, onCancel: { stopped.set() })
+    }
+
+    /// What a command wrote: its start and its end. Only the first 400 kB used to be kept, so of a long build log the
+    /// end was gone, where the error stands.
+    struct CommandOutput {
+        static let keep = 200_000
+        private var head = Data(), tail = Data()
+        private(set) var dropped = 0
+
+        mutating func append(_ d: Data) {
+            let room = max(0, Self.keep - head.count)
+            head.append(d.prefix(room))
+            guard d.count > room else { return }
+            tail.append(d.dropFirst(room))
+            // (cut now and then, not at every piece)
+            if tail.count > Self.keep * 2 {
+                dropped += tail.count - Self.keep
+                tail = Data(tail.suffix(Self.keep))
+            }
+        }
+
+        var text: String {
+            dropped == 0 ? String(decoding: head + tail, as: UTF8.self) : String(decoding: head, as: UTF8.self) + String(decoding: tail, as: UTF8.self)
+        }
     }
 
     /// Stop pressed while a command runs.

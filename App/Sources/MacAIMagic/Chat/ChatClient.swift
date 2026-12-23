@@ -522,8 +522,9 @@ final class ChatClient: ObservableObject {
                 let isLoadConnector = call.name == MCPManager.loadTool
                 let connectorTool = MCPManager.shared.route(call.name)
                 // the browser is there for a web conversation even when the owner has it off for himself
-                let agent = AgentTools.set(for: call.name)
-                    ?? (Self.runWeb && BrowserTools.shared.names.contains(call.name) ? BrowserTools.shared : nil)
+                // (another browser than the owner's, without his logins)
+                let agent = (Self.runWeb ? nil : AgentTools.set(for: call.name))
+                    ?? (Self.runWeb && BrowserTools.web.names.contains(call.name) ? BrowserTools.web : nil)
                 let label = isStudio ? StudioTools.label(for: call) : agent != nil ? agent!.label(for: call) : isWorkspace ? WorkspaceTools.label(for: call) : isSystem ? SystemTools.label(for: call)
                     : isSkill ? Skills.label(for: call)
                     : isSteps ? WorkSteps.label(WorkSteps.parse(WorkspaceTools.args(call)))
@@ -599,7 +600,8 @@ final class ChatClient: ObservableObject {
                         }
                         if call.name == "run_command" {
                             let command = WorkspaceTools.args(call)["command"] as? String ?? ""
-                            shots = WorkspaceTools.newImages(since: started, mentioned: command + "\n" + text).compactMap(ImageAttachment.thumbnail)
+                            let root = WorkspaceTools.workspace, mentioned = command + "\n" + text
+                            shots = await Task.detached { WorkspaceTools.newImages(in: root, since: started, mentioned: mentioned).compactMap(ImageAttachment.thumbnail) }.value
                         }
                     }
                 } else if isSystem {
@@ -727,13 +729,17 @@ final class ChatClient: ObservableObject {
             if right == "deny" {
                 return ("The user's settings do not allow changing the system. Tell the user what you would change and how they can do it themselves.", true)
             }
-            if right == "ask" || admin {
+            // after reading the web a page could have made this plan, and it runs outside the fence: then the user sees
+            // it, also with "Toestaan" and after "Altijd in dit gesprek"
+            let afterWeb = readWeb(id, store: store, connectors: true)
+            if Self.asksForPlan(right: right, admin: admin, afterWeb: afterWeb, autoApprove: s.autoApprove) {
                 let current = await SystemTools.preview(plan.steps)
                 let steps = plan.steps.enumerated().map { PlanStep(title: $0.element.title, command: $0.element.apply, current: current[$0.offset], admin: $0.element.admin) }
-                let approval = Approval(conversation: id, call: call, title: plan.summary,
+                var approval = Approval(conversation: id, call: call, title: plan.summary,
                                         detail: plan.steps.map { "\($0.admin ? "[admin] " : "")\($0.apply)" }.joined(separator: "\n"),
-                                        warnings: SystemTools.warnings(for: plan.steps, afterWeb: readWeb(id, store: store)),
+                                        warnings: SystemTools.warnings(for: plan.steps, afterWeb: afterWeb),
                                         steps: steps, admin: admin)
+                approval.everyTime = afterWeb
                 // autoApprove (tests) skips the card, but never the password dialog of macOS
                 if !(s.autoApprove && right == "allow"), !(await ask(approval)) {
                     return ("The user did not approve this plan. Ask what they want instead.", true)
@@ -761,6 +767,10 @@ final class ChatClient: ObservableObject {
         default:
             return ("Unknown tool \(call.name)", false)
         }
+    }
+
+    nonisolated static func asksForPlan(right: String, admin: Bool, afterWeb: Bool, autoApprove: Bool) -> Bool {
+        right == "ask" || admin || (afterWeb && !autoApprove)
     }
 
     /// A connector's tool, with the connector's right: read-only tools run, others ask first unless the right says allow.
@@ -825,7 +835,7 @@ final class ChatClient: ObservableObject {
                     return ("The user's settings do not allow changes in the app. Tell the user how to do it themselves.", true)
                 }
                 // after reading the web a page could have asked for this: then it asks, also with Toestaan
-                if right != "allow" || plan.ask || readWeb(id, store: store) {
+                if right != "allow" || plan.ask || readWeb(id, store: store, connectors: true) {
                     let approval = Approval(conversation: id, call: call, title: plan.title ?? action, detail: plan.detail ?? "")
                     guard await ask(approval) else { return ("The user did not allow this. Ask what they want instead.", true) }
                 }
@@ -851,10 +861,14 @@ final class ChatClient: ObservableObject {
     }
 
     /// The current task (since the user's last question) read the web: a page could have put the plan in the model's mind.
-    private func readWeb(_ id: Conversation.ID, store: ConversationStore) -> Bool {
+    /// `connectors`: a connector on the internet counts too. Not for a connector's own next call, or "Toestaan" would mean
+    /// nothing after its first answer.
+    func readWeb(_ id: Conversation.ID, store: ConversationStore, connectors: Bool = false) -> Bool {
         guard let c = store.conversations.first(where: { $0.id == id }),
               let start = c.messages.lastIndex(where: { $0.role == .user && $0.automatic != true }) else { return false }
-        return c.messages[start...].contains { m in m.toolCalls.contains { WebTools.names.contains($0.name) } }
+        // the browser and the mail bring in other people's text just as well
+        let names = WebTools.names.union(BrowserTools.shared.names).union(MailTools.shared.names)
+        return c.messages[start...].contains { m in m.toolCalls.contains { names.contains($0.name) || (connectors && MCPManager.shared.route($0.name) != nil) } }
     }
 
     // MARK: - learning
@@ -1624,7 +1638,7 @@ final class ChatClient: ObservableObject {
             var msg = ""
             for try await line in bytes.lines { msg += line }
             throw NSError(domain: "MacAIMagic", code: http.statusCode,
-                          userInfo: [NSLocalizedDescriptionKey: "Engine gaf \(http.statusCode): \(msg.prefix(400))"])
+                          userInfo: [NSLocalizedDescriptionKey: L("Engine gaf \(http.statusCode): \(String(msg.prefix(400)))")])
         }
 
         var result = StreamResult()

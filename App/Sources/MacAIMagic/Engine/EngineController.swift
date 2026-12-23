@@ -265,7 +265,8 @@ final class EngineController: ObservableObject {
         p.standardError = pipe
         pipe.fileHandleForReading.readabilityHandler = { [weak self] h in
             let data = h.availableData
-            guard !data.isEmpty else { return }
+            // the end: without this the handler goes on being called, and keeps a core busy
+            guard !data.isEmpty else { h.readabilityHandler = nil; return }
             let text = String(decoding: data, as: UTF8.self)
             Task { @MainActor in self?.consume(text, raw: data) }
         }
@@ -326,7 +327,8 @@ final class EngineController: ObservableObject {
         p.standardError = pipe
         pipe.fileHandleForReading.readabilityHandler = { [weak self] h in
             let data = h.availableData
-            guard !data.isEmpty else { return }
+            // the end: without this the handler goes on being called, and keeps a core busy
+            guard !data.isEmpty else { h.readabilityHandler = nil; return }
             let text = String(decoding: data, as: UTF8.self)
             Task { @MainActor in self?.consume(text, raw: data) }
         }
@@ -377,6 +379,8 @@ final class EngineController: ObservableObject {
 
     func stop() {
         restartAfterStop = false
+        // one stop is enough: a second interrupt makes llama-server quit at once, without writing what it keeps
+        guard !stopping || process == nil else { return }
         // the conversation in the engine is saved first, so it continues after a restart without reading it all again
         if process != nil, state == .running, !stopping, slots.hasUnsaved {
             stopping = true
@@ -401,13 +405,16 @@ final class EngineController: ObservableObject {
         stopNow()
     }
 
+    /// The process that was asked to stop.
+    private weak var interrupted: Process?
+
     private func stopNow() {
         stopping = process != nil
         slots.willStop()
         beginUnloading()
         healthTask?.cancel()
-        process?.interrupt()
         let p = process
+        if let p, interrupted !== p { interrupted = p; p.interrupt() }
         // Splash drains its requests and flushes its persistent cache first: up to 45 s at worst
         let grace: Double = kind == .splash ? 45 : 10
         DispatchQueue.global().asyncAfter(deadline: .now() + grace) { if p?.isRunning == true { p?.terminate() } }

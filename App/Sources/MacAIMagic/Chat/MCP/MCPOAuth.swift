@@ -30,13 +30,15 @@ actor MCPOAuth {
     }
 
     enum OAuthError: LocalizedError {
-        case noMetadata, noAuthorizationServer, noRegistration, stateMismatch, denied(String), token(String), timeout
+        case noMetadata, noAuthorizationServer, noRegistration, stateMismatch, unsafeAddress(String), otherResource(String), denied(String), token(String), timeout
         var errorDescription: String? {
             switch self {
             case .noMetadata: return "The server asks to log in but does not say where."
             case .noAuthorizationServer: return "The login server could not be found."
             case .noRegistration: return "The login server does not let MacAIMagic register itself; add a token by hand instead."
             case .stateMismatch: return "The answer from the browser did not belong to this login."
+            case .unsafeAddress(let a): return "The server gives a login address that is not https (\(a)); it is not opened."
+            case .otherResource(let r): return "The server asks for access to another service (\(r)) than the connector's own address; stopped."
             case .denied(let why): return "Logging in was refused: \(why)"
             case .token(let why): return "No token: \(why)"
             case .timeout: return "Logging in took longer than 5 minutes."
@@ -123,6 +125,21 @@ actor MCPOAuth {
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
 
+    /// https, or http to this Mac itself.
+    static func isSafe(_ address: String) -> Bool {
+        guard let u = URLComponents(string: address), let host = u.host?.lowercased(), !host.isEmpty else { return false }
+        return u.scheme?.lowercased() == "https" || (u.scheme?.lowercased() == "http" && ["127.0.0.1", "localhost", "[::1]", "::1"].contains(host))
+    }
+
+    /// The resource is the connector's own address or a part of it above: the same server, and the start of its path.
+    static func covers(_ resource: String, _ server: URL) -> Bool {
+        guard let r = URL(string: resource) else { return false }
+        func port(_ u: URL) -> Int { u.port ?? (u.scheme?.lowercased() == "https" ? 443 : 80) }
+        guard r.scheme?.lowercased() == server.scheme?.lowercased(), r.host?.lowercased() == server.host?.lowercased(), port(r) == port(server) else { return false }
+        let want = r.path.split(separator: "/"), have = server.path.split(separator: "/")
+        return have.starts(with: want)
+    }
+
     // MARK: - logging in
 
     func authorize(server: URL, challenge: String?, name: String) async throws {
@@ -132,6 +149,8 @@ actor MCPOAuth {
             if let m = await getJSON(u) { resourceMeta = m; break }
         }
         let resource = resourceMeta?["resource"] as? String ?? server.absoluteString
+        // a token for another service would go to this one with every message
+        guard Self.covers(resource, server) else { throw OAuthError.otherResource(resource) }
         guard let asString = (resourceMeta?["authorization_servers"] as? [String])?.first ?? (resourceMeta == nil ? server.absoluteString : nil),
               let asURL = URL(string: asString) else { throw OAuthError.noMetadata }
         // 2. the authorization server
@@ -141,6 +160,11 @@ actor MCPOAuth {
         }
         guard let meta = asMeta, let authEndpoint = meta["authorization_endpoint"] as? String,
               let tokenEndpoint = meta["token_endpoint"] as? String else { throw OAuthError.noAuthorizationServer }
+        // these come from the server: a file, a share or another app's address would be opened by macOS, and a password or
+        // a token does not go over plain http
+        for a in [authEndpoint, tokenEndpoint] + [meta["registration_endpoint"] as? String].compactMap({ $0 }) {
+            guard Self.isSafe(a) else { throw OAuthError.unsafeAddress(a) }
+        }
         // 3. this app as a client of that server: registered once, kept with its loopback port
         let clientKey = "oauth-client:" + asString
         var client = store.get(clientKey).flatMap { try? JSONDecoder().decode(Client.self, from: Data($0.utf8)) }

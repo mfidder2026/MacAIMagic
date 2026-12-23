@@ -269,7 +269,18 @@ final class DocumentStudio: ObservableObject {
         refresh()
     }
 
-    private static func readText(_ url: URL) throws -> String {
+    /// An attachment's text, read away from the main thread (a long PDF takes seconds) and kept while the file is the same.
+    private func attached(_ url: URL) async -> String? {
+        let v = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+        let stamp = "\(v?.contentModificationDate?.timeIntervalSince1970 ?? 0) \(v?.fileSize ?? 0)"
+        if let known = readAttachments[url], known.stamp == stamp { return known.text }
+        guard let text = await Task.detached(operation: { try? Self.readText(url) }).value else { return nil }
+        readAttachments[url] = (stamp, text)
+        return text
+    }
+    private var readAttachments: [URL: (stamp: String, text: String)] = [:]
+
+    nonisolated private static func readText(_ url: URL) throws -> String {
         switch url.pathExtension.lowercased() {
         case "docx", "dotx":
             return try DocxCompose.templateText(template: try Data(contentsOf: url))
@@ -277,7 +288,7 @@ final class DocumentStudio: ObservableObject {
             guard let pdf = PDFDocument(url: url) else { throw Zip.Failure(L("Kan \(url.lastPathComponent) niet lezen.")) }
             return pdf.string ?? ""
         default:
-            return try String(contentsOf: url, encoding: .utf8)
+            return WorkspaceFiles.decode(try Data(contentsOf: url))
         }
     }
 
@@ -285,8 +296,14 @@ final class DocumentStudio: ObservableObject {
 
     func open(_ url: URL) {
         save()
+        // a file that cannot be read is not opened: it showed as empty, and the next save made it empty
+        guard let data = try? Data(contentsOf: url) else {
+            problem = L("Kan \(url.lastPathComponent) niet lezen.")
+            return
+        }
         selected = url
-        setText((try? String(contentsOf: url, encoding: .utf8)) ?? "")
+        setText(WorkspaceFiles.decode(data))      // an older file from a PC is not always UTF-8
+        onDisk = (data, text)
         previous = nil
         report = nil
         notes = []
@@ -324,6 +341,7 @@ final class DocumentStudio: ObservableObject {
         try markdown.write(to: url, atomically: true, encoding: .utf8)
         selected = url
         setText(markdown)
+        onDisk = (Data(markdown.utf8), markdown)
         previous = nil
         report = nil
         page = .draft
@@ -376,9 +394,27 @@ final class DocumentStudio: ObservableObject {
         }
     }
 
+    /// The open draft as it was read or written last: the file's bytes, and the text that belongs to them.
+    private var onDisk: (data: Data, text: String)?
+
+    /// Writes the draft when it was changed here. A file that changed on disk meanwhile (another editor, the model's own
+    /// tools) is not lost: that version stays beside it under another name.
     func save() {
-        guard let selected else { return }
-        try? text.write(to: selected, atomically: true, encoding: .utf8)
+        guard let selected, onDisk?.text != text else { return }
+        do {
+            if let known = onDisk?.data, let now = try? Data(contentsOf: selected), now != known, now != Data(text.utf8) {
+                let name = selected.deletingPathExtension().lastPathComponent
+                let other = Self.unique(folder, L("\(name) (andere versie)"), selected.pathExtension)
+                try now.write(to: other, options: .atomic)
+                notes.append(L("\(selected.lastPathComponent) was buiten de app gewijzigd; die versie staat nu in \(other.lastPathComponent)."))
+                refresh()
+            }
+            let data = Data(text.utf8)
+            try data.write(to: selected, options: .atomic)
+            onDisk = (data, text)
+        } catch {
+            problem = L("\(selected.lastPathComponent) is niet bewaard: \(error.localizedDescription)")
+        }
     }
 
     func undo() {
@@ -521,9 +557,22 @@ final class DocumentStudio: ObservableObject {
             self.previous = self.text
             let system = self.guide + self.projectNotes + "\n\n" + L("Je bewerkt een stuk van een document in Markdown. Volg de opdracht. Behoud de Markdown-opmaak: koppen, lijsten, tabellen, links en verwijzingen als [1]. Geef alleen de nieuwe tekst terug, zonder uitleg.")
             let user = material + L("Opdracht: \(instruction)") + "\n\n" + L("Tekst:") + "\n" + Self.quoted(old)
-            let answer = try await LocalModel.complete(url: url, model: model, system: system, user: user, thinking: role == .heavy ? 1500 : 0,
+            let answer: LocalModel.Result
+            do {
+                answer = try await LocalModel.complete(url: url, model: model, system: system, user: user, thinking: role == .heavy ? 1500 : 0,
                                                        maxTokens: max(1024, old.count), temperature: 0.3) { [weak self] live in
-                self?.text = before.replacingCharacters(in: range, with: DraftSections.cleaned(live))
+                    self?.text = before.replacingCharacters(in: range, with: DraftSections.cleaned(live))
+                }
+            } catch {
+                // stopped or failed halfway: the text as it was, not the first words of the new one
+                self.text = before as String
+                self.previous = nil
+                throw error
+            }
+            guard !answer.looped else {
+                self.text = before as String
+                self.previous = nil
+                throw Zip.Failure(L("Het model begon zichzelf te herhalen; er is niets veranderd. Probeer het nog eens, of met een kleiner stuk tekst."))
             }
             let new = DraftSections.cleaned(answer.text)
             guard !new.isEmpty else {
@@ -804,7 +853,7 @@ final class DocumentStudio: ObservableObject {
         let limit = contextLimit() * 3 / 2      // about half the context, at some 3 characters per token
         var parts: [String] = []
         for url in attachments {
-            guard let content = try? Self.readText(url) else {
+            guard let content = await attached(url) else {
                 notes.append(L("Kan \(url.lastPathComponent) niet lezen."))
                 continue
             }

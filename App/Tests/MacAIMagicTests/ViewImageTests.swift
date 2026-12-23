@@ -123,7 +123,7 @@ final class ViewImageTests: XCTestCase {
 
         // loading it again (saved by this version) changes nothing more
         store.update(c.id) { $0.messages += self.look(6, a) }
-        store.save()
+        store.saveNow()
         let again = try XCTUnwrap(ConversationStore(file: file).conversations.first { $0.id == c.id })
         XCTAssertEqual(chat.requestMessages(again.messages).filter { $0["content"] is [[String: Any]] }.count, 4)
     }

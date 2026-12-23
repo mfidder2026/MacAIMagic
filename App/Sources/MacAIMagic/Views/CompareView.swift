@@ -57,7 +57,9 @@ struct CompareView: View {
                             } label: { Label(L("Start meting"), systemImage: "play.fill") }
                                 .buttonStyle(.borderedProminent).tint(Theme.violet).disabled(selection.isEmpty)
                             if !bench.results.isEmpty {
-                                Button(L("Wis resultaten"), role: .destructive) { bench.clear() }
+                                Button(L("Wis resultaten"), role: .destructive) {
+                                    if Confirm.ask(L("Alle metingen wissen?"), L("Dit kun je niet ongedaan maken."), yes: L("Wis resultaten")) { bench.clear() }
+                                }
                                 Button { export() } label: { Label(L("Exporteer meting"), systemImage: "square.and.arrow.up") }
                                     .help(L("Eén bestand met hardware en resultaten, zonder persoonlijke gegevens. Niets gaat vanzelf naar buiten."))
                                 Button { NSWorkspace.shared.open(Self.shareURL) } label: { Label(L("Deel op GitHub"), systemImage: "globe") }
@@ -77,11 +79,11 @@ struct CompareView: View {
                         if !text.isEmpty {
                             BarCard(title: L("Schrijven"), unit: "tokens/s", icon: "bolt.fill", results: text, value: \.decodeTPS)
                             BarCard(title: L("Prompt lezen"), unit: "tokens/s", icon: "text.viewfinder", results: text, value: \.promptTPS)
-                            BarCard(title: L("Laadtijd"), unit: "seconden", icon: "hourglass", results: text, value: \.loadSeconds)
+                            BarCard(title: L("Laadtijd"), unit: L("seconden"), icon: "hourglass", results: text, value: \.loadSeconds)
                             BarCard(title: L("SSD tijdens schrijven"), unit: "MB/s", icon: "internaldrive", results: text, value: \.ssdMBs)
                         }
                         if !images.isEmpty {
-                            BarCard(title: L("Afbeelding van 1024 × 1024, met laden"), unit: "seconden", icon: "photo", results: images, value: \.imageSecondsOrZero)
+                            BarCard(title: L("Afbeelding van 1024 × 1024, met laden"), unit: L("seconden"), icon: "photo", results: images, value: \.imageSecondsOrZero)
                             BarCard(title: L("Beeldtokens"), unit: "tokens/s", icon: "bolt.fill", results: images, value: \.decodeTPS)
                         }
                     }

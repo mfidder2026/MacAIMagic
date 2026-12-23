@@ -133,6 +133,7 @@ final class DocumentEngines: ObservableObject {
                                   performanceCores: s.performanceCores, gpuWorkingSet: s.effectiveGPULimit - min(taken, s.effectiveGPULimit),
                                   wiredLimitMB: 0, freeDisk: s.freeDisk)
             let plan = MemoryPlanner.plan(index: index, system: rest, contextSize: DocumentModels.fastContext, vision: false)
+            guard taken == 0 || plan.fitsInMemory else { throw Zip.Failure(L("\(small.name) past nu niet naast het model dat draait.")) }
             fast.start(model: small, shards: shards, plan: plan, vision: nil)
         }
         try await wait(fast)
@@ -171,10 +172,12 @@ enum LocalModel {
             let end = text[start...].firstIndex(of: "\n") ?? text.endIndex
             var line = text[start..<end].trimmingCharacters(in: .whitespaces)[...]
             while let f = line.first, "-* ".contains(f) { line = line.dropFirst() }
-            if line.count >= minLength {
+            // a table's ruled line is the same in every table, and rows of a table may be alike too
+            let row = line.first == "|"
+            if line.count >= minLength, !(row && line.allSatisfy { "|-: ".contains($0) }) {
                 let key = Substring(line)
                 seen[key, default: []].append(start)
-                if let at = seen[key], at.count >= times { return at[1] }
+                if let at = seen[key], at.count >= (row ? times * 2 : times) { return at[1] }
             }
             start = end < text.endIndex ? text.index(after: end) : end
         }

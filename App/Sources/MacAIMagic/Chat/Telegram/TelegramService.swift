@@ -12,6 +12,9 @@ struct TelegramAccess {
     var accounts: [TelegramAccount] = []
     private(set) var code: String?
     private(set) var codeUntil: Date?
+    /// Wrong codes since this one was made: six digits are few, so after ten a new code is needed.
+    private var wrong = 0
+    static let mostWrong = 10
     static let codeMinutes = 10.0
 
     enum Decision: Equatable {
@@ -24,6 +27,7 @@ struct TelegramAccess {
     mutating func newCode(now: Date = Date()) -> String {
         let c = String(format: "%06d", Int.random(in: 0...999_999))
         code = c
+        wrong = 0
         codeUntil = now.addingTimeInterval(Self.codeMinutes * 60)
         return c
     }
@@ -37,7 +41,13 @@ struct TelegramAccess {
         if let known = accounts.first(where: { $0.id == from.id }) { return .allowed(known) }
         guard let code, let until = codeUntil, now < until else { return .ignored }
         let words = (message.text ?? "").split(whereSeparator: \.isWhitespace).map(String.init)
-        guard words.last == code, words.count == 1 || (words.count == 2 && words[0].hasPrefix("/start")) else { return .ignored }
+        guard words.last == code, words.count == 1 || (words.count == 2 && words[0].hasPrefix("/start")) else {
+            if let last = words.last, last.count == 6, last.allSatisfy(\.isNumber) {
+                wrong += 1
+                if wrong >= Self.mostWrong { cancelCode() }
+            }
+            return .ignored
+        }
         let account = TelegramAccount(id: from.id, name: from.name)
         accounts.append(account)
         cancelCode()

@@ -10,6 +10,10 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     static let shared = Voice()
 
     @Published private(set) var listening = false
+    /// Between the click and the microphone (macOS may first ask, or fetch a language): a second click then stops it,
+    /// instead of starting a second recording that nothing could end.
+    @Published private(set) var starting = false
+    private var cancelled = false
     /// What was heard so far (while listening).
     @Published private(set) var heard = ""
     @Published private(set) var speaking: UUID?
@@ -52,9 +56,24 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
 
     /// Starts listening; every partial result goes to `onText`. Stop with `stopListening`.
     func startListening(onText: @escaping (String) -> Void) async {
+        guard !starting, !listening else { return }
+        starting = true
+        cancelled = false
+        await begin(onText: onText)
+        starting = false
+        if cancelled { stopListening() }
+    }
+
+    private func begin(onText: @escaping (String) -> Void) async {
         problem = nil
         guard await AVCaptureDevice.requestAccess(for: .audio) else {
             problem = L("De microfoon is niet toegestaan. Zet MacAIMagic aan in Systeeminstellingen → Privacy en beveiliging → Microfoon.")
+            return
+        }
+        // a Mac without a microphone gives a format without a sound, and listening to that stops the app
+        let mic = engine.inputNode.outputFormat(forBus: 0)
+        guard mic.sampleRate > 0, mic.channelCount > 0 else {
+            problem = L("Er is geen microfoon aangesloten.")
             return
         }
         // macOS 26 and later: the newer on-device model, without Siri or Dictation switched on
@@ -141,6 +160,7 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     }
 
     func stopListening() {
+        if starting { cancelled = true }
         guard listening else { return }
         listening = false
         if let stop = modernStop {

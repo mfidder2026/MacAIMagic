@@ -15,8 +15,13 @@ struct FilesPanel: View {
     @State private var dragStart: Double?
     @State private var splitStart: Double?
     @State private var cursorPushed = false
-    @State private var hovered: URL?
     @State private var now = Date()
+    /// Read away from the main thread (`watch`): the body listed every open folder again at each move of the pointer.
+    @State private var seen = WorkspaceFiles.Snapshot()
+    @State private var picture: NSImage?
+    @State private var detail = ""
+    /// The file that `content`, `picture` and `detail` belong to.
+    @State private var loaded: URL?
 
     /// A file changed within this time carries a dot: what the model is working on.
     private static let fresh: TimeInterval = 90
@@ -38,7 +43,7 @@ struct FilesPanel: View {
         }
         .background(Theme.glass)
         .background(.ultraThinMaterial.opacity(0.4))
-        .task(id: folder) { await watch() }
+        .task(id: Watched(folder: folder, open: open, file: selected)) { await watch() }
         // closed while the pointer was on the edge: the arrow comes back
         .onDisappear { if cursorPushed { NSCursor.pop(); cursorPushed = false } }
         .onChange(of: folder) { _, _ in open = []; selected = nil; content = nil }
@@ -87,8 +92,7 @@ struct FilesPanel: View {
 
     private var tree: some View {
         ScrollView {
-            let (entries, _) = WorkspaceFiles.list(folder)
-            if entries.isEmpty {
+            if let root = seen.folders[folder], root.entries.isEmpty {
                 VStack(spacing: 8) {
                     Image(systemName: "tray").font(.title2).foregroundStyle(.tertiary)
                     Text(L("Deze map is nog leeg.")).font(.callout).foregroundStyle(.secondary)
@@ -121,7 +125,7 @@ struct FilesPanel: View {
     }
 
     private func rows(_ dir: URL, depth: Int) -> AnyView {
-        let (entries, more) = WorkspaceFiles.list(dir)
+        let entries = seen.folders[dir]?.entries ?? [], more = seen.folders[dir]?.more ?? 0
         return AnyView(Group {
             ForEach(entries) { e in
                 row(e, depth: depth)
@@ -144,7 +148,6 @@ struct FilesPanel: View {
                 withAnimation(.easeOut(duration: 0.15)) { if isOpen { open.remove(e.url) } else { open.insert(e.url) } }
             } else {
                 selected = e.url
-                content = WorkspaceFiles.isImage(e.url) ? nil : WorkspaceFiles.read(e.url)
             }
         } label: {
             HStack(spacing: 6) {
@@ -166,12 +169,10 @@ struct FilesPanel: View {
             }
             .font(.callout)
             .padding(.leading, CGFloat(6 + depth * 14)).padding(.trailing, 8).padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(isSelected ? Theme.accent.opacity(0.28) : (hovered == e.url ? Color.white.opacity(0.06) : .clear)))
+            .modifier(RowGround(selected: isSelected))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hovered = $0 ? e.url : (hovered == e.url ? nil : hovered) }
         .contextMenu {
             if !e.isFolder { Button(L("Openen")) { NSWorkspace.shared.open(e.url) } }
             Button(L("Toon in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([e.url]) }
@@ -186,7 +187,7 @@ struct FilesPanel: View {
                 Image(systemName: icon.symbol).foregroundStyle(Self.tint(icon.tint))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(url.lastPathComponent).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
-                    Text(details(url)).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+                    Text(detail).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
                 }
                 Spacer()
                 if let text = content?.text { iconButton("doc.on.doc", L("Kopieer")) { copy(text) } }
@@ -199,7 +200,9 @@ struct FilesPanel: View {
                     .padding(.horizontal, 12).padding(.bottom, 6)
             }
             Divider().opacity(0.4)
-            if WorkspaceFiles.isImage(url), let image = NSImage(contentsOf: url) {
+            if loaded != url {
+                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let image = picture {
                 ImagePreview(image: image).id(tick)
             } else if let text = content?.text {
                 // a text view of its own: a file of 1 MB in a SwiftUI Text made every redraw slow
@@ -226,7 +229,7 @@ struct FilesPanel: View {
         .buttonStyle(.plain).foregroundStyle(.secondary).help(help)
     }
 
-    private func details(_ url: URL) -> String {
+    nonisolated private static func details(_ url: URL) -> String {
         let v = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
         var parts = [WorkspaceFiles.size(Int64(v?.fileSize ?? 0))]
         if let d = v?.contentModificationDate { parts.append(d.formatted(.relative(presentation: .named))) }
@@ -251,22 +254,49 @@ struct FilesPanel: View {
         }
     }
 
+    private struct Watched: Hashable { let folder: URL; let open: Set<URL>; let file: URL? }
+
     /// Once a second: did the open folders or the open file change? Then redraw (the open file keeps its place: only its
-    /// text is replaced). The clock moves on too, so a dot goes away once a file is no longer new.
+    /// text is replaced). The clock moves on too, so a dot goes away once a file is no longer new. It starts again at a
+    /// click on a folder or a file.
     private func watch() async {
-        var last = WorkspaceFiles.signature(folders: [folder] + open, file: selected)
         var ticks = 0
         while !Task.isCancelled {
+            if NSApp?.occlusionState.contains(.visible) != false || ticks == 0 {
+                let (folders, file) = ([folder] + open, selected)
+                let new = await Task.detached { WorkspaceFiles.snapshot(folders: folders, file: file) }.value
+                if Task.isCancelled { return }
+                let changed = new != seen
+                if let file, changed || loaded != file {
+                    let (text, image, about) = await Task.detached { () -> (WorkspaceFiles.Content?, NSImage?, String) in
+                        let image = WorkspaceFiles.isImage(file) ? NSImage(contentsOf: file) : nil
+                        return (image == nil ? WorkspaceFiles.read(file) : nil, image, Self.details(file))
+                    }.value
+                    if Task.isCancelled { return }
+                    content = text; picture = image; detail = about; loaded = file
+                }
+                if changed {
+                    seen = new
+                    now = Date()
+                    tick &+= 1
+                }
+            }
             try? await Task.sleep(for: .seconds(1))
             ticks += 1
             if ticks % 10 == 0 { now = Date() }
-            let sig = WorkspaceFiles.signature(folders: [folder] + open, file: selected)
-            guard sig != last else { continue }
-            last = sig
-            now = Date()
-            if let selected, !WorkspaceFiles.isImage(selected) { content = WorkspaceFiles.read(selected) }
-            tick &+= 1
         }
+    }
+}
+
+/// A row's ground, lighter under the pointer: the row's own business, not the whole panel's.
+private struct RowGround: ViewModifier {
+    let selected: Bool
+    @State private var hovered = false
+    func body(content: Content) -> some View {
+        content
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(selected ? Theme.accent.opacity(0.28) : hovered ? Color.white.opacity(0.06) : .clear))
+            .onHover { hovered = $0 }
     }
 }
 
@@ -312,6 +342,9 @@ private struct Checkerboard: View {
 /// (a log the model writes to).
 struct ReadOnlyText: NSViewRepresentable {
     let text: String
+    /// A log: starts at its end, and stays there or not as the user chose. Nil: stays where it is, at the end too.
+    var follow: Bool? = nil
+    var wraps = false
 
     func makeNSView(context: Context) -> NSScrollView {
         let scroll = NSTextView.scrollableTextView()
@@ -326,11 +359,14 @@ struct ReadOnlyText: NSViewRepresentable {
         view.textColor = .labelColor
         view.textContainerInset = NSSize(width: 10, height: 10)
         // long lines scroll sideways instead of wrapping, as in an editor
-        view.isHorizontallyResizable = true
+        view.isHorizontallyResizable = !wraps
         view.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
-        view.textContainer?.widthTracksTextView = false
-        view.textContainer?.containerSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        if !wraps {
+            view.textContainer?.widthTracksTextView = false
+            view.textContainer?.containerSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        }
         view.string = text
+        if follow != nil { DispatchQueue.main.async { view.scrollToEndOfDocument(nil) } }
         return scroll
     }
 
@@ -340,7 +376,7 @@ struct ReadOnlyText: NSViewRepresentable {
         let atEnd = clip.bounds.maxY >= (scroll.documentView?.frame.height ?? 0) - 4
         let origin = clip.bounds.origin
         view.string = text
-        if atEnd && origin.y > 0 {
+        if follow ?? (atEnd && origin.y > 0) {
             view.scrollToEndOfDocument(nil)
         } else {
             clip.scroll(to: origin)

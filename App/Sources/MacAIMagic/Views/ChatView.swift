@@ -11,7 +11,9 @@ struct ChatView: View {
     // not LiveMetrics and not the EngineController: the metrics change every 0.5-2 s and the engine with every line of
     // its log, and this view would draw the whole conversation anew each time (see MetricBanners). The banners that
     // need them watch them themselves.
-    @State private var draft = ""
+    private var draft: ChatDraft { .of(conversationID) }      // not watched here: see ChatDraft
+    /// False once the user scrolled up to read: the view then stays where it is while the model writes.
+    @State private var following = true
     /// The row of a search hit, while the chat goes there.
     @State private var searchTarget: UUID?
 
@@ -37,7 +39,7 @@ struct ChatView: View {
 
     private var chatColumn: some View {
         VStack(spacing: 0) {
-            LiveStrip()
+            LiveStrip(conversationID: conversationID)
             // a Studio conversation says so: who writes here, on which model, in which project
             if let c = conversation, c.studioRole != nil { StudioChatBar(conversation: c) }
             if let c = conversation, !c.messages.isEmpty {
@@ -65,15 +67,34 @@ struct ChatView: View {
                         .frame(maxWidth: .infinity)
                     }
                     .scrollContentBackground(.hidden)
-                    .modifier(OpenAtEnd(enabled: scrollToEnd))
+                    .modifier(OpenAtEnd(enabled: scrollToEnd, following: following))
+                    .modifier(FollowsEnd(following: $following, enabled: scrollToEnd))
                     .modifier(BackFromPastTheEnd(proxy: proxy, enabled: scrollToEnd))
-                    .onChange(of: c.messages.last?.text) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
-                    .onChange(of: c.messages.last?.preparing) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
+                    .onChange(of: c.messages.last?.text) { _, _ in if following { proxy.scrollTo("bottom", anchor: .bottom) } }
+                    .onChange(of: c.messages.last?.preparing) { _, _ in if following { proxy.scrollTo("bottom", anchor: .bottom) } }
                     // the step card or an approval card below takes room: keep the last message above it
-                    .onChange(of: belowKey) { _, _ in Self.scrollSoon(proxy) }
-                    .onChange(of: (c.messages.last?.reasoning.count ?? 0) / 400) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
+                    .onChange(of: belowKey) { _, _ in if following { Self.scrollSoon(proxy) } }
+                    .onChange(of: (c.messages.last?.reasoning.count ?? 0) / 400) { _, _ in if following { proxy.scrollTo("bottom", anchor: .bottom) } }
                     // not animated: an animated scroll in the lazy stack aims with estimated heights and can end past the end
-                    .onChange(of: c.messages.count) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
+                    .onChange(of: c.messages.count) { _, _ in
+                        // the user's own question always comes into view
+                        if c.messages.suffix(2).contains(where: { $0.role == .user && $0.automatic != true }) { following = true }
+                        if following { proxy.scrollTo("bottom", anchor: .bottom) }
+                    }
+                    .overlay(alignment: .bottom) {
+                        if !following {
+                            Button {
+                                following = true
+                                proxy.scrollTo("bottom", anchor: .bottom)
+                            } label: {
+                                Label(L("Naar het einde"), systemImage: "arrow.down").font(.callout.weight(.medium))
+                                    .padding(.horizontal, 12).padding(.vertical, 7)
+                                    .background(.regularMaterial, in: Capsule())
+                                    .overlay(Capsule().stroke(.white.opacity(0.15)))
+                            }
+                            .buttonStyle(.plain).padding(.bottom, 10).transition(.opacity)
+                        }
+                    }
                     // back from another page: the anchor alone can land at the top while the lazy stack still guesses
                     // its heights; after the pane transition, go to the end once more, and again when heights are known
                     .task(id: conversationID) {
@@ -88,9 +109,9 @@ struct ChatView: View {
                     .modifier(GoToHit(proxy: proxy, conversation: c, row: $searchTarget))
                 }
             } else {
-                EmptyChat(draft: $draft)
+                EmptyChat(draft: draft)
             }
-            if let problem = store.loadProblem {
+            if let problem = store.saveProblem ?? store.loadProblem {
                 Text(problem).font(.callout).foregroundStyle(Theme.amber).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8)
             }
             MetricBanners()
@@ -100,10 +121,10 @@ struct ChatView: View {
             if let steps = conversation?.steps, !steps.isEmpty {
                 StepsCard(steps: steps, busy: chat.isBusy(conversationID))
             }
-            if let a = chat.approvals[conversationID] { ApprovalCard(approval: a, typing: !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
+            if let a = chat.approvals[conversationID] { WatchedApproval(approval: a, draft: draft) }
             // right above the input field, as wide as it: it is about what happens when you send
             EngineBanner(fast: app.documentEngines.fast)
-            Composer(conversationID: conversationID, text: $draft)
+            Composer(conversationID: conversationID, draft: draft)
         }
     }
 
@@ -148,6 +169,44 @@ struct ChatView: View {
     private func lastShownSummarized(_ c: Conversation) -> UUID? {
         guard let upTo = c.summaryUpTo, let i = c.messages.firstIndex(where: { $0.id == upTo }) else { return nil }
         return c.messages[...i].last { !$0.isHidden }?.id
+    }
+}
+
+/// The approval card, which leaves Return and Escape alone while the user types.
+private struct WatchedApproval: View {
+    let approval: ChatClient.Approval
+    @ObservedObject var draft: ChatDraft
+    var body: some View { ApprovalCard(approval: approval, typing: !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
+}
+
+/// Whether the view follows the end. It let go of a user who scrolled up only to be pulled down again at the next word.
+private struct FollowsEnd: ViewModifier {
+    @Binding var following: Bool
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled, #available(macOS 15.0, *) {
+            content.onScrollGeometryChange(for: ChatView.ScrollPlace.self) { g in
+                ChatView.ScrollPlace(top: g.visibleRect.minY, bottom: g.visibleRect.maxY, height: g.contentSize.height)
+            } action: { old, new in
+                let next = ChatView.follows(following, from: old, to: new)
+                if next != following { withAnimation(.easeOut(duration: 0.15)) { following = next } }
+            }
+        } else {
+            content
+        }
+    }
+}
+
+extension ChatView {
+    struct ScrollPlace: Equatable { var top: CGFloat, bottom: CGFloat, height: CGFloat }
+
+    /// Near the end it follows; moving up in a text that did not change is the user, and it lets go. A text that grows,
+    /// however fast, only moves the end further away and is no reason to stop.
+    nonisolated static func follows(_ now: Bool, from old: ScrollPlace, to new: ScrollPlace) -> Bool {
+        if new.height - new.bottom < 40 { return true }
+        if new.top < old.top - 0.5, abs(new.height - old.height) < 0.5, abs((new.bottom - new.top) - (old.bottom - old.top)) < 0.5 { return false }
+        return now
     }
 }
 
@@ -258,6 +317,7 @@ private struct SummaryDivider: View {
 
 /// How full the model's context is for this conversation, with a button to compact it.
 private struct ContextMeter: View {
+    let conversationID: Conversation.ID
     @EnvironmentObject var app: AppState
     @EnvironmentObject var store: ConversationStore
     @EnvironmentObject var chat: ChatClient
@@ -267,7 +327,7 @@ private struct ContextMeter: View {
     private static func short(_ n: Int) -> String { n >= 1_048_576 ? "\(n / 1_048_576)M" : n >= 1000 ? "\(n / 1024)K" : "\(n)" }
 
     var body: some View {
-        let used = store.current?.contextTokens ?? 0
+        let used = store.conversations.first { $0.id == conversationID }?.contextTokens ?? 0
         // the engine sets the limit when it starts; before that the plan's context, not the 64K the client begins with
         // (a 97K conversation showed red against 64K while the model would get 120K)
         let planned = engine.state == .stopped ? app.plan.map { $0.contextSize / max(1, app.studioSlots) } : nil
@@ -294,10 +354,9 @@ private struct ContextMeter: View {
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Button(L("Nu samenvatten")) {
                     open = false
-                    guard let id = store.selection else { return }
-                    Task { await chat.compact(id, store: store, baseURL: engine.baseURL) }
+                    Task { await chat.compact(conversationID, store: store, baseURL: engine.baseURL) }
                 }
-                .disabled(store.selection.map(chat.isBusy) ?? true || chat.compacting || !engine.state.isRunning)
+                .disabled(chat.isBusy(conversationID) || chat.compacting || !engine.state.isRunning)
             }
             .padding(14).frame(width: 300)
         }
@@ -310,12 +369,13 @@ private struct ContextMeter: View {
 /// conversation; the scroll anchor does not. A short conversation still starts at the top (macOS 15 and later).
 private struct OpenAtEnd: ViewModifier {
     let enabled: Bool
+    var following = true
 
     func body(content: Content) -> some View {
         if !enabled {
             content
         } else if #available(macOS 15.0, *) {
-            content.defaultScrollAnchor(.bottom, for: .initialOffset).defaultScrollAnchor(.bottom, for: .sizeChanges)
+            content.defaultScrollAnchor(.bottom, for: .initialOffset).defaultScrollAnchor(following ? .bottom : nil, for: .sizeChanges)
         } else {
             content.defaultScrollAnchor(.bottom)
         }
@@ -385,12 +445,13 @@ extension ChatView {
 
 /// This chat's folder, always visible: click to open it in the Finder.
 private struct WorkspaceChip: View {
+    let conversationID: Conversation.ID
     @EnvironmentObject var store: ConversationStore
     @EnvironmentObject var settings: Settings
     @AppStorage("filesPanel") private var showFiles = false
 
     var body: some View {
-        if settings.workspaceTools, let id = store.selection, let folder = store.conversations.first(where: { $0.id == id })?.workspace {
+        if settings.workspaceTools, let folder = store.conversations.first(where: { $0.id == conversationID })?.workspace {
             Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: folder)]) } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "folder.fill").foregroundStyle(Theme.amber)
@@ -417,6 +478,7 @@ private struct WorkspaceChip: View {
 
 /// Model chip and a live speed line while the model writes.
 private struct LiveStrip: View {
+    let conversationID: Conversation.ID
     @EnvironmentObject var app: AppState
     @EnvironmentObject var engine: EngineController
     @EnvironmentObject var metrics: LiveMetrics
@@ -433,9 +495,9 @@ private struct LiveStrip: View {
             .help(Theme.statusText(engine.state))
             .padding(.horizontal, 10).padding(.vertical, 5)
             .background(Theme.glass, in: Capsule())
-            WorkspaceChip()
+            WorkspaceChip(conversationID: conversationID)
             Spacer(minLength: 0)
-            ContextMeter().layoutPriority(2)
+            ContextMeter(conversationID: conversationID).layoutPriority(2)
             if chat.busy || (metrics.current?.tokensPerSec ?? 0) > 0 {
                 // One line, whatever the width: with the files beside the chat the line was too narrow for the graph,
                 // the model's name went one letter per line, and the line grew and shrank with every speed it showed,
@@ -494,7 +556,7 @@ struct Sparkline: View {
 }
 
 private struct EmptyChat: View {
-    @Binding var draft: String
+    let draft: ChatDraft
     @EnvironmentObject var app: AppState
     private let suggestions = [
         ("globe", L("Wat is het laatste nieuws over Apple Silicon?")),
@@ -514,7 +576,7 @@ private struct EmptyChat: View {
                 .multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 480)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                 ForEach(suggestions, id: \.1) { icon, text in
-                    Button { draft = text } label: {
+                    Button { draft.text = text } label: {
                         HStack(spacing: 10) {
                             Image(systemName: icon).foregroundStyle(Theme.cyan).frame(width: 20)
                             Text(text).multilineTextAlignment(.leading).foregroundStyle(.primary)
@@ -537,6 +599,7 @@ private struct EmptyChat: View {
 
 private struct EngineBanner: View {
     @EnvironmentObject var app: AppState
+    @EnvironmentObject var images: ImageMaker
     @EnvironmentObject var engine: EngineController
     /// The second engine: the chat's model may run there already, as the fast model.
     @ObservedObject var fast: EngineController
@@ -576,7 +639,7 @@ private struct EngineBanner: View {
                 Button(L("Opnieuw")) { app.startEngine() }.disabled(!app.canStart)
             default:
                 Image(systemName: "power").foregroundStyle(.secondary)
-                Text(!app.canStart ? L("Het gekozen model staat er nog niet: kies of download er een bij Modellen.")
+                Text(images.busy ? L("Er wordt een afbeelding gemaakt; daarna kan het model weer starten.") : !app.canStart ? L("Het gekozen model staat er nog niet: kies of download er een bij Modellen.")
                      : app.chatModelOnFast.map { L("\($0.shortName) draait nu alleen als snel model, voor Documenten en Beeld. Start het om ermee te chatten; dan stopt het snelle exemplaar.") }
                      ?? L("Er is geen model gestart. Je vraag start het vanzelf, of klik op Start."))
                 Spacer()
@@ -642,6 +705,7 @@ enum ChatItem: Identifiable {
 
 /// A question of the user.
 struct MessageRow: View {
+    @State private var showAll = false
     let message: ChatMessage
     let streaming: Bool
 
@@ -666,7 +730,7 @@ struct MessageRow: View {
                 if !message.attachments.isEmpty {
                     HStack {
                         ForEach(message.attachments) { a in
-                            if let img = NSImage(data: a.jpeg) {
+                            if let img = Thumbnail.of(a) {
                                 Image(nsImage: img).resizable().scaledToFill()
                                     .frame(width: 140, height: 140).clipShape(RoundedRectangle(cornerRadius: 10))
                             }
@@ -674,7 +738,13 @@ struct MessageRow: View {
                     }
                 }
                 if !message.text.isEmpty {
-                    Text(message.text).textSelection(.enabled).foregroundStyle(.white)
+                    // a long paste is folded like a long answer: a view that tall made the chat go blank
+                    let folded = showAll ? nil : Self.folded(message.text)
+                    if let folded {
+                        Button(L("… \(folded.hidden.formatted()) tekens verborgen · Toon alles")) { showAll = true }
+                            .buttonStyle(.link).font(.callout)
+                    }
+                    Text(folded.map { $0.head + "\n\n…\n\n" + $0.tail } ?? message.text).textSelection(.enabled).foregroundStyle(.white)
                         .padding(.horizontal, 16).padding(.vertical, 11)
                         .background(Theme.userBubble, in: RoundedRectangle(cornerRadius: 18))
                         .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.15)))
@@ -808,7 +878,7 @@ struct AnswerView: View {
                     HStack(spacing: 10) {
                         Text(String(format: "%.1f tok/s", tps))
                         if let p = m.promptTokensPerSecond { Text(String(format: "prompt %.0f tok/s", p)) }
-                        Button { copy(m.text) } label: { Image(systemName: "doc.on.doc") }.buttonStyle(.plain)
+                        Button { copy(m.text) } label: { Image(systemName: "doc.on.doc") }.buttonStyle(.plain).help(L("Kopieer"))
                         if Settings.shared.featureVoice {
                             SpeakButton(message: m)
                         }
@@ -879,7 +949,7 @@ struct Thumbnails: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(images) { a in
-                    if let img = NSImage(data: a.jpeg) {
+                    if let img = Thumbnail.of(a) {
                         Button { shown = a.id } label: {
                             Image(nsImage: img).resizable().interpolation(.none).scaledToFit()
                                 .frame(maxWidth: 190, maxHeight: 135)
@@ -952,7 +1022,7 @@ struct PartView: View {
             // a picture the model asked to look at (view_image): small, so the user sees what it saw
             HStack(spacing: 8) {
                 ForEach(attachments) { a in
-                    if let img = NSImage(data: a.jpeg) {
+                    if let img = Thumbnail.of(a) {
                         Image(nsImage: img).resizable().interpolation(.none).scaledToFit()
                             .frame(maxWidth: 220, maxHeight: 160).clipShape(RoundedRectangle(cornerRadius: 6))
                     }
@@ -985,7 +1055,9 @@ struct PartView: View {
     /// into one fast-moving block, and pixel art and lists became unreadable); the line being written keeps its end, an
     /// earlier one its start. Afterwards: its start as one line.
     nonisolated static func gist(_ text: String, live: Bool) -> String {
-        let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        // only the piece it shows: a long train of thought was split whole, ten times a second
+        let part = live ? text.suffix(4000) : text.prefix(2000)
+        let lines = part.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         guard live else { return String(lines.joined(separator: " ").prefix(200)) }
         var last = Array(lines.suffix(gistLines))
         for i in last.indices where last[i].count > gistWidth {
@@ -1113,8 +1185,8 @@ struct MarkdownText: View {
             } else {
                 // markdown bullets read better as real bullets
                 var l = line
-                if let r = l.range(of: "^(\\s*)[-*] ", options: .regularExpression) {
-                    l.replaceSubrange(r, with: String(l[r].dropLast(2)) + "• ")
+                if let at = l.firstIndex(where: { !$0.isWhitespace }), l[at] == "-" || l[at] == "*", l[l.index(after: at)...].first == " " {
+                    l.replaceSubrange(at...at, with: "•")
                 }
                 para.append(l)
             }
@@ -1124,7 +1196,18 @@ struct MarkdownText: View {
         return out
     }
 
+    private final class Kept { let text: AttributedString; init(_ t: AttributedString) { text = t } }
+    private static let kept: NSCache<NSString, Kept> = { let c = NSCache<NSString, Kept>(); c.countLimit = 3000; return c }()
+
+    /// Kept: a growing answer is drawn ten times a second, and only its last paragraph is new.
     static func inline(_ s: String) -> AttributedString {
+        if let hit = kept.object(forKey: s as NSString) { return hit.text }
+        let made = parsed(s)
+        kept.setObject(Kept(made), forKey: s as NSString)
+        return made
+    }
+
+    private static func parsed(_ s: String) -> AttributedString {
         (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
             ?? AttributedString(s)
     }
@@ -1191,7 +1274,7 @@ struct ActivityRow: View {
                     if activity.denied == true { Image(systemName: "hand.raised.fill").foregroundStyle(Theme.amber) }
                     else if activity.done { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.mint) }
                     else { ProgressView().controlSize(.mini) }
-                    Text(activity.label).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    Text(activity.label).font(.callout).foregroundStyle(.secondary).lineLimit(open ? nil : 1).multilineTextAlignment(.leading).help(activity.label)
                     if activity.output != nil {
                         Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(.tertiary)
                             .rotationEffect(.degrees(open ? 90 : 0))

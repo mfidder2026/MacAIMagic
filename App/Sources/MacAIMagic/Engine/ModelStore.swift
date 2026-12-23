@@ -14,9 +14,11 @@ final class ModelStore: ObservableObject {
         var id: String { name }
         var fraction: Double { expected == 0 ? 0 : min(1, Double(have) / Double(expected)) }
         /// An empty .ok is from before 1.9.12: trusted on the file's size.
+        /// The download found another sha256 than the catalog's: the file is there whole, and wrong.
+        var bad = false
         var verified: Bool { okHash != nil && (okHash == sha || okHash == "") }
         /// Downloaded by hand into the folder: the exact size is enough to use it (sha256 is checked by our download script)
-        var complete: Bool { verified || have == expected }
+        var complete: Bool { !bad && (verified || have == expected) }
         /// Another version than the catalog names: checked with another sha256, or a size that no longer matches.
         var stale: Bool { guard let ok = okHash else { return false }; return (!ok.isEmpty && ok != sha) || have != expected }
     }
@@ -126,7 +128,8 @@ final class ModelStore: ObservableObject {
         let url = dir.appendingPathComponent(name)
         let have = ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? UInt64) ?? 0
         let ok = (try? String(contentsOfFile: url.path + ".ok", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return FileStatus(name: name, expected: size, have: have, okHash: ok, sha: sha)
+        let bad = FileManager.default.fileExists(atPath: url.path + ".bad")
+        return FileStatus(name: name, expected: size, have: have, okHash: ok, sha: sha, bad: bad)
     }
 
     func shardURLs(_ model: ModelInfo) -> [URL] { model.files.map { Paths.modelDir(model.id).appendingPathComponent($0.local) } }
@@ -234,7 +237,9 @@ final class ModelStore: ObservableObject {
         p.standardOutput = pipe
         p.standardError = pipe
         pipe.fileHandleForReading.readabilityHandler = { [weak self] h in
-            let s = String(decoding: h.availableData, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            let d = h.availableData
+            if d.isEmpty { h.readabilityHandler = nil; return }      // the end: without this the handler goes on being called
+            let s = String(decoding: d, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             guard !s.isEmpty else { return }
             Task { @MainActor in
                 let lines = s.components(separatedBy: "\n")
@@ -288,7 +293,10 @@ final class ModelStore: ObservableObject {
     func stopDownload(_ id: String) {
         processes[id]?.terminate()
         // curl keeps its partial files; the next start resumes them
-        for pattern in ["download_model.sh \(id)", "curl .*/\(id)/"] {
+        // Splash's draft has a key of its own ("splash:<id>"): without this only the script stopped, and curl went on
+        // writing the file the next start resumes
+        let splash = id.hasPrefix("splash:"), model = splash ? String(id.dropFirst(7)) : id
+        for pattern in splash ? ["download_model.sh \(model) .* splash", "curl .*/\(model)/dflash2/"] : ["download_model.sh \(id)", "curl .*/\(id)/"] {
             let kill = Process()
             kill.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
             kill.arguments = ["-f", pattern]

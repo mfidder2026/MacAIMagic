@@ -179,6 +179,8 @@ final class ComputerTools: AgentToolSet {
 
     // MARK: - checks
 
+    private var approved: [String: (Item, AXUIElement)] = [:]
+
     func check(_ call: ToolCall) async -> AgentStep {
         let a = WorkspaceTools.args(call)
         if call.name == "computer_apps" { return .run }
@@ -190,13 +192,15 @@ final class ComputerTools: AgentToolSet {
         if call.name == "computer_key" {
             let keys = (a["keys"] as? String ?? "").lowercased()
             guard Self.keyCode(keys) != nil else { return .refuse("Error: unknown keys '\(keys)'. Use e.g. return, escape, tab, cmd+s.") }
-            let risky = ["return", "enter", "cmd+return", "cmd+enter", "cmd+shift+d", "cmd+delete", "cmd+backspace"].contains(keys)
+            let risky = Self.isRisky(keys)
             return .ask(title: L("Toetsen in \(name): \(keys)"), detail: keys,
                         warnings: risky ? [L("Deze toets kan iets versturen of verwijderen.")] : [], everyTime: risky)
         }
-        guard let (item, _) = items[id]?[BrowserTools.int(a["element"])] else {
+        guard let (item, element) = items[id]?[BrowserTools.int(a["element"])] else {
             return .refuse("There is no element with that number. Use computer_look first for the current numbers.")
         }
+        // what the user approves is this element, also when another conversation looks at the app meanwhile
+        approved[call.id] = (item, element)
         let what = item.title.isEmpty ? item.role.replacingOccurrences(of: "AX", with: "") : "\"\(item.title)\""
         if call.name == "computer_type" {
             if item.secure { return .refuse("That is a password field. You never type passwords: ask the user to type it themselves.") }
@@ -235,7 +239,7 @@ final class ComputerTools: AgentToolSet {
             try? await Task.sleep(for: .milliseconds(500))
             return "Pressed \(a["keys"] as? String ?? ""). Use computer_look to see the result."
         }
-        guard let (item, element) = items[id]?[BrowserTools.int(a["element"])] else { return "The element is gone. Use computer_look." }
+        guard let (item, element) = approved.removeValue(forKey: call.id) ?? items[id]?[BrowserTools.int(a["element"])] else { return "The element is gone. Use computer_look." }
         if call.name == "computer_type" {
             AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
             let r = AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, (a["text"] as? String ?? "") as CFString)
@@ -261,6 +265,14 @@ final class ComputerTools: AgentToolSet {
         "r": 15, "y": 16, "t": 17, "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23, "9": 25, "7": 26, "8": 28, "0": 29,
         "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40, "n": 45, "m": 46, ",": 43, ".": 47, "/": 44,
     ]
+
+    /// Keys that press the button that is ready, send a mail or delete: they ask every time, however they are written.
+    nonisolated static func isRisky(_ keys: String) -> Bool {
+        guard let (code, flags) = keyCode(keys.lowercased()) else { return false }
+        let press: Set<CGKeyCode> = [36, 76, 49]                    // return, enter, space
+        if press.contains(code) { return true }
+        return flags.contains(.maskCommand) && (code == 51 || (code == 2 && flags.contains(.maskShift)))   // delete; Mail's Send
+    }
 
     /// "cmd+shift+n" → the key code and the modifiers; nil for a key it does not know.
     nonisolated static func keyCode(_ keys: String) -> (CGKeyCode, CGEventFlags)? {

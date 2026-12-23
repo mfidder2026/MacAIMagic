@@ -136,7 +136,7 @@ final class LiveMetrics: ObservableObject {
 
         let cpuNow = Self.cpuTicks()
         var cpu = 0.0
-        if let last = lastCPU, cpuNow.total > last.total {
+        if let last = lastCPU, cpuNow.total > last.total, cpuNow.busy >= last.busy {
             cpu = Double(cpuNow.busy - last.busy) / Double(cpuNow.total - last.total) * 100
         }
         lastCPU = cpuNow
@@ -271,6 +271,9 @@ final class LiveMetrics: ObservableObject {
         return total
     }
 
+    /// The counters are unsigned: past 2^31 (a core idle for 248 days) they look negative here, and that stopped the app.
+    nonisolated static func ticks(_ raw: integer_t) -> UInt64 { UInt64(UInt32(bitPattern: raw)) }
+
     static func cpuTicks() -> (busy: UInt64, total: UInt64) {
         var count: natural_t = 0
         var info: processor_info_array_t?
@@ -281,8 +284,8 @@ final class LiveMetrics: ObservableObject {
         var busy: UInt64 = 0, total: UInt64 = 0
         for cpu in 0..<Int(count) {
             let base = cpu * Int(CPU_STATE_MAX)
-            let user = UInt64(info[base + Int(CPU_STATE_USER)]), sys = UInt64(info[base + Int(CPU_STATE_SYSTEM)])
-            let nice = UInt64(info[base + Int(CPU_STATE_NICE)]), idle = UInt64(info[base + Int(CPU_STATE_IDLE)])
+            let user = ticks(info[base + Int(CPU_STATE_USER)]), sys = ticks(info[base + Int(CPU_STATE_SYSTEM)])
+            let nice = ticks(info[base + Int(CPU_STATE_NICE)]), idle = ticks(info[base + Int(CPU_STATE_IDLE)])
             busy += user + sys + nice
             total += user + sys + nice + idle
         }

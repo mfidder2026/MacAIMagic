@@ -85,7 +85,9 @@ struct ConnectorsView: View {
                     Button(L("Uitloggen")) { Task { await MCPOAuth.shared.logOut(u); mcp.stop(s.name) } }
                 }
                 Divider()
-                Button(L("Verwijderen"), role: .destructive) { mcp.remove(s.name) }
+                Button(L("Verwijderen"), role: .destructive) {
+                    if Confirm.ask(L("De connector '\(s.name)' verwijderen?"), L("De instellingen ervan gaan weg."), yes: L("Verwijderen")) { mcp.remove(s.name) }
+                }
             } label: { Image(systemName: "ellipsis.circle") }
             .menuStyle(.borderlessButton).fixedSize()
         }

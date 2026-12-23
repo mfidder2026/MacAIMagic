@@ -86,8 +86,10 @@ final class BenchmarkRunner: ObservableObject {
                 app.startEngine()
             }
             let started = Date()
+            await app.startBegun()
             while !app.engine.state.isRunning {
                 if case .failed = app.engine.state { break }
+                if app.engine.state == .stopped || app.engine.state == .stopping { break }     // stopped by the user: the next one
                 if Date().timeIntervalSince(started) > 1800 { break }
                 try? await Task.sleep(for: .seconds(1))
             }
@@ -189,8 +191,12 @@ final class BenchmarkRunner: ObservableObject {
             "chat_template_kwargs": ["enable_thinking": false],
         ]
         req.httpBody = try JSONSerialization.data(withJSONObject: body, options: .sortedKeys)
-        let (data, _) = try await URLSession.shared.data(for: req)
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else { throw AppState.ImproveError(L("Engine gaf \(status): \(String(decoding: data.prefix(300), as: UTF8.self))")) }
         let t = ((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["timings"] as? [String: Any]) ?? [:]
+        // (an answer without its times was kept as 0 tokens/s)
+        guard !t.isEmpty else { throw AppState.ImproveError(L("De engine gaf geen meetwaarden.")) }
         return Timings(promptTPS: t["prompt_per_second"] as? Double ?? 0, promptTokens: t["prompt_n"] as? Int ?? 0,
                        decodeTPS: t["predicted_per_second"] as? Double ?? 0, decodeTokens: t["predicted_n"] as? Int ?? 0)
     }

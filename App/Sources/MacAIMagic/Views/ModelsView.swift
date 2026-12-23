@@ -192,7 +192,7 @@ struct ModelCard: View {
                     .help(selected ? L("Dit is het zware model.") : L("Het snelle model doet in Documenten het kleine werk: notities, spelling, korter maken."))
                     // the one thing to do with a downloaded model: start it (another one stops)
                     if running {
-                        Button(role: .destructive) { engine.stop() } label: { Label(L("Stop"), systemImage: "stop.fill") }
+                        Button(role: .destructive) { if app.mayStopModel() { engine.stop() } } label: { Label(L("Stop"), systemImage: "stop.fill") }
                             .buttonStyle(.bordered)
                     } else if engine.model?.id == model.id, case .starting = engine.state {
                         ProgressView().controlSize(.small)
@@ -200,7 +200,7 @@ struct ModelCard: View {
                     } else if status.isComplete {
                         Button {
                             if Settings.shared.fastModel == model.id { Settings.shared.fastModel = "" }
-                            Task { await app.startModel(model.id) }
+                            if app.mayStopModel() { Task { await app.startModel(model.id) } }
                         } label: { Label(L("Start dit model"), systemImage: "play.fill") }
                             .buttonStyle(.borderedProminent).tint(Theme.family(model.family))
                             .help(L("Laadt dit model; een ander model dat draait, stopt eerst."))
@@ -292,7 +292,7 @@ struct PlanDetails: View {
                     GridRow { Text(L("Experts op de GPU")).foregroundStyle(.secondary); Text(plan.gpuExperts.gb) }
                     GridRow {
                         Text(L("Experts via CPU")).foregroundStyle(.secondary)
-                        Text(plan.cpuMoELayers == 0 ? "geen" : L("\(plan.cpuExperts.gb) · \(plan.cpuMoELayers) lagen"))
+                        Text(plan.cpuMoELayers == 0 ? L("geen") : L("\(plan.cpuExperts.gb) · \(plan.cpuMoELayers) lagen"))
                     }
                 }
                 if !plan.tensorSplit.isEmpty {
@@ -313,7 +313,7 @@ struct PlanDetails: View {
                 Label(w, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Theme.amber)
             }
             if app.system.wiredLimitMB < plan.suggestedWiredLimitMB - 1024 {
-                Button(L("Verhoog GPU-limiet naar \((UInt64(plan.suggestedWiredLimitMB) << 20).gb)")) { app.raiseWiredLimit(mb: plan.suggestedWiredLimitMB) }
+                Button(L("Verhoog GPU-limiet naar \((UInt64(plan.suggestedWiredLimitMB) << 20).gb)")) { Task { await app.raiseWiredLimit(mb: plan.suggestedWiredLimitMB) } }
                     .help(L("Voert 'sysctl iogpu.wired_limit_mb' uit (vraagt je wachtwoord). Geldt tot de volgende herstart."))
             }
         }
@@ -388,7 +388,7 @@ struct APICard: View {
             HStack {
                 Text(value).font(.callout.monospaced()).textSelection(.enabled)
                 Spacer()
-                Button { copy(value) } label: { Image(systemName: "doc.on.doc") }.buttonStyle(.plain)
+                Button { copy(value) } label: { Image(systemName: "doc.on.doc") }.buttonStyle(.plain).help(L("Kopieer"))
             }
             .padding(8).background(.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 8))
         }

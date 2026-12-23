@@ -102,6 +102,23 @@ enum WorkspaceFiles {
         }
     }
 
+    /// What the panel shows: the open folders' entries, and which version of the open file.
+    struct Snapshot: Equatable, Sendable {
+        struct Listing: Equatable, Sendable { var entries: [Entry]; var more: Int }
+        var folders: [URL: Listing] = [:]
+        var file: Date?
+        var size = 0
+    }
+
+    static func snapshot(folders: [URL], file: URL?) -> Snapshot {
+        var s = Snapshot()
+        for f in folders { let l = list(f); s.folders[f] = .init(entries: l.entries, more: l.more) }
+        let v = try? file?.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+        s.file = v?.contentModificationDate
+        s.size = v?.fileSize ?? 0
+        return s
+    }
+
     /// What changes when the model writes: names, sizes and dates of the open folders, and the open file's date. Compared
     /// once a second; the panel redraws only when it changed.
     static func signature(folders: [URL], file: URL?) -> Int {

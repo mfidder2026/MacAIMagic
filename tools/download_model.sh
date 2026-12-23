@@ -78,6 +78,8 @@ fetch() {
   local dir="$ROOT/$1" name=$2 size=$3 sha=$4 url=$5 stamp=${6:-}
   local f="$dir/$name"
   mkdir -p "$(dirname "$f")"      # a name may hold a folder (Splash's dflash2/)
+  # its sha256 was wrong last time: the app does not use it, and only a new download repairs it
+  if [ -f "$f.bad" ]; then echo "$name: damaged; downloading it again"; rm -f "$f" "$f.ok" "$f.bad"; fi
   if [ -f "$f.ok" ]; then
     ok="$(cat "$f.ok")"
     if [ "$ok" = "$sha" ]; then echo "$name: already verified"; return 0; fi
@@ -97,7 +99,7 @@ fetch() {
   [ "$have" -eq "$size" ] || { echo "FAILED $name: size $have != $size"; return 1; }
   echo "$name: verifying sha256"
   got=$(shasum -a 256 "$f" | cut -d' ' -f1)
-  [ "$got" = "$sha" ] || { echo "FAILED $name: checksum mismatch ($got)"; return 1; }
+  [ "$got" = "$sha" ] || { echo "$got" > "$f.bad"; echo "FAILED $name: checksum mismatch ($got)"; return 1; }
   if [ -n "$stamp" ]; then stamp_split "$f" "${stamp%,*}" "${stamp#*,}" && echo "$name: stamped as shard ${stamp%,*} of ${stamp#*,}"; fi
   echo "$sha" > "$f.ok"; echo "$name: OK"
 }

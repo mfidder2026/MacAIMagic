@@ -14,6 +14,8 @@ Maak Word-documenten zonder cloud-AI. Een **project** is een map met:
 3. Je krijgt een **concept in Markdown** met genummerde bronnen. Daar pas je alle tekst aan.
 4. Als laatste maakt de app de **.docx** in je huisstijl: voorblad, kop- en voetteksten, genummerde koppen, tabellen en inhoudsopgave.
 
+Is een concept intussen in een ander programma gewijzigd, dan bewaart de app die versie ernaast als "… (andere versie)". Stopt het model halverwege een aanpassing, of gaat het zichzelf herhalen, dan staat je oude tekst er weer.
+
 Wat er op het voorblad moet, vul je één keer per project in.
 
 > Een snel model doet het kleine werk (notities per pagina, spelling) en een zwaar model het schrijven. Kies ze onder Modellen met **Snel** en **Zwaar**. Passen ze niet samen, dan doet één model alles.

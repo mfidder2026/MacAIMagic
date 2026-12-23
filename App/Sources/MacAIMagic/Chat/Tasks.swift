@@ -102,6 +102,12 @@ final class TaskStore: ObservableObject {
         self.file = file
         if let data = try? Data(contentsOf: file), let list = try? JSONDecoder().decode([ScheduledTask].self, from: data) {
             tasks = list
+        } else if FileManager.default.fileExists(atPath: file.path) {
+            // the next save would overwrite it: what can still be rescued stays
+            var bad = file.appendingPathExtension("bad"), n = 2
+            while FileManager.default.fileExists(atPath: bad.path) { bad = file.appendingPathExtension("\(n).bad"); n += 1 }
+            try? FileManager.default.moveItem(at: file, to: bad)
+            AppLog.error("Taken", "the tasks could not be read; the file is kept as \(bad.lastPathComponent)")
         }
     }
 
@@ -124,8 +130,10 @@ final class TaskStore: ObservableObject {
     /// more than the catch-up window is skipped and moves on as well.
     func takeDue(now: Date = Date()) -> [ScheduledTask] {
         var due: [ScheduledTask] = []
+        var changed = false
         for i in tasks.indices where tasks[i].enabled {
             guard let next = tasks[i].nextRun, next <= now else { continue }
+            changed = true
             if now.timeIntervalSince(next) > Self.catchUpWindow {
                 tasks[i].lastSkipped = next
             } else {
@@ -135,7 +143,7 @@ final class TaskStore: ObservableObject {
             tasks[i].nextRun = tasks[i].schedule.next(after: now)
             if tasks[i].nextRun == nil { tasks[i].enabled = false }     // a single run is done
         }
-        if !due.isEmpty || tasks.contains(where: { $0.lastSkipped != nil }) { save() }
+        if changed { save() }
         return due.sorted { ($0.lastRun ?? now) < ($1.lastRun ?? now) }
     }
 

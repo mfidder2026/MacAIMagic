@@ -81,11 +81,17 @@ struct RootView: View {
     }
 }
 
+/// The mark at the top of the sidebar: it moves while a model writes.
+private struct SidebarMark: View {
+    @EnvironmentObject var metrics: LiveMetrics
+    var body: some View { BrandMark(size: 30, active: (metrics.current?.tokensPerSec ?? 0) > 0) }
+}
+
 struct Sidebar: View {
     @EnvironmentObject var chat: ChatClient
     @EnvironmentObject var app: AppState
     @EnvironmentObject var store: ConversationStore
-    @EnvironmentObject var metrics: LiveMetrics
+    // no LiveMetrics: twice a second the whole list was worked out again, for the mark alone (SidebarMark)
     @Binding var pane: Pane?
     /// The conversation the pointer is over: it shows its trash button.
     @State private var hovered: Conversation.ID?
@@ -101,7 +107,7 @@ struct Sidebar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                BrandMark(size: 30, active: (metrics.current?.tokensPerSec ?? 0) > 0)
+                SidebarMark()
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(L("MacAIMagic")).font(.system(.headline, design: .rounded).weight(.bold)).lineLimit(1).fixedSize()
@@ -155,8 +161,9 @@ struct Sidebar: View {
                 .help(L("Nieuw gesprek (⌘N)"))
                 // a Studio's agents are listed indented under their director, not as conversations of their own:
                 // eleven programmers in an hour made the list unreadable (RIVER, 13 Dec 2026)
+                let teams = Dictionary(grouping: store.conversations.filter { $0.studioLead != nil }, by: \.studioLead)
                 ForEach(store.conversations.filter { $0.hidden != true && $0.studioLead == nil }) { c in
-                    let team = c.studioRole != nil ? store.conversations.filter { $0.studioLead == c.id } : []
+                    let team = c.studioRole != nil ? teams[c.id] ?? [] : []
                     let working = team.filter { chat.isBusy($0.id) }.count
                     HStack(spacing: 6) {
                         if c.web != nil {
@@ -191,7 +198,7 @@ struct Sidebar: View {
                     .tag(Pane.chat(c.id))
                     .contextMenu {
                         if chat.isBusy(c.id) { Button(L("Stoppen")) { chat.stop(c.id) } }
-                        Button(L("Verwijderen"), role: .destructive) { deleting = c }.disabled(chat.isBusy(c.id))
+                        Button(L("Verwijderen"), role: .destructive) { deleting = c }.disabled(chat.isBusy(c.id) || working > 0)
                     }
                     // the director's team, under it: who it is, what it does now, busy or not
                     ForEach(team.sorted { (chat.isBusy($0.id) ? 1 : 0, $0.updated) > (chat.isBusy($1.id) ? 1 : 0, $1.updated) }) { a in
@@ -204,7 +211,8 @@ struct Sidebar: View {
         }
         // the Delete key on the conversation that is selected
         .onDeleteCommand {
-            if case .chat(let id)? = pane, let c = store.conversations.first(where: { $0.id == id }), !chat.isBusy(id) { deleting = c }
+            if case .chat(let id)? = pane, let c = store.conversations.first(where: { $0.id == id }), !chat.isBusy(id),
+               !store.team(of: id).contains(where: { chat.isBusy($0) }) { deleting = c }
         }
         .confirmationDialog(L("Dit gesprek verwijderen?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             presenting: deleting) { c in
@@ -216,7 +224,9 @@ struct Sidebar: View {
             }
             Button(L("Annuleer"), role: .cancel) { deleting = nil }
         } message: { c in
-            Text(L("'\(c.displayTitle)' verdwijnt met alle berichten. Dit kun je niet ongedaan maken."))
+            let team = store.team(of: c.id).count
+            Text(L("'\(c.displayTitle)' verdwijnt met alle berichten. Dit kun je niet ongedaan maken.")
+                 + (team > 0 ? " " + L("Ook de gesprekken van de \(team) agents van dit project gaan weg; de bestanden in de projectmap blijven.") : ""))
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .bottom) {
@@ -255,9 +265,8 @@ struct Sidebar: View {
     static func agentTask(_ a: Conversation) -> String {
         // the task is the first message or a later "Nieuwe taak;": the app's own notes in between ("Je antwoord werd te
         // lang…") are not one
-        let asks = a.messages.filter { $0.role == .user }
-        guard let text = (asks.last { $0.text.hasPrefix("Nieuwe taak;") } ?? asks.first)?.text else { return "" }
-        let line = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+        guard let text = (a.messages.last { $0.role == .user && $0.text.hasPrefix("Nieuwe taak;") } ?? a.messages.first { $0.role == .user })?.text else { return "" }
+        let line = text.prefix(2000).split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
             .first { !$0.isEmpty && !$0.hasPrefix("Nieuwe taak;") && !$0.allSatisfy { "#-*=".contains($0) } }
         return String((line ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "#* ")).prefix(80))
     }
@@ -398,7 +407,7 @@ struct ModelMenu: View {
                 Section(L("Start een model")) {
                     ForEach(ready, id: \.id) { m in
                         let active = engine.model?.id == m.id && engine.state != .stopped
-                        Button { Task { await app.startModel(m.id) } } label: {
+                        Button { if app.mayStopModel() { Task { await app.startModel(m.id) } } } label: {
                             Label(m.name + "  " + m.totalSize.gbShort, systemImage: active ? "checkmark.circle.fill" : "play.circle")
                         }
                         .disabled(active)
@@ -406,7 +415,7 @@ struct ModelMenu: View {
                 }
             }
             if engine.state != .stopped {
-                Button(role: .destructive) { engine.stop() } label: { Label(L("Stop model"), systemImage: "stop.fill") }
+                Button(role: .destructive) { if app.mayStopModel() { engine.stop() } } label: { Label(L("Stop model"), systemImage: "stop.fill") }
             }
             Divider()
             Button(L("Modellen…")) { pane = .models }

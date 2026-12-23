@@ -24,7 +24,8 @@ struct StepsCard: View {
             }
             .buttonStyle(.plain)
             if open {
-                ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
+                // a long list scrolls: thirty steps took the chat's room on a small window
+                let list = VStack(alignment: .leading, spacing: 8) { ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         switch step.status {
                         case "done": Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.mint)
@@ -37,14 +38,15 @@ struct StepsCard: View {
                             .foregroundStyle(step.isDone ? .secondary : .primary)
                             .strikethrough(step.isDone, color: .secondary)
                     }
-                }
+                } }
+                if steps.count > 8 { ScrollView { list.frame(maxWidth: .infinity, alignment: .leading) }.frame(height: 210) } else { list }
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         .background(Theme.glass, in: RoundedRectangle(cornerRadius: 12))
         .padding(.horizontal, 20).padding(.bottom, 4)
         .frame(maxWidth: 820)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(L("Stappen: \(done) van \(steps.count) klaar"))
     }
 }

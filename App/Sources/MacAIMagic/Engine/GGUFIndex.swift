@@ -111,7 +111,26 @@ struct GGUFIndex {
         return index
     }
 
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var known: [String: GGUFIndex] = [:]
+
+    /// A header that was read is kept while its file is the same: every visit to Modellen read it all again.
     private static func readShard(_ url: URL, fileSize given: UInt64) throws -> GGUFIndex {
+        let a = try? FileManager.default.attributesOfItem(atPath: url.path)
+        let key = "\(url.path) \(given) \(a?[.size] as? UInt64 ?? 0) \((a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)"
+        lock.lock()
+        let hit = known[key]
+        lock.unlock()
+        if let hit { return hit }
+        let read = try readHeader(url, fileSize: given)
+        lock.lock()
+        if known.count > 200 { known = [:] }
+        known[key] = read
+        lock.unlock()
+        return read
+    }
+
+    private static func readHeader(_ url: URL, fileSize given: UInt64) throws -> GGUFIndex {
         // a size from an older catalog can be smaller than the file on disk: the last tensor's size would then wrap
         let onDisk = ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? UInt64) ?? 0
         let declared = max(given, onDisk)

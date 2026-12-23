@@ -4,11 +4,13 @@ icon: bubble.left.and.bubble.right
 keywords: conversation question think thinking temperature system prompt context summary go on image paste copy stop screenshot watch along memory remember search error repeated stuck
 ---
 ## Asking a question
-Type your question at the bottom and press **↩** or **⌘↩**. **⌥↩** starts a new line. The answer appears while the model writes; **Stop** ends it.
+Type your question at the bottom and press **↩** or **⌘↩**. **⌥↩** starts a new line. The answer appears while the model writes; **Stop** (⌘.) ends it.
+
+When you scroll up to read something back, the view stays there while the model goes on writing. **To the end** brings you back. A question you did not send yet stays with its conversation, images included, while the app is open.
 
 ## Managing conversations
 - **New conversation**: **New conversation** at the top of the conversations in the sidebar, the pencil at the top right, or ⌘N. There is no maximum; the list scrolls.
-- **Delete**: move over a conversation and click the trash can, or select it and press Delete (also with a right-click). The app asks first. Stop a conversation that is busy first.
+- **Delete**: move over a conversation and click the trash can, or select it and press Delete (also with a right-click). The app asks first. Stop a conversation that is busy first. Deleting a Studio project also deletes the conversations of its agents; the files stay.
 - **Search**: type in **Search all conversations** at the top of the sidebar (⇧⌘F). The app searches titles, questions and answers, also for a half-typed last word; accents and capitals do not matter. A click opens the conversation at that message. Tool output and thoughts are left out. The index is only on this Mac, and a deleted conversation leaves it at once.
 
 ## Memory

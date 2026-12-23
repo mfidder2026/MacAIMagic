@@ -9,7 +9,9 @@ enum Zip {
     }
 
     /// A template comes from elsewhere: a small file must not unpack into all memory.
-    private static let maxTotalSize = 4 << 30
+    private static let maxTotalSize = 1 << 30
+    /// The text parts are read into a tree that is many times as large.
+    private static let maxTextSize = 128 << 20
 
     static func read(_ input: Data) throws -> [(name: String, data: Data)] {
         let data = Data(input)
@@ -39,7 +41,8 @@ enum Zip {
             let start = local + 30 + u16(local + 26) + u16(local + 28)
             guard start + packed <= data.count else { throw Failure(L("Dit is geen geldig Word-bestand.")) }
             total += size
-            guard total <= maxTotalSize else { throw Failure(L("Dit Word-bestand is te groot om uit te pakken.")) }
+            let isText = [".xml", ".rels"].contains { name.lowercased().hasSuffix($0) }
+            guard total <= maxTotalSize, !isText || size <= maxTextSize else { throw Failure(L("Dit Word-bestand is te groot om uit te pakken.")) }
             let raw = data[start..<(start + packed)]
             let content: Data
             switch method {

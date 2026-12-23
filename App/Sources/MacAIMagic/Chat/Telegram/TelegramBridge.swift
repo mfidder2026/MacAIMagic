@@ -235,13 +235,20 @@ final class TelegramBridge {
         guard let target else { return }
         let name = c?.displayTitle ?? ""
         var lines = [isTask ? L("Taak '\(name)' vraagt toestemming:") : L("Toestemming nodig:"), a.title]
-        if !a.detail.isEmpty { lines.append(String(a.detail.prefix(1500))) }
+        if !a.detail.isEmpty { lines.append(a.detail) }
         lines += a.warnings.map { "⚠️ " + $0 }
-        for step in a.steps.prefix(10) { lines.append("• " + step.title + (step.admin ? " (" + L("beheerder") + ")" : "")) }
-        let text = lines.joined(separator: "\n")
-        Task {
-            if a.admin {
-                _ = try? await bot.send(target, text + "\n\n" + L("Dit vraagt beheerdersrechten; keur het goed op de Mac."))
+        for step in a.steps { lines.append("• " + step.title + (step.admin ? " (" + L("beheerder") + ")" : "")) }
+        // The yes is for all of it, so all of it is shown: in more messages when it is long, the buttons under the last.
+        // (Only the first 1500 characters were, without a word: the rest of a command ran unseen.)
+        var parts = TelegramFormat.pieces(lines.joined(separator: "\n"), limit: TelegramFormat.limit - 200)
+        let tooLong = parts.count > Self.mostParts
+        if tooLong { parts = Array(parts.prefix(1)) }
+        let text = parts.removeLast()
+        Task { [parts] in
+            for part in parts { guard (try? await bot.send(target, part)) != nil else { return } }
+            if a.admin || tooLong {
+                _ = try? await bot.send(target, text + "\n\n" + (tooLong ? L("Dit is te lang om hier te tonen; bekijk het en keur het goed op de Mac.")
+                                                        : L("Dit vraagt beheerdersrechten; keur het goed op de Mac.")))
                 Notifier.shared.post(title: L("Goedkeuring nodig: \(name)"), body: a.title, conversation: a.conversation)
                 return
             }
@@ -265,6 +272,9 @@ final class TelegramBridge {
             }
         }
     }
+
+    /// The longest question is this many messages; a longer one is answered on the Mac.
+    private static let mostParts = 6
 
     func pressed(_ q: TelegramBot.CallbackQuery, by account: TelegramAccount) async {
         guard let bot = service.bot else { return }

@@ -70,12 +70,58 @@ final class SaveOnTheWayTests: XCTestCase {
         defer { ConversationStore.saveEvery = saved }
         let file = dir.appendingPathComponent("gesprekken.json")
         let store = ConversationStore(file: file)
-        store.saveOnTheWay()
+        store.saveOnTheWay(); store.waitForDisk()
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), "the first time it saves")
         try FileManager.default.removeItem(at: file)
-        store.saveOnTheWay()
+        store.saveOnTheWay(); store.waitForDisk()
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path), "not again within the interval")
-        store.save()
+        store.saveNow()
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), "a save at the end of an answer always writes")
+    }
+
+    func testAFullDiskIsTold() async throws {
+        let folder = dir.appendingPathComponent("weg")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let store = ConversationStore(file: folder.appendingPathComponent("gesprekken.json"))
+        try FileManager.default.removeItem(at: folder)      // stands for a disk that takes nothing
+        store.saveNow()
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertNotNil(store.saveProblem)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        store.saveNow()
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertNil(store.saveProblem)
+    }
+
+    /// The newest state wins, however fast the saves follow each other, and the main thread does not wait for the disk.
+    func testManySavesKeepTheLast() throws {
+        let store = ConversationStore(file: dir.appendingPathComponent("veel.json"))
+        var c = Conversation()
+        c.messages = (0..<3000).map { ChatMessage(role: .user, text: String(repeating: "woord \($0) ", count: 300)) }
+        store.conversations = [c]
+        store.saveNow()
+        let start = Date()
+        for n in 1...20 { store.conversations[0].title = "stand \(n)"; store.save() }
+        let main = Date().timeIntervalSince(start)
+        store.waitForDisk()
+        let whole = Date().timeIntervalSince(start)
+        XCTAssertEqual(ConversationStore(file: store.file).conversations.first?.title, "stand 20")
+        let size = (try FileManager.default.attributesOfItem(atPath: store.file.path)[.size] as? Int) ?? 0
+        print("SAVE \(size / 1_000_000) MB: main \(main), on disk \(whole)")
+        XCTAssertLessThan(main, whole)
+    }
+
+    func testAFileThatCannotBeReadIsKept() throws {
+        let file = dir.appendingPathComponent("stuk.json")
+        for n in 1...2 {
+            try "stuk \(n)".write(to: file, atomically: true, encoding: .utf8)
+            XCTAssertNotNil(ConversationStore(file: file).loadProblem)
+        }
+        XCTAssertEqual(try String(contentsOf: file.appendingPathExtension("bad"), encoding: .utf8), "stuk 1")
+        XCTAssertEqual(try String(contentsOf: file.appendingPathExtension("2.bad"), encoding: .utf8), "stuk 2")
+        let tasks = dir.appendingPathComponent("taken.json")
+        try "stuk".write(to: tasks, atomically: true, encoding: .utf8)
+        _ = TaskStore(file: tasks)
+        XCTAssertEqual(try String(contentsOf: tasks.appendingPathExtension("bad"), encoding: .utf8), "stuk")
     }
 }

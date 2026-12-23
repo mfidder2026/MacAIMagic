@@ -69,8 +69,8 @@ final class StyleSheet {
     /// The heading level (from 1) of a paragraph style, or nil.
     func headingLevel(_ id: String?) -> Int? {
         for s in chain(id) {
-            if let n = Self.number(Self.headingName, s.name) ?? Self.number(Self.headingName, s.id) { return n }
-            if let o = s.outlineLevel, o < 9 { return o + 1 }
+            if let n = Self.number(Self.headingName, s.name) ?? Self.number(Self.headingName, s.id) { return max(1, min(n, 9)) }
+            if let o = s.outlineLevel, (0..<9).contains(o) { return o + 1 }
             if ["title", "subtitle"].contains(s.name.lowercased()) { return nil }
         }
         return nil
@@ -147,7 +147,7 @@ final class NumberingReader {
             numPr = styles.chain(ppr?.find("w:pStyle")?.val).first(where: \.hasNumbering)?.element.find("w:pPr")?.find("w:numPr")
         }
         guard let numPr, let id = numPr.find("w:numId")?.val, id != "0" else { return nil }
-        let level = Int(numPr.find("w:ilvl")?.val ?? "0") ?? 0
+        let level = max(0, min(Int(numPr.find("w:ilvl")?.val ?? "0") ?? 0, 8))
         let format = formats["\(id)/\(level)"] ?? "bullet"
         return (level, format != "bullet" && format != "none")
     }
@@ -235,7 +235,7 @@ final class DocModel {
             return b
         }
         var level = styles.headingLevel(id)
-        if level == nil, let o = ppr?.find("w:outlineLvl")?.val.flatMap(Int.init), o < 9 { level = o + 1 }
+        if level == nil, let o = ppr?.find("w:outlineLvl")?.val.flatMap(Int.init), (0..<9).contains(o) { level = o + 1 }
         if let level, !b.isBlank {
             b.kind = .heading
             b.level = level

@@ -154,7 +154,9 @@ enum MemoryPlanner {
         let gpuLimit = gpuLimitOverride ?? system.effectiveGPULimit
         // what the model may use of it: other programs keep their part
         let gpuRoom = gpuLimit - othersOnGPU(gpuLimit)
-        let suggestedMB = Int((system.physicalMemory - osHeadroom) >> 20)
+        // beside a model that streams from the SSD less than macOS's own part can be left: then nothing, not a crash
+        let usable = physical > osHeadroom ? physical - osHeadroom : 0
+        let suggestedMB = Int(usable >> 20)
 
         // cluster: each helper takes as many whole layers as its GPU holds, this Mac keeps at least one
         let densePerLayer = index.denseBytes / UInt64(max(layers, 1))
@@ -197,7 +199,7 @@ enum MemoryPlanner {
                 onGPU -= perLayer[il] ?? 0
                 hostLayers.append(il)
             }
-            if helpers.isEmpty && gpuLimit + 4_000_000_000 < physical - osHeadroom && !hostLayers.isEmpty {
+            if helpers.isEmpty && gpuLimit + 4_000_000_000 < usable && !hostLayers.isEmpty {
                 warnings.append(L("De GPU mag nu \(gpuLimit.gb) vastzetten. Verhoog de limiet naar \((UInt64(suggestedMB) << 20).gb) met de knop hieronder, dan staan alle experts op de GPU."))
             }
         } else {
@@ -214,8 +216,9 @@ enum MemoryPlanner {
             hostLayers = local
             onGPU = 0
             warnings.append(L("Dit model is groter dan het geheugen. De experts die het gesprek het meest gebruikt (\(cache.gb)) blijven op de GPU; de rest (\((experts - min(experts, cache)).gb)) komt van de SSD als een woord ze nodig heeft."))
-            if helpers.isEmpty && gpuLimit + 4_000_000_000 < physical - osHeadroom {
-                let room = physical - streamingHeadroom(physical) - stagingReserve(physical)
+            if helpers.isEmpty && gpuLimit + 4_000_000_000 < usable {
+                let kept = streamingHeadroom(physical) + stagingReserve(physical)
+                let room = physical > kept ? physical - kept : 0
                 warnings.append(L("Verhoog de GPU-limiet naar \((UInt64(suggestedMB) << 20).gb) met de knop hieronder: dan krijgt de expert-cache \((min(room, UInt64(suggestedMB) << 20) - min(room, gpuLimit)).gb) meer."))
             }
         }

@@ -89,7 +89,9 @@ struct TasksView: View {
                     Button(L("Laatste uitvoering openen")) { store.selection = last; open(.chat(last)) }
                 }
                 Divider()
-                Button(L("Verwijderen"), role: .destructive) { tasks.remove(t.id) }
+                Button(L("Verwijderen"), role: .destructive) {
+                    if Confirm.ask(L("De taak '\(t.title)' verwijderen?"), L("De opdracht en het schema gaan weg. De gesprekken van eerdere uitvoeringen blijven."), yes: L("Verwijderen")) { tasks.remove(t.id) }
+                }
             } label: { Image(systemName: "ellipsis.circle") }
             .menuStyle(.borderlessButton).fixedSize()
         }

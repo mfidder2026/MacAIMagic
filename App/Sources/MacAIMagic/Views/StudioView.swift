@@ -119,7 +119,7 @@ private struct NewStudioProject: View {
     var done: () -> Void
     @EnvironmentObject var app: AppState
     @State private var folder: URL?
-    @State private var brief = ""
+    @State private var brief = Unsent.studio
     @State private var starting = false
 
     private let examples = [
@@ -145,6 +145,7 @@ private struct NewStudioProject: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(L("Wat maakt het team?")).font(.callout.weight(.medium))
                     TextEditor(text: $brief)
+                        .onChange(of: brief) { _, new in Unsent.studio = new }
                         .font(.body)
                         .frame(minHeight: 90)
                         .scrollContentBackground(.hidden)
@@ -181,7 +182,7 @@ private struct NewStudioProject: View {
                 }
                 HStack {
                     if !app.canStart {
-                        Text(L("Download eerst een model onder Modellen.")).font(.caption).foregroundStyle(.secondary)
+                        Text(app.images.busy ? L("Er wordt een afbeelding gemaakt; daarna kan het model weer starten.") : L("Download eerst een model onder Modellen.")).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button { start() } label: {
@@ -519,7 +520,7 @@ private struct StudioTeamSheet: View {
                 Section {
                     // the team model is the app's chat model: choosing it here is the same as under Modellen
                     Picker(L("Teammodel"), selection: Binding(get: { app.selectedModelID },
-                                                             set: { id in Task { await app.select(id) } })) {
+                                                             set: { id in if app.mayStopModel() { Task { await app.select(id) } } })) {
                         // the chat's model when it is not downloaded yet: say so instead of an empty choice
                         if !app.models.status(app.selectedModelID).isComplete {
                             Text(L("Kies een model")).tag(app.selectedModelID)

@@ -201,11 +201,12 @@ struct GaugeRing: View {
 struct Shimmer: ViewModifier {
     var active: Bool
     @State private var phase: CGFloat = -1
+    @Environment(\.accessibilityReduceMotion) private var still
 
     func body(content: Content) -> some View {
         content
             .overlay {
-                if active {
+                if active && !still {
                     GeometryReader { geo in
                         LinearGradient(colors: [.clear, .white.opacity(0.55), .clear], startPoint: .leading, endPoint: .trailing)
                             .frame(width: geo.size.width * 0.5)

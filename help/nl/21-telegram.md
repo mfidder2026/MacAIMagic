@@ -9,7 +9,7 @@ Via Telegram praat je met het model op deze Mac, ook als je er niet bent. Dat ka
 1. Open Telegram, zoek **@BotFather** en stuur **/newbot**. Kies een naam en een gebruikersnaam die op `bot` eindigt.
 2. BotFather geeft je een **token**. Plak die in MacAIMagic bij **Instellingen → Telegram → Bot** en klik op **Bewaar**. De token komt in je sleutelhanger, niet in een bestand.
 3. Zet **Telegram** aan. Bij Status staat dan "Verbonden als @jouwbot".
-4. Klik op **Koppel een account**. Je krijgt een code van 6 cijfers. Stuur die code naar je bot. Dat moet binnen 10 minuten, in een privégesprek. De bot antwoordt met "Gekoppeld".
+4. Klik op **Koppel een account**. Je krijgt een code van 6 cijfers. Stuur die code naar je bot. Dat moet binnen 10 minuten, in een privégesprek. De bot antwoordt met "Gekoppeld". Na tien foute codes vervalt de code; maak dan een nieuwe.
 
 Alleen gekoppelde accounts krijgen antwoord. Op berichten van anderen reageert de bot niet: zo weten zij niet eens dat hij er is. Bij **Wie mag praten** ontkoppel je een account weer.
 
@@ -27,6 +27,7 @@ Alleen gekoppelde accounts krijgen antwoord. Op berichten van anderen reageert d
 ## Goedkeuren
 Wil het model iets wijzigen, zoals een bestand schrijven, een commando uitvoeren of een connector met schrijfrechten gebruiken? Dan krijg je in Telegram een kaart met **Toestaan**, **Weigeren** en **Altijd in dit gesprek**. Dat gebeurt volgens dezelfde rechten als in de chat op de Mac.
 - Alleen het account van dat gesprek kan op de knoppen drukken.
+- Een lange opdracht komt helemaal mee, zo nodig in meer berichten. Is hij daar te lang voor, dan staan er geen knoppen en keur je hem op de Mac goed.
 - Antwoord je binnen een dag niet, dan telt dat als nee.
 - **Beheerdersrechten** keur je nooit via Telegram goed. De bot zegt dan dat je het op de Mac moet doen, en je krijgt daar een melding.
 

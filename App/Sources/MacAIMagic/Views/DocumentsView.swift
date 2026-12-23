@@ -191,7 +191,7 @@ private struct ProjectPage: View {
                                 Text(url.lastPathComponent).lineLimit(1).truncationMode(.middle)
                                 Spacer()
                                 Button { studio.removeAttachment(url) } label: { Image(systemName: "xmark.circle.fill") }
-                                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                                    .help(L("Verwijderen")).buttonStyle(.plain).foregroundStyle(.secondary)
                             }
                         }
                         Button(action: chooseAttachment) { Label(L("Voeg bijlagen toe…"), systemImage: "plus") }
@@ -238,7 +238,7 @@ private struct ProjectPage: View {
                     Text(field.key).frame(width: 170, alignment: .trailing).lineLimit(1).truncationMode(.middle)
                     TextField("", text: $field.value).textFieldStyle(.roundedBorder)
                     Button { studio.project.fields.removeAll { $0.id == field.id } } label: { Image(systemName: "xmark.circle") }
-                        .buttonStyle(.plain).foregroundStyle(.secondary)
+                        .help(L("Verwijderen")).buttonStyle(.plain).foregroundStyle(.secondary)
                 }
             }
             HStack(spacing: 10) {
@@ -271,7 +271,7 @@ private struct ProjectPage: View {
 
 private struct NewDocumentPage: View {
     @EnvironmentObject var studio: DocumentStudio
-    @State private var request = ""
+    @State private var request = Unsent.document
     @State private var useWeb = true
 
     var body: some View {
@@ -310,6 +310,7 @@ private struct NewDocumentPage: View {
             .padding(28)
             .frame(maxWidth: 820, alignment: .leading)
         }
+        .onChange(of: request) { _, new in Unsent.document = new }
     }
 
     private var isEmpty: Bool { request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }

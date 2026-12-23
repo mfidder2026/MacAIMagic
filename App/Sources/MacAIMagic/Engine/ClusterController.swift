@@ -247,12 +247,19 @@ final class ClusterController: NSObject, ObservableObject {
     fileprivate func found(_ service: NetService) {
         guard let txt = service.txtRecordData() else { return }
         let dict = NetService.dictionary(fromTXTRecord: txt).mapValues { String(decoding: $0, as: UTF8.self) }
-        guard let host = dict["ip"], !host.isEmpty else { return }
-        let h = Helper(name: service.name, chip: dict["chip"] ?? "?", memoryGB: Double(dict["mem"] ?? "") ?? 0,
-                       gpuGB: Double(dict["gpu"] ?? "") ?? 0, host: host, port: service.port > 0 ? service.port : Self.defaultPort)
+        // any device on the network can say this: an address, and memory that exists ("inf" stopped the app)
+        var v4 = in_addr()
+        guard let host = dict["ip"], inet_pton(AF_INET, host, &v4) == 1 else { return }
+        let h = Helper(name: service.name, chip: dict["chip"] ?? "?", memoryGB: Self.gigabytes(dict["mem"]),
+                       gpuGB: Self.gigabytes(dict["gpu"]), host: host, port: service.port > 0 ? service.port : Self.defaultPort)
         helpers.removeAll { $0.id == h.id }
         helpers.append(h)
         helpers.sort { $0.name < $1.name }
+    }
+
+    nonisolated static func gigabytes(_ text: String?) -> Double {
+        guard let g = Double(text ?? ""), g.isFinite, g > 0, g < 100_000 else { return 0 }
+        return g
     }
 
     fileprivate func lost(_ service: NetService) {
@@ -280,10 +287,17 @@ final class ClusterController: NSObject, ObservableObject {
         return result.sorted { ($0.0.hasPrefix("bridge") ? 0 : 1, $0.0) < ($1.0.hasPrefix("bridge") ? 0 : 1, $1.0) }
     }
 
+    /// macOS names the Thunderbolt bridge bridge0 (another one bridge1…); from bridge100 on it is Internet Sharing or a
+    /// virtual machine, and the helper has no password.
+    nonisolated static func isThunderbolt(_ interface: String) -> Bool {
+        guard interface.hasPrefix("bridge"), let n = Int(interface.dropFirst(6)) else { return false }
+        return n < 100
+    }
+
     /// The address the helper listens on: the Thunderbolt bridge unless the user allows the local network.
     static func bindAddress() -> String? {
         let all = addresses()
-        if let tb = all.first(where: { $0.interface.hasPrefix("bridge") }) { return tb.ip }
+        if let tb = all.first(where: { isThunderbolt($0.interface) }) { return tb.ip }
         return Settings.shared.clusterAllowLAN ? all.first?.ip : nil
     }
 
@@ -305,7 +319,9 @@ final class ClusterController: NSObject, ObservableObject {
         p.standardOutput = pipe
         p.standardError = pipe
         pipe.fileHandleForReading.readabilityHandler = { [weak self] h in
-            let lines = String(decoding: h.availableData, as: UTF8.self).split(separator: "\n").map(String.init)
+            let d = h.availableData
+            if d.isEmpty { h.readabilityHandler = nil; return }
+            let lines = String(decoding: d, as: UTF8.self).split(separator: "\n").map(String.init)
                 .filter { !$0.contains("ggml_metal_library") }
             guard !lines.isEmpty else { return }
             Task { @MainActor in

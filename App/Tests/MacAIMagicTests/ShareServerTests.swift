@@ -81,6 +81,59 @@ final class ShareServerTests: XCTestCase {
         XCTAssertEqual(String(decoding: data, as: UTF8.self), "data: {\"a\":1}\n\ndata: {\"a\":2}\n\ndata: [DONE]\n\n")
     }
 
+    /// `Content-Length: -1` stopped the whole app, before any code was asked for.
+    func testANegativeLengthIsNoRequest() async throws {
+        let front = try Listener { conn, _ in await HTTPResponse.json(conn, status: 200, ["ok": true]) }
+        for length in ["-1", "9999999999999999999999", "abc", "\(HTTPRequest.maxBody + 1)"] {
+            let answer = await Self.raw(front.port, "POST /x HTTP/1.1\r\nContent-Length: \(length)\r\n\r\nhoi")
+            XCTAssertEqual(answer, "", length)
+        }
+        let fine = await Self.raw(front.port, "POST /x HTTP/1.1\r\nContent-Length: 3\r\n\r\nhoi")
+        XCTAssertTrue(fine.hasPrefix("HTTP/1.1 200"), fine)
+    }
+
+    /// Who opens a connection and says nothing, or half, is let go; who may not come in is refused on the head alone.
+    func testASlowOrUnknownVisitorTakesNoRoom() async throws {
+        let front = try Listener(patience: 1, large: { $0.accessCode == "GOED" }) { conn, r in
+            await HTTPResponse.json(conn, status: 200, ["body": r.body.count])
+        }
+        for part in ["", "GET / HT", "POST /x HTTP/1.1\r\nContent-Length: 10\r\n\r\nabc"] {
+            let start = Date()
+            let answer = await Self.raw(front.port, part)
+            XCTAssertEqual(answer, "")
+            XCTAssertLessThan(Date().timeIntervalSince(start), 4)
+        }
+        let start = Date()
+        let stranger = await Self.raw(front.port, "POST /x HTTP/1.1\r\nContent-Length: 60000000\r\n\r\nabc")
+        XCTAssertTrue(stranger.contains("\"body\":0"), stranger)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 0.9, "answered without waiting for the 60 MB")
+    }
+
+    private static func raw(_ port: UInt16, _ text: String) async -> String {
+        await Task.detached {
+            let s = socket(AF_INET, SOCK_STREAM, 0)
+            defer { close(s) }
+            var a = sockaddr_in()
+            a.sin_family = sa_family_t(AF_INET); a.sin_port = port.bigEndian; a.sin_addr.s_addr = inet_addr("127.0.0.1")
+            guard withUnsafePointer(to: &a, { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(s, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }) == 0 else { return "no connection" }
+            _ = text.withCString { send(s, $0, strlen($0), 0) }
+            var out = Data(), buffer = [UInt8](repeating: 0, count: 4096)
+            while case let n = recv(s, &buffer, buffer.count, 0), n > 0 { out.append(contentsOf: buffer[..<n]) }
+            return String(decoding: out, as: UTF8.self)
+        }.value
+    }
+
+    /// The page's own script runs, and nothing a text brings in.
+    func testThePageAllowsOnlyItsOwnScript() throws {
+        let page = try Data(contentsOf: XCTUnwrap(Paths.webPage))
+        let policy = ShareServer.pagePolicy(page)
+        XCTAssertTrue(policy.contains("script-src 'sha256-"), policy)
+        XCTAssertFalse(policy.contains("script-src 'unsafe"))
+        XCTAssertEqual(String(decoding: page, as: UTF8.self).components(separatedBy: "<script").count, 2, "one script: the policy knows one hash")
+        XCTAssertNil(String(decoding: page, as: UTF8.self).range(of: #"<[^>]+\son(click|load|error|input)="#, options: .regularExpression))
+        XCTAssertTrue(ShareServer.pagePolicy(Data("x".utf8)).contains("script-src 'none'"))
+    }
+
     func testABodyLongerThanOnePacketIsReadWhole() async throws {
         let got = Box()
         let front = try Listener { conn, request in
@@ -103,13 +156,13 @@ private final class Listener: @unchecked Sendable {
     let listener: NWListener
     var port: UInt16 { listener.port?.rawValue ?? 0 }
 
-    init(_ handle: @escaping @Sendable (NWConnection, HTTPRequest) async -> Void) throws {
+    init(patience: TimeInterval = 20, large: (@Sendable (HTTPRequest) async -> Bool)? = nil, _ handle: @escaping @Sendable (NWConnection, HTTPRequest) async -> Void) throws {
         let params = NWParameters.tcp
         params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
         listener = try NWListener(using: params)
         listener.newConnectionHandler = { conn in
             conn.start(queue: .global())
-            Task { if let r = await HTTPRequest.read(from: conn) { await handle(conn, r) } else { conn.cancel() } }
+            Task { if let r = await HTTPRequest.read(from: conn, patience: patience, large: large) { await handle(conn, r) } else { conn.cancel() } }
         }
         let ready = DispatchSemaphore(value: 0)
         listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }

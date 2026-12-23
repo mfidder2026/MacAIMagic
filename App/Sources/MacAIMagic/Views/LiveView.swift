@@ -228,7 +228,7 @@ struct EngineButton: View {
     var body: some View {
         switch engine.state {
         case .running, .starting:
-            Button(role: .destructive) { engine.stop() } label: { Label(L("Stop model"), systemImage: "stop.fill") }
+            Button(role: .destructive) { if app.mayStopModel() { engine.stop() } } label: { Label(L("Stop model"), systemImage: "stop.fill") }
                 .buttonStyle(.bordered)
         case .stopping:
             Label(L("Model ontladen…"), systemImage: "hourglass").foregroundStyle(.secondary)

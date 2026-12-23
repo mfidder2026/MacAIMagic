@@ -7,7 +7,9 @@ struct ImagesView: View {
     @EnvironmentObject var images: ImageMaker
     @EnvironmentObject var models: ModelStore
     @ObservedObject private var settings = Settings.shared
-    @State private var prompt = ""
+    @State private var prompt = Unsent.image
+    /// The images in the folder, read when something changed and not at every letter of the description.
+    @State private var list: [ImageResult] = []
     @State private var shown: ImageResult?
 
     private var model: ModelInfo? { app.imageModel }
@@ -31,13 +33,17 @@ struct ImagesView: View {
                 if !status.isComplete { modelCard }
                 makeCard
                 if let image = shown ?? images.last { resultCard(image) }
-                let list = images.history()
                 if !list.isEmpty { galleryCard(list) }
                 if status.isComplete { modelCard }
             }
             .padding(28)
         }
-        .onChange(of: images.last) { _, new in if let new { shown = new } }
+        .onChange(of: images.last) { _, new in
+            if let new { shown = new }
+            list = images.history()
+        }
+        .onChange(of: prompt) { _, new in Unsent.image = new }
+        .onAppear { list = images.history() }
     }
 
     private var modelCard: some View {
@@ -141,7 +147,7 @@ struct ImagesView: View {
 
     private func resultCard(_ image: ImageResult) -> some View {
         GlassCard(title: L("Afbeelding"), icon: "photo.fill", glow: Theme.violet) {
-            if let picture = NSImage(contentsOfFile: image.path) {
+            if let picture = Thumbnail.of(file: URL(fileURLWithPath: image.path), side: 1600) {
                 Image(nsImage: picture).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 620, alignment: .leading)
             }
             if !image.prompt.isEmpty { Text(image.prompt).textSelection(.enabled) }
@@ -174,7 +180,7 @@ struct ImagesView: View {
                     if let picture = NSImage(contentsOfFile: image.path) { NSPasteboard.general.writeObjects([picture]) }
                 }
                 Button(L("Toon in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: image.path)]) }
-                Button(L("Verwijderen")) { images.remove(image); shown = nil }
+                Button(L("Verwijderen")) { images.remove(image); shown = nil; list = images.history() }
             }
         }
     }
@@ -184,10 +190,7 @@ struct ImagesView: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: 8)], spacing: 8) {
                 ForEach(list) { item in
                     Button { shown = item } label: {
-                        Group {
-                            if let picture = NSImage(contentsOfFile: item.path) { Image(nsImage: picture).resizable().scaledToFill() }
-                            else { Color.white.opacity(0.05) }
-                        }
+                        FileThumbnail(path: item.path, side: 400)
                         .frame(width: 132, height: 132).clipShape(RoundedRectangle(cornerRadius: 8))
                     }
                     .buttonStyle(.plain)

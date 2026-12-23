@@ -105,7 +105,7 @@ private struct MainSide: View {
                     Badge(text: h.viaThunderbolt ? L("Thunderbolt") : L("Netwerk"), icon: h.viaThunderbolt ? "bolt.horizontal.fill" : "wifi",
                           color: h.viaThunderbolt ? Theme.mint : Theme.amber)
                     if h.manual {
-                        Button { cluster.remove(h) } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).foregroundStyle(.secondary)
+                        Button { cluster.remove(h) } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).foregroundStyle(.secondary).help(L("Verwijderen"))
                     }
                 }
             }
@@ -125,8 +125,8 @@ private struct MainSide: View {
             }
             if let plan = app.plan {
                 Text(plan.fitsInMemory
-                     ? L("\(app.selectedModel?.name ?? "Het model") past zo helemaal in het geheugen van het cluster.")
-                     : L("\(app.selectedModel?.name ?? "Het model") past nog niet helemaal: de meest gebruikte experts (\(plan.expertCache.gbShort)) staan in de GPU-cache van deze Mac, de rest (\(plan.streamedExperts.gbShort)) komt van de SSD."))
+                     ? L("\(app.selectedModel?.name ?? L("Het model")) past zo helemaal in het geheugen van het cluster.")
+                     : L("\(app.selectedModel?.name ?? L("Het model")) past nog niet helemaal: de meest gebruikte experts (\(plan.expertCache.gbShort)) staan in de GPU-cache van deze Mac, de rest (\(plan.streamedExperts.gbShort)) komt van de SSD."))
                     .font(.callout).foregroundStyle(plan.fitsInMemory ? Theme.mint : Theme.amber)
                 if !plan.tensorSplit.isEmpty {
                     Text(L("Lagen: ") + zip(cluster.active.map(\.name), plan.tensorSplit).map { "\($0) \($1)" }.joined(separator: " · ") + L(" · deze Mac \(max(plan.tensorSplit.last ?? 1, 1) - 1)"))
@@ -171,9 +171,10 @@ private struct HelperSide: View {
                     Text(L("De GPU van deze Mac mag nu \(app.system.effectiveGPULimit.gb) gebruiken.")).font(.callout)
                     Spacer()
                     Button(L("Verhoog naar \((UInt64(suggested) << 20).gb)")) {
-                        app.raiseWiredLimit(mb: suggested)
-                        // the helper announces its GPU memory when it starts
-                        if cluster.helperRunning { cluster.restartHelper() }
+                        Task {
+                            // the helper announces its GPU memory when it starts; after Cancel it goes on as it was
+                            if await app.raiseWiredLimit(mb: suggested), cluster.helperRunning { cluster.restartHelper() }
+                        }
                     }
                     .help(L("Voert 'sysctl iogpu.wired_limit_mb' uit (vraagt je wachtwoord). Geldt tot de volgende herstart."))
                 }

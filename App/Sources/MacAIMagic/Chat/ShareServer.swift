@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import CryptoKit
 
 /// Shares the model on the local network (Instellingen → Delen): a chat page for colleagues at http://<mac>:8090 and an
 /// OpenAI-compatible /v1 for VS Code and other programs. The engine itself keeps listening on this Mac only; requests
@@ -27,6 +28,8 @@ final class ShareServer: ObservableObject {
     private var listener: NWListener?
     private var port: UInt16 = 0
     private var failures: [String: [Date]] = [:]
+    /// Connections whose request is not in yet, per address.
+    private var reading: [String: Int] = [:]
 
     init(app: AppState) {
         self.app = app
@@ -125,9 +128,14 @@ final class ShareServer: ObservableObject {
     private func accept(_ conn: NWConnection) {
         let client: String
         if case .hostPort(let h, _) = conn.endpoint { client = "\(h)".components(separatedBy: "%").first ?? "\(h)" } else { client = "?" }
+        // someone who opens connections and says nothing must not fill the memory the model needs
+        guard reading.values.reduce(0, +) < Self.mostReading, reading[client, default: 0] < Self.mostReadingEach else { conn.cancel(); return }
+        reading[client, default: 0] += 1
         conn.start(queue: .global())
         Task.detached { [weak self] in
-            guard let request = await HTTPRequest.read(from: conn) else { conn.cancel(); return }
+            let request = await HTTPRequest.read(from: conn) { head in await self?.mayBeLarge(head, client: client) ?? false }
+            await self?.read(client)
+            guard let request else { conn.cancel(); return }
             // the Mac's own address the request came in on: its Tailscale address, or this Mac itself
             var local: String?
             if case .hostPort(let h, _)? = conn.currentPath?.localEndpoint { local = "\(h)".components(separatedBy: "%").first }
@@ -135,12 +143,39 @@ final class ShareServer: ObservableObject {
         }
     }
 
+    private static let mostReading = 200, mostReadingEach = 40
+
+    private func read(_ client: String) {
+        let left = reading[client, default: 1] - 1
+        reading[client] = left > 0 ? left : nil
+    }
+
+    /// Only who may come in sends more than a little: a stranger's 64 MB are not taken in first.
+    private func mayBeLarge(_ head: HTTPRequest, client: String) -> Bool {
+        if head.headers["x-owner"] != nil { return Self.device(for: head.headers["x-owner"], in: devices) != nil }
+        return Settings.shared.shareEnabled && !blocked(client) && Self.codeMatches(head.accessCode, Settings.shared.shareCode)
+    }
+
+    /// What the page may do: its own script and nothing else, no pictures or requests to other servers. The script is
+    /// known by its hash, so a script that comes in with a text does not run.
+    nonisolated static func pagePolicy(_ page: Data) -> String {
+        let html = String(decoding: page, as: UTF8.self)
+        var script = "'none'"
+        if let a = html.range(of: "<script>"), let b = html.range(of: "</script>", range: a.upperBound..<html.endIndex) {
+            script = "'sha256-" + Data(SHA256.hash(data: Data(html[a.upperBound..<b.lowerBound].utf8))).base64EncodedString() + "'"
+        }
+        return "default-src 'none'; script-src \(script); style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; "
+            + "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    }
+
     private func handle(_ r: HTTPRequest, on conn: NWConnection, client: String, local: String? = nil) async {
         let path = r.path.components(separatedBy: "?").first ?? r.path
         if r.method == "OPTIONS" { await HTTPResponse.send(conn, status: 204, headers: HTTPResponse.cors, body: Data()); return }
         if r.method == "GET" && (path == "/" || path == "/index.html") {
             let page = Paths.webPage.flatMap { try? Data(contentsOf: $0) } ?? Data("MacAIMagic".utf8)
-            await HTTPResponse.send(conn, status: 200, headers: ["Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache"], body: page)
+            await HTTPResponse.send(conn, status: 200, headers: ["Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache",
+                                                                   "Content-Security-Policy": Self.pagePolicy(page),
+                                                                   "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"], body: page)
             return
         }
         if path == "/favicon.ico" { await HTTPResponse.send(conn, status: 404, body: Data()); return }
@@ -351,28 +386,42 @@ struct HTTPRequest {
         return HTTPRequest(method: String(first[0]), path: String(first[1]), headers: headers, body: Data())
     }
 
-    static func read(from conn: NWConnection) async -> HTTPRequest? {
+    /// What anyone may send; more only when `large` says yes to the head.
+    static let smallBody = 64 << 10
+
+    /// The whole request, or nil for one that is no HTTP, too large, or too slow: the head within `patience`, then each
+    /// piece of the body within it.
+    static func read(from conn: NWConnection, patience: TimeInterval = 20, large: ((HTTPRequest) async -> Bool)? = nil) async -> HTTPRequest? {
+        let start = Date()
+        func left() -> TimeInterval { patience - Date().timeIntervalSince(start) }
         var data = Data()
         let separator = Data("\r\n\r\n".utf8)
         while data.range(of: separator) == nil {
-            guard data.count < 64 << 10, let more = await receive(conn), !more.isEmpty else { return nil }
+            guard data.count < 64 << 10, left() > 0, let more = await receive(conn, within: left()), !more.isEmpty else { return nil }
             data.append(more)
         }
         let end = data.range(of: separator)!
         guard var r = parse(head: data[..<end.lowerBound]) else { return nil }
         var body = Data(data[end.upperBound...])
-        let length = Int(r.headers["content-length"] ?? "0") ?? 0
-        guard length <= maxBody else { return nil }
+        // (a negative length stopped the whole app: prefix(-1) is a fatal error in Swift)
+        guard let length = Int(r.headers["content-length"] ?? "0"), (0...maxBody).contains(length) else { return nil }
+        let small = length <= smallBody
+        // refused on its head alone: the answer to who may not come in needs no body
+        if !small, let large, await !large(r) { return r }
         while body.count < length {
-            guard let more = await receive(conn), !more.isEmpty else { return nil }
+            guard !small || left() > 0, let more = await receive(conn, within: small ? left() : patience), !more.isEmpty else { return nil }
             body.append(more)
         }
         r.body = body.prefix(length)
         return r
     }
 
-    private static func receive(_ conn: NWConnection) async -> Data? {
-        await withCheckedContinuation { go in
+    private static func receive(_ conn: NWConnection, within seconds: TimeInterval) async -> Data? {
+        // a cancelled connection ends the receive below with an error
+        let late = DispatchWorkItem { conn.cancel() }
+        DispatchQueue.global().asyncAfter(deadline: .now() + max(seconds, 0.05), execute: late)
+        defer { late.cancel() }
+        return await withCheckedContinuation { go in
             conn.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { data, _, done, error in
                 go.resume(returning: error != nil ? nil : (data ?? (done ? Data() : Data())))
             }
