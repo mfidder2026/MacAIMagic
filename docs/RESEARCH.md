@@ -2628,3 +2628,40 @@ The chat holds on to its end, so whatever gets shorter in the answer pulls every
 finished thought, a line of progress and an earlier text folded; `scrollTo("bottom")` stopped 20 points short of the end that the scroll view keeps
 to, and the two took turns; and each round of the model made the conversation spring. "Before" is the branch at 747fa95. The scroll position itself is no
 measure: it also changes, unseen, when the lazy stack guesses the height of older messages again. **Not measured:** with a real model.
+
+## 64. Meetings to text on this Mac: the models before the building (2026-12-25, M4 Max 128 GB, macOS 27.2.1)
+
+For a meeting recorder that keeps everything on the Mac, the models were measured first, in a program of its own outside this repository. The app itself
+does not use them yet.
+
+**What macOS has.** `SpeechTranscriber` (SpeechAnalyzer) knows no Dutch; `DictationTranscriber` does (nl-NL and nl-BE, nl-NL installed here).
+`SFSpeechRecognizer` recognizes nl-NL and en-US on this Mac itself, but not nl-BE, de-DE and fr-FR, although it calls itself available for them: those would
+have gone to Apple's servers. The app now refuses that.
+
+**What was measured.** FluidAudio 0.18.8 (Apache-2.0, commit `7e73ea3`), with only its trait `Diarizer`:
+
+| Model | Repository, commit | Downloaded | Licence |
+|---|---|---|---|
+| Parakeet Ultra, Core ML, 8-bit encoder | `FluidInference/parakeet-ultra-coreml`, `95eaa59` | 632.3 MB (encoder 594.2) | CC-BY-4.0 |
+| Speakers: segmentation, FBank, embedding, PLDA (pyannote Community-1) | `FluidInference/speaker-diarization-coreml`, `df2625a` (fixed by FluidAudio) | 21.8 MB | "scoped-cc-by-4.0": CC-BY-4.0 for exactly these files, with attribution to pyannote, WeSpeaker, BUT Speech@FIT and Fluid Inference |
+
+FluidAudio takes Parakeet Ultra from `main`, not from a fixed commit; an app has to check the hashes itself.
+
+The test is an invented Dutch conversation about a move, 24 turns read by the macOS voices Ellen (nl-BE) and Xander (nl-NL), one after the other
+and never at the same time. The process ran with `ModelHub.offlineMode` on and the network closed off by `sandbox-exec`:
+
+| Recording | Word errors | Right speaker | Text | Speakers |
+|---|---|---|---|---|
+| 2.3 min, quiet | 1.7% of 418 | 100% | 0.34 s (416x) | 0.91 s (154x) |
+| 2.3 min, noise 10 dB under the speech | 2.4% of 418 | 100% | 0.34 s (411x) | 0.91 s (153x) |
+| 60.7 min (the quiet one 26 times) | 1.4% of 10,868 | 100% | 7.4 s (494x) | 21.5 s (169x) |
+
+Both models found two speakers by themselves; giving the number changed nothing. Numbers written as figures ("12 000" for "twaalfduizend") count as errors here.
+Loading took 8.2 s the first time (Core ML prepares the models for this Mac) and 0.2 s after that. The process used at most 0.95 GB on the short
+recordings and 1.09 GB on the hour; what the Neural Engine holds itself is not in that.
+
+**How far this goes.** Computer voices are easy: clean, steady, one at a time, close by. This proves that the chain works without a network and how
+fast it is. It says nothing about the quality in a real meeting.
+
+**Not measured:** real recordings, people talking at once, a microphone on a table, dialects, three or more speakers, similar voices, English terms in Dutch,
+battery use, and another Mac. FluidAudio's own table says Ultra makes fewer errors than Parakeet v3; that was not checked here.
