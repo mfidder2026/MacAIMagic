@@ -3,8 +3,8 @@ import AVFoundation
 import Speech
 
 /// Speech on this Mac (phase 6): speaking a question in the chat, reading answers aloud, and turning a Telegram voice
-/// message into text. Recognition runs on the Mac (macOS's own speech recognition, on-device where the language has
-/// it); nothing goes to the internet for it.
+/// message into text. Recognition runs on the Mac (macOS's own speech recognition) or not at all: a language that this
+/// Mac cannot understand by itself is refused, so no sound goes to Apple's servers.
 @MainActor
 final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     static let shared = Voice()
@@ -50,6 +50,29 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         default:
             return await withCheckedContinuation { c in SFSpeechRecognizer.requestAuthorization { c.resume(returning: $0 == .authorized) } }
         }
+    }
+
+    /// Why the older recognizer (SFSpeechRecognizer) may not be used, or nil when it may. Without on-device recognition
+    /// macOS sends the sound to Apple's servers, so then the answer is always no, also when the recognizer is available.
+    nonisolated static func refusal(exists: Bool, onDevice: Bool, available: Bool) -> String? {
+        guard exists else { return L("Spraakherkenning is er niet voor deze taal op deze Mac.") }
+        guard onDevice else {
+            return L("Deze Mac kan deze taal nog niet zelf verstaan, en MacAIMagic stuurt je stem niet naar servers van Apple. Zet Dicteren aan in Systeeminstellingen → Toetsenbord → Dicteren en voeg daar de taal toe; macOS downloadt die dan. Probeer het daarna opnieuw.")
+        }
+        return available ? nil : L("Spraakherkenning is er niet voor deze taal op deze Mac.")
+    }
+
+    /// The older recognizer for this language, only when it works on this Mac itself; else the reason.
+    private static func localRecognizer(_ locale: Locale) -> (recognizer: SFSpeechRecognizer?, refusal: String?) {
+        let r = SFSpeechRecognizer(locale: locale)
+        let no = refusal(exists: r != nil, onDevice: r?.supportsOnDeviceRecognition ?? false, available: r?.isAvailable ?? false)
+        return (no == nil ? r : nil, no)
+    }
+
+    /// What every request to the older recognizer gets: on this Mac only. macOS then fails rather than use a server.
+    nonisolated static func keepLocal(_ request: SFSpeechRecognitionRequest) {
+        request.requiresOnDeviceRecognition = true
+        request.addsPunctuation = true
     }
 
     // MARK: - speaking a question
@@ -106,14 +129,14 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             problem = L("Spraakherkenning is niet toegestaan. Zet MacAIMagic aan in Systeeminstellingen → Privacy en beveiliging → Spraakherkenning.")
             return
         }
-        guard let recognizer = SFSpeechRecognizer(locale: Self.locale), recognizer.isAvailable else {
-            problem = L("Spraakherkenning is er niet voor deze taal op deze Mac.")
+        let local = Self.localRecognizer(Self.locale)
+        guard let recognizer = local.recognizer else {
+            problem = local.refusal
             return
         }
         let req = SFSpeechAudioBufferRecognitionRequest()
         req.shouldReportPartialResults = true
-        if recognizer.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = true }
-        req.addsPunctuation = true
+        Self.keepLocal(req)
         request = req
         let input = engine.inputNode
         input.removeTap(onBus: 0)
@@ -128,11 +151,10 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         }
         heard = ""
         listening = true
-        let onDevice = req.requiresOnDeviceRecognition
         recognition = recognizer.recognitionTask(with: req) { [weak self] result, error in
             let text = result?.bestTranscription.formattedString
             let final = result?.isFinal == true || error != nil
-            let why = error.map { Self.explain($0, onDevice: onDevice) }
+            let why = error.map { Self.explain($0) }
             Task { @MainActor in
                 guard let self else { return }
                 if let text { self.heard = text; onText(text) }
@@ -144,7 +166,7 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     }
 
     /// The recognizer's error in plain words, with what to do.
-    nonisolated static func explain(_ error: Error, onDevice: Bool) -> String {
+    nonisolated static func explain(_ error: Error) -> String {
         let e = error as NSError
         let text = e.localizedDescription
         if e.code == 1101 || e.code == 1700 || text.lowercased().contains("siri") || text.lowercased().contains("dictation") {
@@ -153,7 +175,7 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         if e.code == 1110 || text.lowercased().contains("no speech") {
             return L("Er werd niets verstaan. Spreek iets dichter bij de microfoon, en druk pas daarna op stoppen.")
         }
-        if onDevice && (text.lowercased().contains("asset") || text.lowercased().contains("model") || e.code == 1107 || e.code == 1100) {
+        if text.lowercased().contains("asset") || text.lowercased().contains("model") || e.code == 1107 || e.code == 1100 {
             return L("De spraakherkenning voor deze taal staat nog niet op deze Mac. Zet Dicteren aan in Systeeminstellingen → Toetsenbord → Dicteren; macOS downloadt de taal dan.") + " (\(e.domain) \(e.code))"
         }
         return L("De spraakherkenning stopte: \(text)") + " (\(e.domain) \(e.code))"
@@ -185,13 +207,11 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             return text.isEmpty ? (nil, L("Er werd niets verstaan.")) : (text, nil)
         }
         guard await authorize() else { return (nil, L("Spraakherkenning is niet toegestaan op de Mac.")) }
-        guard let recognizer = SFSpeechRecognizer(locale: locale), recognizer.isAvailable else {
-            return (nil, L("Spraakherkenning is er niet voor deze taal op deze Mac."))
-        }
+        let local = localRecognizer(locale)
+        guard let recognizer = local.recognizer else { return (nil, local.refusal) }
         let req = SFSpeechURLRecognitionRequest(url: file)
         req.shouldReportPartialResults = false
-        if recognizer.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = true }
-        req.addsPunctuation = true
+        keepLocal(req)
         return await withCheckedContinuation { c in
             var done = false
             recognizer.recognitionTask(with: req) { result, error in

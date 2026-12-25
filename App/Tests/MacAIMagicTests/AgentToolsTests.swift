@@ -239,6 +239,25 @@ final class VoiceTests: XCTestCase {
         XCTAssertTrue(text.contains("Dit is vet en een link."), text)
     }
 
+    /// A language this Mac cannot understand by itself is refused, also when macOS could do it on Apple's servers.
+    func testNoSpeechGoesToAServer() throws {
+        XCTAssertNil(Voice.refusal(exists: true, onDevice: true, available: true))
+        let refused = try XCTUnwrap(Voice.refusal(exists: true, onDevice: false, available: true))
+        XCTAssertEqual(refused, Voice.refusal(exists: true, onDevice: false, available: false))
+        XCTAssertNotNil(Voice.refusal(exists: true, onDevice: true, available: false))
+        let none = try XCTUnwrap(Voice.refusal(exists: false, onDevice: false, available: false))
+        XCTAssertNotEqual(refused, none, "how to get the language is only said where that can help")
+    }
+
+    /// Both kinds of request, the microphone and a file, may only be recognized on this Mac.
+    func testEveryRequestStaysOnThisMac() {
+        for request in [SFSpeechAudioBufferRecognitionRequest(), SFSpeechURLRecognitionRequest(url: URL(fileURLWithPath: "/dev/null"))] {
+            XCTAssertFalse(request.requiresOnDeviceRecognition, "macOS's own default")
+            Voice.keepLocal(request)
+            XCTAssertTrue(request.requiresOnDeviceRecognition)
+        }
+    }
+
     /// A spoken sentence as Ogg/Opus (Telegram's format) becomes text: with SpeechAnalyzer on macOS 26 and later,
     /// else only where speech recognition is allowed for the test runner.
     func testAVoiceMessageBecomesText() async throws {
