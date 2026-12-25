@@ -1,7 +1,7 @@
 ---
 title: Gesprekkenbibliotheek
 icon: waveform.badge.mic
-keywords: opnemen opname gesprek vergadering microfoon geluid importeren m4a mp3 wav herstel pauze markeren transcript tekst sprekers spraakmodel verslag samenvatting besluiten acties
+keywords: opnemen opname gesprek vergadering microfoon geluid importeren m4a mp3 wav herstel pauze markeren transcript tekst sprekers spraakmodel verslag samenvatting besluiten acties zoeken export word pdf srt vraag
 ---
 In de **Gesprekkenbibliotheek** neem je een gesprek op en vind je het later terug. Alles blijft op deze Mac.
 
@@ -51,6 +51,15 @@ Boven het verslag staat een afbeelding met de hoofdpunten. De app tekent die zel
 - Klik erop om hem groot te zien.
 - Met **Kopieer** plak je hem in een mail of document. Met **Bewaar als PNG…** of **Bewaar als PDF…** maak je er een bestand van.
 - Punten die de app niet terugvond in het gesprek, staan er niet in.
+
+## Een vraag over het gesprek
+Kies **Vraag** boven het verslag en typ wat je wilt weten. Het model antwoordt alleen uit dit gesprek, met de tijden erbij. Staat er **niet teruggevonden**, controleer het antwoord dan zelf. Je vragen en de antwoorden worden niet bewaard.
+
+## Zoeken
+Typ een woord boven de lijst. De app zoekt in titels, teksten en verslagen. Klik op een gevonden zin om daar in de tekst te beginnen.
+
+## Exporteren
+Klik rechtsboven op het deelteken. Je kiest Word, PDF, Markdown, de afbeelding, ondertitels (SRT) of het geluid. Kies je een map in iCloud of een andere cloud, dan vraagt de app het eerst.
 
 ## Vanzelf na elke opname
 Wil je het na elke opname vanzelf? Zet dan rechtsboven bij de instellingen **Na het stoppen meteen verwerken** aan.

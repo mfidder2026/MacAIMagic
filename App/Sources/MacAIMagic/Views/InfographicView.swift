@@ -232,10 +232,7 @@ struct InfographicCard: View {
 
     private func save(_ type: UTType) {
         guard let data = type == .pdf ? InfographicImage.pdf(info) : InfographicImage.png(info) else { return failed() }
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [type]
-        panel.nameFieldStringValue = meeting.title.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: ".")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let url = MeetingExport.place(meeting.title, type == .pdf ? "pdf" : "png") else { return }
         do { try data.write(to: url, options: .atomic); problem = nil } catch { problem = error.localizedDescription }
     }
 

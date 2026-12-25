@@ -58,6 +58,8 @@ final class MeetingStore: ObservableObject {
     @Published private(set) var meetings: [Meeting] = []
     let root: URL
     let index: URL
+    /// Finds words in texts and reports; an index of its own, apart from the chats.
+    let search: ConversationSearch
     /// The recording being made now; its folder is not a leftover of a crash.
     var live: Meeting.ID?
 
@@ -71,6 +73,7 @@ final class MeetingStore: ObservableObject {
             self.root = Paths.meetings
         }
         index = self.root.deletingLastPathComponent().appendingPathComponent("meetings.search.sqlite")
+        search = ConversationSearch(file: index)
         load()
         if FileManager.default.fileExists(atPath: self.root.path) { applyBackup() }
     }
@@ -207,6 +210,7 @@ final class MeetingStore: ObservableObject {
         guard id != live else { return }
         if FileManager.default.fileExists(atPath: folder(id).path) { try FileManager.default.removeItem(at: folder(id)) }
         meetings.removeAll { $0.id == id }
+        Task { await search.remove(id) }
         AppLog.info("gesprekken", "\(id) deleted")
     }
 

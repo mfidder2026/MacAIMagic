@@ -66,6 +66,8 @@ final class MeetingSnapshotTests: XCTestCase {
         made.actions[0].done = true
         try app.meetings.write(made, m.id, MeetingStore.reportName)
         try shot(MeetingPage(meeting: m, store: app.meetings, back: {}, delete: {}), app, "meetings-page")
+        try shot(MeetingPage(meeting: m, store: app.meetings, tab: .ask, back: {}, delete: {}), app, "meetings-ask")
+        try shot(MeetingPage(meeting: m, store: app.meetings, goTo: 3, back: {}, delete: {}), app, "meetings-found")
     }
 
     /// MEETING_LONG=1: two hours of sound through the recorder's writer, nothing lost.

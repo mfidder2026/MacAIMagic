@@ -21,6 +21,16 @@ actor ConversationSearch {
         /// Changes whenever something in it changed.
         let stamp: String
         let texts: [(message: UUID, mine: Bool, text: String)]
+        /// Texts that are only read when the stamp changed.
+        let more: @Sendable () -> [(message: UUID, mine: Bool, text: String)]
+
+        init(id: UUID, title: String, stamp: String, more: @escaping @Sendable () -> [(message: UUID, mine: Bool, text: String)]) {
+            self.id = id
+            self.title = title
+            self.stamp = stamp
+            self.more = more
+            texts = []
+        }
 
         /// Questions and answers; not the thinking, the tools' output and the app's own notes. Nil: not to be found
         /// (a check of the heartbeat that is not in the sidebar either).
@@ -30,6 +40,7 @@ actor ConversationSearch {
             title = c.displayTitle
             texts = c.messages.filter { ($0.role == .user || $0.role == .assistant) && $0.automatic != true && !$0.text.isEmpty }
                 .map { ($0.id, $0.role == .user, $0.text) }
+            more = { [] }
             stamp = "\(title)|\(texts.count)|\(texts.reduce(0) { $0 + $1.text.utf8.count })|\(texts.last?.message.uuidString ?? "")"
         }
     }
@@ -111,7 +122,7 @@ actor ConversationSearch {
             for id in gone + changed.map(\.id.uuidString) where seen[id] != nil { try forget(id) }
             for s in changed {
                 try run("INSERT INTO texts(text, conversation, message, mine) VALUES(?, ?, ?, 't')", [s.title, s.id.uuidString, ""])
-                for t in s.texts {
+                for t in s.texts + s.more() {
                     // (a zero byte would end the text for SQLite)
                     try run("INSERT INTO texts(text, conversation, message, mine) VALUES(?, ?, ?, ?)",
                             [t.text.replacingOccurrences(of: "\0", with: " "), s.id.uuidString, t.message.uuidString, t.mine ? "1" : "0"])

@@ -33,6 +33,9 @@ struct MeetingsView: View {
     @ObservedObject private var settings = Settings.shared
     @State private var open: Meeting.ID?
     @State private var typed = ""
+    @State private var found: [Meeting.ID: [MeetingStore.Find]] = [:]
+    /// Where in the opened recording the search led.
+    @State private var goTo: Int?
     @State private var deleting: Meeting?
     @State private var bringingIn = false
     @State private var problem: String?
@@ -42,7 +45,7 @@ struct MeetingsView: View {
     var body: some View {
         Group {
             if let id = open, let m = store[id] {
-                MeetingPage(meeting: m, store: store, back: { open = nil }, delete: { deleting = m }).id(id)
+                MeetingPage(meeting: m, store: store, goTo: goTo, back: { open = nil; goTo = nil }, delete: { deleting = m }).id(id)
             } else {
                 library
             }
@@ -139,21 +142,53 @@ struct MeetingsView: View {
 
     private var list: some View {
         let done = store.meetings.filter { $0.stage != .recording }
-        let shown = MeetingStore.matching(typed, in: done)
+        let titles = Set(MeetingStore.matching(typed, in: done).map(\.id))
+        let shown = done.filter { titles.contains($0.id) || found[$0.id] != nil }
         return GlassCard(title: L("Opnames"), icon: "list.bullet", glow: Theme.violet) {
             if done.isEmpty {
                 Text(L("Nog geen opnames. Druk op Nieuwe opname, of sleep een geluidsbestand hierheen.")).foregroundStyle(.secondary)
             } else {
-                TextField(L("Zoek op titel…"), text: $typed).textFieldStyle(.roundedBorder).frame(maxWidth: 320)
+                TextField(L("Zoek in titels, teksten en verslagen…"), text: $typed).textFieldStyle(.roundedBorder).frame(maxWidth: 360)
+                    .task(id: typed) {
+                        // not at every letter
+                        try? await Task.sleep(for: .milliseconds(200))
+                        guard !Task.isCancelled else { return }
+                        let hits = await store.find(typed)
+                        if !Task.isCancelled { found = hits }
+                    }
                 if shown.isEmpty { Text(L("Niets gevonden. Probeer een ander woord.")).foregroundStyle(.secondary) }
-                LazyVStack(spacing: 2) { ForEach(shown) { m in row(m) } }
+                LazyVStack(spacing: 2) { ForEach(shown) { m in
+                    row(m)
+                    ForEach(found[m.id] ?? [], id: \.self) { f in hit(f, m) }
+                } }
             }
             if bringingIn { HStack { ProgressView().controlSize(.small); Text(L("Het bestand wordt overgenomen…")).foregroundStyle(.secondary) } }
         }
     }
 
+    private func hit(_ f: MeetingStore.Find, _ m: Meeting) -> some View {
+        Button { goTo = f.segment; open = m.id } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: f.segment == nil ? "doc.text" : "text.quote").foregroundStyle(.secondary)
+                Self.marked(f.snippet).font(.callout).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }
+            .padding(.leading, 40).padding(.vertical, 3).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// The words found stand out.
+    static func marked(_ s: String) -> Text {
+        var o = Text("")
+        for (i, part) in s.replacingOccurrences(of: "\u{3}", with: "\u{2}").components(separatedBy: "\u{2}").enumerated() {
+            o = o + (i % 2 == 1 ? Text(part).bold().foregroundColor(Theme.accent) : Text(part))
+        }
+        return o
+    }
+
     private func row(_ m: Meeting) -> some View {
-        Button { open = m.id } label: {
+        Button { goTo = nil; open = m.id } label: {
             HStack(spacing: 12) {
                 Image(systemName: m.imported == true ? "square.and.arrow.down" : "waveform").foregroundStyle(Theme.accent).frame(width: 22)
                 VStack(alignment: .leading, spacing: 2) {

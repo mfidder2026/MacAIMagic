@@ -12,5 +12,6 @@ keywords: privacy veiligheid lokaal cloud gegevens wachtwoord prompt-injectie
 - **Taken**: een taak of heartbeat werkt met dezelfde rechten als een gesprek. Een wijziging wacht altijd op jouw goedkeuring, ook als je er niet bij bent.
 - **Telegram**: je berichten en de antwoorden gaan via de servers van Telegram, niet versleuteld van begin tot eind. Alleen gekoppelde accounts krijgen antwoord; de token staat in de Keychain. Het model en je bestanden blijven op de Mac.
 - **Agent**: e-mail, de browser, apps en spraak staan standaard uit. Mail blijft in de Mail-app; het browservenster heeft eigen cookies; spraak wordt op deze Mac tekst. Versturen, kopen en verwijderen vragen elke keer.
+- **Gesprekkenbibliotheek**: opnames, teksten en verslagen blijven op deze Mac. Ze gaan alleen naar een model dat hier zelf draait, en niet naar de chat, de telefoon, Telegram of een cluster. Vertel iedereen dat je opneemt.
 - **Gedeelde chat**: wie via je deellink meepraat, kan met het model geen adressen in je eigen netwerk openen. Een afbeelding van internet staat er als link, zodat hij niet ongevraagd wordt opgehaald.
 - **Netwerk**: de API en cluster-helpers luisteren standaard alleen op deze Mac of op de Thunderbolt-kabel.

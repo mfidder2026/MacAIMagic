@@ -13,6 +13,24 @@ final class MeetingDoc: ObservableObject {
     /// The day of the recording: "vrijdag" is counted from it.
     let date: Date
     let id: Meeting.ID
+    /// Questions about it and the answers, as long as the page is open.
+    @Published private(set) var answers: [MeetingQuestion] = []
+    @Published private(set) var asking = false
+    @Published var askProblem: String?
+    private var question: Task<Void, Never>?
+
+    func ask(_ q: String, _ m: Meeting, writer: (@MainActor () async throws -> MeetingWriter)?) {
+        guard !asking, let t = transcript, let writer else { return }
+        asking = true
+        askProblem = nil
+        question = Task {
+            do { answers.append(try await MeetingQuestion.ask(q, m, t, report, writer: try await writer())) }
+            catch { if !Task.isCancelled { askProblem = error.localizedDescription } }
+            asking = false
+        }
+    }
+    func stopAsking() { question?.cancel() }
+    func settle() async { await question?.value }
     private let store: MeetingStore
 
     init(_ id: Meeting.ID, _ store: MeetingStore) {
@@ -63,6 +81,7 @@ final class MeetingDoc: ObservableObject {
 
 /// One recording: the sound at the top, the text below it, and who and where at the right.
 struct MeetingPage: View {
+    enum Tab { case report, text, ask }
     let meeting: Meeting
     let store: MeetingStore
     var back: () -> Void
@@ -73,14 +92,19 @@ struct MeetingPage: View {
     @State private var player = MeetingPlayer()
     @State private var title = ""
     @State private var again = false
-    @State private var showText = false
+    @State private var tab: Tab
+    @State private var exporting = false
+    /// The paragraph a search led to.
+    private let goTo: Int?
     @EnvironmentObject var app: AppState
 
-    init(meeting: Meeting, store: MeetingStore, back: @escaping () -> Void, delete: @escaping () -> Void) {
+    init(meeting: Meeting, store: MeetingStore, tab: Tab = .report, goTo: Int? = nil, back: @escaping () -> Void, delete: @escaping () -> Void) {
         self.meeting = meeting
         self.store = store
         self.back = back
         self.delete = delete
+        self.goTo = goTo
+        _tab = State(initialValue: goTo == nil ? tab : .text)
         _doc = StateObject(wrappedValue: MeetingDoc(meeting.id, store))
     }
 
@@ -88,34 +112,44 @@ struct MeetingPage: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
                 top
-                GlassCard { PlayerBar(player: player, meeting: meeting) }
+                if store.audio(meeting.id) != nil { GlassCard { PlayerBar(player: player, meeting: meeting) } }
             }
             .padding(.horizontal, 28).padding(.top, 18).padding(.bottom, 12)
             HStack(alignment: .top, spacing: 18) {
                 VStack(alignment: .leading, spacing: 10) {
                     if doc.transcript != nil {
-                        Picker("", selection: $showText) {
-                            Text(L("Verslag")).tag(false)
-                            Text(L("Transcript")).tag(true)
+                        Picker("", selection: $tab) {
+                            Text(L("Verslag")).tag(Tab.report)
+                            Text(L("Transcript")).tag(Tab.text)
+                            Text(L("Vraag")).tag(Tab.ask)
                         }
                         .pickerStyle(.segmented).labelsHidden().fixedSize()
                     }
-                    if let t = doc.transcript, showText {
+                    if let t = doc.transcript, tab == .text {
                         TranscriptView(transcript: t, player: player, doc: doc)
+                    } else if let t = doc.transcript, tab == .ask {
+                        MeetingAskView(meeting: meeting, transcript: t, player: player, doc: doc)
                     } else if let r = doc.report, !work.isBusy(meeting.id) {
                         ReportView(report: r, meeting: meeting, player: player, doc: doc)
                     } else {
                         ScrollView { MeetingStart(meeting: meeting, hasText: doc.transcript != nil).padding(.bottom, 24) }
                     }
                 }
-                ScrollView { MeetingSide(meeting: meeting, player: player, doc: doc, showText: showText).padding(.bottom, 24) }.frame(width: 250)
+                ScrollView { MeetingSide(meeting: meeting, player: player, doc: doc, showText: tab == .text).padding(.bottom, 24) }.frame(width: 250)
             }
             .padding(.horizontal, 28)
         }
         .frame(maxWidth: 1240)
         .frame(maxWidth: .infinity)
         .onAppear { title = meeting.title; player.open(store.audio(meeting.id)) }
-        .onDisappear { store.rename(meeting.id, to: title); player.close() }
+        .task {
+            guard let goTo else { return }
+            // the list has to be there first
+            try? await Task.sleep(for: .milliseconds(300))
+            if let s = doc.transcript?[goTo] { player.seek(s.start) }
+            doc.jump.send(goTo)
+        }
+        .onDisappear { doc.stopAsking(); store.rename(meeting.id, to: title); player.close() }
         .onChange(of: work.finished) { doc.load(); player.open(store.audio(meeting.id)) }
         .confirmationDialog(L("Opnieuw een transcript maken?"), isPresented: $again) {
             Button(L("Opnieuw maken"), role: .destructive) { work.transcribe(meeting.id, again: true) }
@@ -133,11 +167,18 @@ struct MeetingPage: View {
                         .help(L("Maakt het verslag opnieuw met \(app.selectedModel?.name ?? L("het taalmodel")); wat je zelf aanpaste, blijft staan"))
                         .tint(r.transcript == doc.transcript?.revision ? nil : Theme.amber)
                 }
+                if exporting { ProgressView().controlSize(.small) }
+                Menu {
+                    ForEach(MeetingExport.Format.allCases.filter { $0.fits(report: doc.report != nil, transcript: doc.transcript != nil, sound: store.audio(meeting.id) != nil) }) { f in
+                        Button(f.name) { export(f) }
+                    }
+                } label: { Image(systemName: "square.and.arrow.up") }
+                    .menuStyle(.borderlessButton).fixedSize().disabled(exporting).help(L("Exporteer"))
                 Menu {
                     if doc.transcript != nil {
                         Picker(L("Soort gesprek"), selection: MeetingStart.kind(meeting, store)) { MeetingStart.kindChoices }
                         Picker(L("Aantal sprekers"), selection: people) { MeetingStart.peopleChoices }
-                        Button(L("Opnieuw een transcript maken…")) { again = true }.disabled(work.isBusy(meeting.id))
+                        Button(L("Opnieuw een transcript maken…")) { again = true }.disabled(work.isBusy(meeting.id) || store.audio(meeting.id) == nil)
                         Divider()
                     }
                     Button(L("Verwijderen"), role: .destructive, action: delete)
@@ -149,6 +190,19 @@ struct MeetingPage: View {
             Text(facts).font(.callout).foregroundStyle(.secondary)
             if doc.report != nil, let why = meeting.problem { Label(why, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Theme.amber) }
             if let why = doc.problem { Text(why).font(.callout).foregroundStyle(Theme.pink) }
+        }
+    }
+
+    private func export(_ f: MeetingExport.Format) {
+        let sound = store.audio(meeting.id), kept = sound?.pathExtension ?? "m4a"
+        guard let url = MeetingExport.place(title.isEmpty ? meeting.title : title, f == .sound && kept != "caf" ? kept : f.ending) else { return }
+        exporting = true
+        var m = meeting
+        if !title.isEmpty { m.title = title }
+        Task {
+            do { try await MeetingExport.write(f, m, report: doc.report, transcript: doc.transcript, sound: sound, to: url); doc.problem = nil }
+            catch { doc.problem = error.localizedDescription }
+            exporting = false
         }
     }
 

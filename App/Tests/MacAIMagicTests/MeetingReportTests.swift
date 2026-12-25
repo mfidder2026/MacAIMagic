@@ -171,8 +171,9 @@ final class MeetingReportTests: XCTestCase {
     }
 
     /// 300 paragraphs of 20 words.
-    static var long: MeetingTranscript {
-        let words = (0..<300).flatMap { i in MeetingTranscriptTests.say((1...20).map { "woord\(i)x\($0)" }.joined(separator: " ") + ".", at: Double(i) * 10) }
+    static var long: MeetingTranscript { long(300) }
+    static func long(_ n: Int) -> MeetingTranscript {
+        let words = (0..<n).flatMap { i in MeetingTranscriptTests.say((1...20).map { "woord\(i)x\($0)" }.joined(separator: " ") + ".", at: Double(i) * 10) }
         return MeetingTranscript(words: words, turns: [])
     }
 

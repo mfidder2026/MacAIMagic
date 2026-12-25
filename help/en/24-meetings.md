@@ -1,7 +1,7 @@
 ---
 title: Conversation library
 icon: waveform.badge.mic
-keywords: record recording conversation meeting microphone sound import m4a mp3 wav recover pause mark transcript text speakers speech model report summary decisions actions
+keywords: record recording conversation meeting microphone sound import m4a mp3 wav recover pause mark transcript text speakers speech model report summary decisions actions search export word pdf srt question
 ---
 In the **Conversation library** you record a conversation and find it back later. Everything stays on this Mac.
 
@@ -51,6 +51,15 @@ Above the report is a picture with the main points. The app draws it itself from
 - Click it to see it large.
 - With **Copy** you paste it into a mail or document. With **Save as PNG…** or **Save as PDF…** you make a file of it.
 - Points the app did not find back in the conversation are not in it.
+
+## A question about the conversation
+Choose **Ask** above the report and type what you want to know. The model answers from this conversation only, with the times. When it says **not found back**, check the answer yourself. Your questions and the answers are not saved.
+
+## Searching
+Type a word above the list. The app searches titles, texts and reports. Click a sentence it found to begin there in the text.
+
+## Exporting
+Click the share sign at the top right. You choose Word, PDF, Markdown, the picture, subtitles (SRT) or the sound. When you choose a folder in iCloud or another cloud, the app asks first.
 
 ## By itself after every recording
 Want it by itself after every recording? Switch on **Process as soon as it stops** in the settings at the top right.
