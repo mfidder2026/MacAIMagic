@@ -427,7 +427,10 @@ struct MeetingSide: View {
         VStack(alignment: .leading, spacing: 16) {
             if let r = doc.report {
                 GlassCard(title: L("Inhoud"), icon: "list.bullet.indent") {
-                    if !showText { place(L("Inleiding"), "intro") }
+                    if !showText {
+                        place(L("Afbeelding"), "picture")
+                        place(L("Inleiding"), "intro")
+                    }
                     ForEach(r.chapters) { c in
                         Button { if showText { go(c.start) } else { doc.jumpInReport.send(c.id.uuidString) } } label: {
                             HStack(alignment: .firstTextBaseline) {

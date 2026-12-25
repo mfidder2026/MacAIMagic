@@ -45,6 +45,14 @@ Klik op **Verwerk**. De app start dan het taalmodel dat je hebt gekozen, en dat 
 
 De app stuurt een gesprek alleen naar een model op deze Mac zelf. Draait het model over meer computers, of is de engine bereikbaar vanaf het netwerk, dan stopt de app en zegt waarom.
 
+## De afbeelding
+Boven het verslag staat een afbeelding met de hoofdpunten. De app tekent die zelf uit het verslag; er komt geen model aan te pas. Pas je het verslag aan, dan verandert de afbeelding mee.
+
+- Klik erop om hem groot te zien.
+- Met **Kopieer** plak je hem in een mail of document. Met **Bewaar als PNG…** of **Bewaar als PDF…** maak je er een bestand van.
+- Punten die de app niet terugvond in het gesprek, staan er niet in.
+
+## Vanzelf na elke opname
 Wil je het na elke opname vanzelf? Zet dan rechtsboven bij de instellingen **Na het stoppen meteen verwerken** aan.
 
 ## De app stopte tijdens een opname

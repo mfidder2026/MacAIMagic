@@ -1643,5 +1643,14 @@
  "Wie?": "Wer?",
  "Zo schrijft het verslag namen goed die de app verkeerd verstond.": "So schreibt der Bericht Namen richtig, die die App falsch verstanden hat.",
  "Zonder titel": "Ohne Titel",
- "niet teruggevonden": "nicht wiedergefunden"
+ "niet teruggevonden": "nicht wiedergefunden",
+ "%@ minuten": "%@ Minuten",
+ "%@ van %@ klaar": "%@ von %@ erledigt",
+ "Afbeelding van het verslag": "Bild des Berichts",
+ "Automatisch gemaakt uit een opname, op de eigen Mac. Controleer wat belangrijk is.": "Automatisch aus einer Aufnahme erstellt, auf dem eigenen Mac. Prüfe, was wichtig ist.",
+ "Bewaar als PDF…": "Als PDF sichern…",
+ "Bewaar als PNG…": "Als PNG sichern…",
+ "De afbeelding kon niet worden gemaakt.": "Das Bild konnte nicht erstellt werden.",
+ "En nog %@ in het verslag": "Und noch %@ im Bericht",
+ "Vergroot": "Vergrößern"
 }

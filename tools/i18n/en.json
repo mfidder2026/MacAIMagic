@@ -1643,5 +1643,14 @@
  "Wie?": "Who?",
  "Zo schrijft het verslag namen goed die de app verkeerd verstond.": "This way the report spells names right that the app misheard.",
  "Zonder titel": "Untitled",
- "niet teruggevonden": "not found back"
+ "niet teruggevonden": "not found back",
+ "%@ minuten": "%@ minutes",
+ "%@ van %@ klaar": "%@ of %@ done",
+ "Afbeelding van het verslag": "Picture of the report",
+ "Automatisch gemaakt uit een opname, op de eigen Mac. Controleer wat belangrijk is.": "Made automatically from a recording, on the owner's Mac. Check what matters.",
+ "Bewaar als PDF…": "Save as PDF…",
+ "Bewaar als PNG…": "Save as PNG…",
+ "De afbeelding kon niet worden gemaakt.": "The picture could not be made.",
+ "En nog %@ in het verslag": "And %@ more in the report",
+ "Vergroot": "Enlarge"
 }

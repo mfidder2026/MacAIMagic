@@ -15,6 +15,7 @@ struct ReportView: View {
                         Label(L("De tekst is na dit verslag veranderd. Klik op Verwerk om het verslag bij te werken; wat je zelf aanpaste, blijft staan."), systemImage: "arrow.triangle.2.circlepath")
                             .font(.callout).foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
                     }
+                    InfographicCard(report: report, meeting: meeting, transcript: doc.transcript).id("picture")
                     intro.id("intro")
                     ForEach(report.chapters) { c in chapter(c).id(c.id.uuidString) }
                     points(L("Besluiten"), "checkmark.seal", Theme.mint, report.decisions).id("decisions")

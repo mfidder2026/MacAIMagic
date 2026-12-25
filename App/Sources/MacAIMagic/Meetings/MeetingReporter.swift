@@ -78,12 +78,15 @@ struct MeetingReporter: Sendable {
             - A decision is only what was agreed, not what somebody proposed.
             - Speech recognition mishears names and terms. When a word is clearly one of the given names or terms, write that one.
             - "lead" is one to four words that say what the point is about.
+            - "icon" is the one that fits the chapter best: \(MeetingIcon.allCases.map(\.rawValue).joined(separator: ", ")).
+            - "facts" are at most four numbers that matter, such as an amount, a quantity or a size: "value" as it was said and "label" in a few words. Empty when there are none.
+            - "quote" is one telling sentence, word for word from the transcript. Empty when there is none.
 
             Answer with one JSON object and nothing else:
             {"title": "short title, at most 60 characters", "kind": "meeting, client, interview or talk", "outcome": "what came out of it, one sentence",
-             "intro": "three to five sentences", "chapters": [{"title": "", "points": [{"lead": "", "text": "", "sources": [1]}]}],
+             "intro": "three to five sentences", "chapters": [{"title": "", "icon": "", "points": [{"lead": "", "text": "", "sources": [1]}]}],
              "decisions": [{"lead": "", "text": "", "sources": [1]}], "actions": [{"text": "", "owner": "", "due": "", "sources": [1]}],
-             "openQuestions": [{"text": "", "sources": [1]}]}
+             "openQuestions": [{"text": "", "sources": [1]}], "facts": [{"value": "", "label": "", "sources": [1]}], "quote": ""}
             Three to eight chapters in the order of the conversation (one or two for a short one), each with two to six points.
             """
     }
@@ -93,11 +96,14 @@ struct MeetingReporter: Sendable {
         let point = #"{"type":"object","properties":{"lead":\#(s),"text":\#(s),"sources":\#(src)},"required":["lead","text","sources"]}"#
         let action = #"{"type":"object","properties":{"text":\#(s),"owner":\#(s),"due":\#(s),"sources":\#(src)},"required":["text","owner","due","sources"]}"#
         let question = #"{"type":"object","properties":{"text":\#(s),"sources":\#(src)},"required":["text","sources"]}"#
-        let chapter = #"{"type":"object","properties":{"title":\#(s),"points":{"type":"array","items":\#(point)}},"required":["title","points"]}"#
+        let icons = MeetingIcon.allCases.map { "\"\($0.rawValue)\"" }.joined(separator: ",")
+        let fact = #"{"type":"object","properties":{"value":\#(s),"label":\#(s),"sources":\#(src)},"required":["value","label","sources"]}"#
+        let chapter = #"{"type":"object","properties":{"title":\#(s),"icon":{"type":"string","enum":[\#(icons)]},"points":{"type":"array","items":\#(point)}},"required":["title","icon","points"]}"#
         return .init(name: "report", json: #"""
             {"type":"object","properties":{"title":\#(s),"kind":{"type":"string","enum":["meeting","client","interview","talk"]},"outcome":\#(s),"intro":\#(s),
             "chapters":{"type":"array","items":\#(chapter)},"decisions":{"type":"array","items":\#(point)},"actions":{"type":"array","items":\#(action)},
-            "openQuestions":{"type":"array","items":\#(question)}},"required":["title","kind","outcome","intro","chapters","decisions","actions","openQuestions"]}
+            "openQuestions":{"type":"array","items":\#(question)},"facts":{"type":"array","items":\#(fact)},"quote":\#(s)},
+            "required":["title","kind","outcome","intro","chapters","decisions","actions","openQuestions","facts","quote"]}
             """#)
     }()
 

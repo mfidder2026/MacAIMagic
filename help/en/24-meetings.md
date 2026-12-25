@@ -45,6 +45,14 @@ Click **Process**. The app then starts the language model you chose, and that wr
 
 The app only sends a conversation to a model on this Mac itself. If the model runs on more computers, or the engine can be reached from the network, the app stops and says why.
 
+## The picture
+Above the report is a picture with the main points. The app draws it itself from the report; no model is involved. When you change the report, the picture changes with it.
+
+- Click it to see it large.
+- With **Copy** you paste it into a mail or document. With **Save as PNG…** or **Save as PDF…** you make a file of it.
+- Points the app did not find back in the conversation are not in it.
+
+## By itself after every recording
 Want it by itself after every recording? Switch on **Process as soon as it stops** in the settings at the top right.
 
 ## The app stopped during a recording

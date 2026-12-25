@@ -32,6 +32,20 @@ struct MeetingReport: Codable, Equatable, Sendable {
         var start: Double = 0
         var points: [Point] = []
         var edited = false
+        /// The picture's icon, by the model from a fixed list.
+        var icon: MeetingIcon? = nil
+    }
+    /// A number that matters, for the picture: "€ 40.000", "budget voor de stellingen".
+    struct Fact: Codable, Hashable, Sendable {
+        var value: String
+        var label: String
+        var sources: [Int]
+    }
+    /// Something said, word for word.
+    struct Quote: Codable, Hashable, Sendable {
+        var text: String
+        /// The paragraph it stands in.
+        var source: Int
     }
     struct Action: Codable, Identifiable, Hashable, Sendable {
         var id = UUID()
@@ -56,6 +70,8 @@ struct MeetingReport: Codable, Equatable, Sendable {
     var decisions: [Point] = []
     var actions: [Action] = []
     var openQuestions: [Point] = []
+    var facts: [Fact] = []
+    var quote: Quote? = nil
     /// Which of title, outcome and intro the user wrote.
     var editedTexts: Set<String> = []
     /// What the user threw away, as its place and its sources ("decision 2,3"): it does not come back.
@@ -65,6 +81,8 @@ struct MeetingReport: Codable, Equatable, Sendable {
     var transcript = 0
     /// Goes up with every change; the picture remembers which one it was drawn from.
     var revision = 1
+
+    init() {}
 
     var isEmpty: Bool { chapters.isEmpty && decisions.isEmpty && actions.isEmpty && intro.isEmpty && outcome.isEmpty }
 
@@ -167,7 +185,7 @@ struct MeetingReport: Codable, Equatable, Sendable {
             guard !points.isEmpty else { return nil }
             // where it starts is where its first source is: the model does not tell the time
             let first = points.flatMap(\.sources).min().flatMap { t[$0]?.start } ?? 0
-            return Chapter(title: name.isEmpty ? L("Zonder titel") : name, start: first, points: points)
+            return Chapter(title: name.isEmpty ? L("Zonder titel") : name, start: first, points: points, icon: MeetingIcon(rawValue: Self.text(d["icon"]).lowercased()))
         }
         // in the order of the conversation
         chapters = chapters.enumerated().sorted { ($0.element.start, $0.offset) < ($1.element.start, $1.offset) }.map(\.element)
@@ -182,6 +200,12 @@ struct MeetingReport: Codable, Equatable, Sendable {
             a.day = a.due.flatMap { MeetingDates.day($0, from: recorded) }
             return a
         }
+        facts = list("facts").compactMap { v in
+            guard let d = v as? [String: Any] else { return nil }
+            let value = Self.text((d["value"] as? NSNumber)?.stringValue ?? d["value"], 24), label = Self.text(d["label"], 80), src = Self.sources(d["sources"], known)
+            return !label.isEmpty && Self.said(value, src, t) ? Fact(value: value, label: label, sources: src) : nil
+        }
+        quote = Self.quote(Self.text(json["quote"], 240), t)
         transcript = t.revision
         if isEmpty { throw Unreadable(errorDescription: L("Het model gaf geen bruikbaar verslag. Probeer het nog eens, of kies een groter model.")) }
     }
@@ -205,6 +229,26 @@ struct MeetingReport: Codable, Equatable, Sendable {
         guard words.count > 2 else { return nil }
         let near = Set(sources.flatMap { [$0 - 1, $0, $0 + 1] })
         return t.segments.contains { near.contains($0.id) && fold($0.text).contains(words) } ? said : nil
+    }
+
+    /// Every number in the value stands in its paragraphs ("€ 40.000" in "40.000 euro"); without a number, the words do.
+    static func said(_ value: String, _ sources: [Int], _ t: MeetingTranscript) -> Bool {
+        func numbers(_ s: String) -> [String] {
+            s.replacingOccurrences(of: "(?<=\\d)[.,](?=\\d)", with: "", options: .regularExpression)
+                .components(separatedBy: CharacterSet.decimalDigits.inverted).filter { !$0.isEmpty }
+        }
+        let texts = sources.compactMap { t[$0]?.text }, wanted = numbers(value)
+        guard !texts.isEmpty, !fold(value).trimmingCharacters(in: .whitespaces).isEmpty else { return false }
+        if wanted.isEmpty { return texts.contains { fold($0).contains(fold(value)) } }
+        let there = Set(texts.flatMap(numbers))
+        return wanted.allSatisfy(there.contains)
+    }
+
+    /// Only word for word, and at least four words.
+    static func quote(_ said: String, _ t: MeetingTranscript) -> Quote? {
+        let text = said.trimmingCharacters(in: CharacterSet(charactersIn: "\"'“”„‘’«» ")), words = fold(text)
+        guard words.split(separator: " ").count >= 4, let s = t.segments.first(where: { fold($0.text).contains(words) }) else { return nil }
+        return Quote(text: text, source: s.id)
     }
 
     // MARK: changes by the user
@@ -296,6 +340,7 @@ struct MeetingReport: Codable, Equatable, Sendable {
         for i in decisions.indices { fix(&decisions[i].lead); fix(&decisions[i].text) }
         for i in openQuestions.indices { fix(&openQuestions[i].lead); fix(&openQuestions[i].text) }
         for i in actions.indices { fix(&actions[i].text) }
+        for i in facts.indices { fix(&facts[i].label) }
         for c in chapters.indices {
             fix(&chapters[c].title)
             for i in chapters[c].points.indices { fix(&chapters[c].points[i].lead); fix(&chapters[c].points[i].text) }
