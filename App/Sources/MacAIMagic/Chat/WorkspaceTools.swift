@@ -77,10 +77,11 @@ enum WorkspaceTools {
     // MARK: - paths
 
     enum ToolError: LocalizedError {
-        case noWorkspace, notThere, gitSettings(String), outside(String), notFound(String), notUnique(Int), tooBig(String), badBase64, notImage(String)
+        case noWorkspace, meeting, notThere, gitSettings(String), outside(String), notFound(String), notUnique(Int), tooBig(String), badBase64, notImage(String)
         var errorDescription: String? {
             switch self {
             case .noWorkspace: return "No workspace folder is set. Ask the user to choose one (Werkmap in the chat)."
+            case .meeting: return "Recorded conversations (Gesprekkenbibliotheek) are closed to every tool. Do not try another way; the user reads them in the app."
             case .gitSettings(let p): return "\(p) belongs to git's own settings or hooks, which git runs outside the sandbox, so this tool does not write it. Tell the user what you wanted to change."
             case .outside(let p): return "\(p) is outside the workspace; this tool only works inside it. Elsewhere on this Mac, use run_command (ls, mdfind, cat)."
             case .notFound(let p): return "\(p) does not exist."
@@ -104,6 +105,7 @@ enum WorkspaceTools {
                   let v = try? url.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey]),
                   v.isRegularFile == true, let date = v.contentModificationDate, date >= start.addingTimeInterval(-1) else { return }
             let real = url.resolvingSymlinksInPath()
+            guard !Paths.isMeeting(real) else { return }
             found[real.path] = (real, date)
         }
         if let root, let e = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey, .isDirectoryKey],
@@ -148,6 +150,7 @@ enum WorkspaceTools {
         let resolved = resolvingExisting(url.standardizedFileURL)
         let rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
         guard resolved.path == root.path || resolved.path.hasPrefix(rootPath) else { throw ToolError.outside(path) }
+        guard !Paths.isMeeting(resolved) else { throw ToolError.meeting }
         return resolved
     }
 

@@ -155,6 +155,8 @@ enum CommandSandbox {
         p += "(allow file-read* (literal \(try quoted(data))) \(try folders(["Skills", "Studio", "StudioAttempts", "Sandbox", "models"].map { data + "/" + $0 })))\n"
         let inside = policy.readOnly ? [] : ([root] + policy.writable.map { real($0.path) }).filter { $0.hasPrefix(data + "/") }
         if !inside.isEmpty { p += "(allow file-read* file-write* \(try folders(inside)))\n" }
+        // recorded conversations are closed whatever the work folder is
+        p += "(deny file-read* file-write* \(try folders([data + "/Meetings"])) (prefix \(try quoted(data + "/meetings.search.sqlite"))))\n"
         p += "(deny file-read* file-write* \(try folders(inHome(secrets))))\n"
         // the ways out: an app or a job started by another process runs without the fence
         p += """

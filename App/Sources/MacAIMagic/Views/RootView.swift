@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum Pane: Hashable { case live, models, documents, images, compare, cluster, system, logs, tasks, studio, help, chat(Conversation.ID) }
+enum Pane: Hashable { case live, models, documents, images, compare, cluster, system, logs, tasks, studio, meetings, help, chat(Conversation.ID) }
 
 struct RootView: View {
     @EnvironmentObject var app: AppState
@@ -27,6 +27,7 @@ struct RootView: View {
                     case .system?: SystemView { pane = $0 }
                     case .tasks?: TasksView { pane = $0 }
                     case .studio?: StudioView(open: { pane = $0 }, studio: app.studio)
+                    case .meetings?: MeetingsView()
                     case .logs?: LogsView()
                     case .help?: HelpView()
                     case .chat(let id)?: ChatView(conversationID: id).id(id)
@@ -140,6 +141,12 @@ struct Sidebar: View {
                 Label(L("Modellen"), systemImage: "square.stack.3d.up").tag(Pane.models)
                 Label(L("Documenten"), systemImage: "doc.richtext").tag(Pane.documents)
                 Label(L("Beeld"), systemImage: "photo").tag(Pane.images)
+                HStack(spacing: 6) {
+                    Label(L("Gesprekkenbibliotheek"), systemImage: "waveform.badge.mic").lineLimit(1)
+                    Spacer(minLength: 0)
+                    if app.recorder.isActive { RecordingMark(paused: app.recorder.state == .paused) }
+                }
+                .tag(Pane.meetings)
                 Label(L("Taken"), systemImage: "clock.badge.checkmark").tag(Pane.tasks)
                 // three figures side by side are wider than the column of icons: at the normal size they touched the name
                 Label { Text(L("Studio")) } icon: { Image(systemName: "person.3.sequence").font(.system(size: 8.5, weight: .medium)) }.tag(Pane.studio)

@@ -24,6 +24,8 @@ struct MacAIMagicApp: App {
                 .environmentObject(app.documents)
                 .environmentObject(app.images)
                 .environmentObject(app.tasks)
+                .environmentObject(app.meetings)
+                .environmentObject(app.recorder)
                 .environmentObject(Settings.shared)
                 .background(MainWindow.Capture())
                 .frame(minWidth: 1000, minHeight: 680)
@@ -62,8 +64,8 @@ struct MacAIMagicApp: App {
         }
         .defaultSize(width: 980, height: 620)
 
-        // while tasks or a heartbeat can run with the window closed (Instellingen → Taken)
-        MenuBarExtra(isInserted: Binding(get: { settings.stayInMenuBar && app.hasBackgroundWork }, set: { _ in })) {
+        // while tasks or a heartbeat can run with the window closed (Instellingen → Taken), and always during a recording
+        MenuBarExtra(isInserted: Binding(get: { app.recorder.isActive || settings.stayInMenuBar && app.hasBackgroundWork }, set: { _ in })) {
             MenuBarView()
                 .environment(\.locale, Locale(identifier: settings.language))
                 .environmentObject(app)
@@ -72,7 +74,8 @@ struct MacAIMagicApp: App {
                 .environmentObject(app.tasks)
                 .environmentObject(Settings.shared)
         } label: {
-            Image(systemName: app.taskRuns.isEmpty ? "sparkles" : "sparkles.rectangle.stack")
+            if app.recorder.isActive { RecordingMark.menuBar }
+            else { Image(systemName: app.taskRuns.isEmpty ? "sparkles" : "sparkles.rectangle.stack") }
         }
 
         SwiftUI.Settings {
@@ -109,6 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated {
+            app?.recorder.stop()
             app?.store.saveNow()
             app?.engine.stopForQuit()
             app?.documentEngines.fast.stop()
@@ -125,7 +129,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The window closed: the app stops, unless tasks or a heartbeat should go on; then it stays in the menu bar.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         MainActor.assumeIsolated {
-            guard let app, Settings.shared.stayInMenuBar, app.hasBackgroundWork else { return true }
+            // a recording goes on, whatever the setting says; the menu bar shows it
+            guard let app, app.recorder.isActive || Settings.shared.stayInMenuBar && app.hasBackgroundWork else { return true }
             app.windowClosed()
             return false
         }

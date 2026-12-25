@@ -80,6 +80,10 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     /// Starts listening; every partial result goes to `onText`. Stop with `stopListening`.
     func startListening(onText: @escaping (String) -> Void) async {
         guard !starting, !listening else { return }
+        guard MeetingRecorder.active == nil else {
+            problem = L("Er loopt een opname. Inspreken kan weer als die gestopt is.")
+            return
+        }
         starting = true
         cancelled = false
         await begin(onText: onText)

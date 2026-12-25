@@ -374,7 +374,7 @@ final class FileSnapshots: @unchecked Sendable {
             }
             if info == FTS_D {
                 let name = String(cString: UnsafeRawPointer(e).advanced(by: MemoryLayout<FTSENT>.offset(of: \FTSENT.fts_name)!).assumingMemoryBound(to: CChar.self))
-                if Self.regenerated.contains(name) { fts_set(fts, e, FTS_SKIP) }
+                if Self.regenerated.contains(name) || name == "Meetings" && Paths.isMeeting(URL(fileURLWithPath: String(cString: e.pointee.fts_path))) { fts_set(fts, e, FTS_SKIP) }
                 continue
             }
             guard info == FTS_F || info == FTS_SL || info == FTS_SLNONE, let st = e.pointee.fts_statp?.pointee else { continue }

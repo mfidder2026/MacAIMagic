@@ -16,6 +16,9 @@ final class AppState: ObservableObject {
     let check = SystemCheck()
     let documents = DocumentStudio()
     let images = ImageMaker()
+    /// The Gesprekkenbibliotheek: recordings, apart from the conversations with the model.
+    let meetings: MeetingStore
+    let recorder: MeetingRecorder
     private(set) lazy var documentEngines = DocumentEngines(app: self, fast: givenFast)
     private let givenFast: EngineController?
     /// The app as the model sees it (app_status, app_action).
@@ -35,6 +38,7 @@ final class AppState: ObservableObject {
     /// What the last heartbeat found, for Instellingen → Taken.
     @Published var heartbeatStatus: String?
     private var tasksChanged: AnyCancellable?
+    private var recorderChanged: AnyCancellable?
     /// Telegram as a way into the chat (TelegramBridge.swift).
     private(set) lazy var telegram = TelegramBridge(
         service: .shared, chat: chat, store: store,
@@ -58,6 +62,12 @@ final class AppState: ObservableObject {
 
     /// What would be cut off by quitting or by another model, in a sentence; nil when nothing works.
     var workInProgress: String? {
+        if recorder.isActive { return L("Er wordt een gesprek opgenomen; wat er al is, blijft bewaard.") }
+        return modelWork
+    }
+
+    /// The same for the model only.
+    private var modelWork: String? {
         if chat.busy { return L("Het model werkt nog aan een antwoord.") }
         if documents.busy { return L("Er wordt nog aan een document geschreven.") }
         if images.busy { return L("Er wordt nog een afbeelding gemaakt.") }
@@ -66,13 +76,13 @@ final class AppState: ObservableObject {
 
     /// For a button that stops the model or starts another: asks when that cuts off work.
     func mayStopModel() -> Bool {
-        guard chat.busy || documents.busy, let work = workInProgress else { return true }
+        guard chat.busy || documents.busy, let work = modelWork else { return true }
         return Confirm.ask(L("Het model stoppen?"), L("\(work) Dat stopt dan ook."), yes: L("Stoppen"))
     }
 
     /// There is something that may run with the window closed.
     var hasBackgroundWork: Bool {
-        tasks.tasks.contains(where: \.enabled) || Settings.shared.heartbeat || !taskRuns.isEmpty
+        recorder.isActive || tasks.tasks.contains(where: \.enabled) || Settings.shared.heartbeat || !taskRuns.isEmpty
             || (Settings.shared.featureTelegram && TelegramService.shared.token != nil)
     }
 
@@ -102,6 +112,9 @@ final class AppState: ObservableObject {
 
     /// The app's own engines and results; a test gives its own, so it leaves the app's logs, slots and results alone.
     init(engine given: EngineController? = nil, fast: EngineController? = nil, bench givenBench: BenchmarkRunner? = nil) {
+        let library = MeetingStore()
+        meetings = library
+        recorder = MeetingRecorder(store: library)
         engine = given ?? EngineController()
         givenFast = fast
         bench = givenBench ?? BenchmarkRunner()
@@ -113,6 +126,7 @@ final class AppState: ObservableObject {
         chat.currentModel = { [weak self] in self?.engine.model ?? self?.selectedModel }
         // the menu bar item depends on the tasks
         tasksChanged = tasks.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        recorderChanged = recorder.$state.removeDuplicates().sink { [weak self] _ in self?.objectWillChange.send() }
         LocalModel.metrics = metrics
         engine.onStateChange = { [weak metrics] state in
             switch state {

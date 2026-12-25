@@ -101,6 +101,7 @@ final class HelpCenter: ObservableObject {
         case .logs?: "troubleshooting"
         case .tasks?: "tasks"
         case .studio?: "studio"
+        case .meetings?: "meetings"
         case .help?: "start"
         case .chat?: "chat"
         }

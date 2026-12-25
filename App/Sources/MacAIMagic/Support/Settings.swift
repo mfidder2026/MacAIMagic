@@ -171,6 +171,11 @@ final class Settings: ObservableObject {
     @AppStorage("featureVoice") var featureVoice = false
     @AppStorage("speakAnswers") var speakAnswers = false
     @AppStorage("voiceID") var voiceID = ""
+    // Gesprekkenbibliotheek
+    /// Time Machine also copies the recordings (it may write to a disk on the network).
+    @AppStorage("meetingsInBackup") var meetingsInBackup = false
+    /// Said once: without FileVault the recordings are not encrypted on the disk.
+    @AppStorage("meetingsFileVaultSeen") var meetingsFileVaultSeen = false
     // Instellingen → Telegram
     /// Talk with the model on this Mac through a Telegram bot of your own (off by default).
     @AppStorage("featureTelegram") var featureTelegram = false

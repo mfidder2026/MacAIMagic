@@ -246,7 +246,7 @@ final class HelpTests: XCTestCase {
 
     @MainActor func testEveryPageHasItsTopic() {
         let ids = Set(HelpCenter.topics("en").map(\.id))
-        for pane: Pane? in [.live, .models, .documents, .images, .compare, .cluster, .system, .help, .chat(UUID()), nil] {
+        for pane: Pane? in [.live, .models, .documents, .images, .compare, .cluster, .system, .meetings, .help, .chat(UUID()), nil] {
             XCTAssertTrue(ids.contains(HelpCenter.topic(for: pane)), "\(String(describing: pane))")
         }
         // the Help menu and the Experimental tab open these

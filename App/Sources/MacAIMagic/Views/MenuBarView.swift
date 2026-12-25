@@ -22,6 +22,12 @@ struct MenuBarView: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
+        if app.recorder.isActive {
+            Text(app.recorder.state == .paused ? L("Opname gepauzeerd") : L("Er loopt een opname"))
+            Button(L("Stop de opname")) { app.recorder.stop(); show(.meetings) }
+            Button(L("Gesprekkenbibliotheek")) { show(.meetings) }
+            Divider()
+        }
         Text(engine.state.isRunning ? L("Model geladen: \(engine.model?.name ?? "")") : L("Model niet geladen"))
         if !app.taskRuns.isEmpty {
             Text(L("Taken bezig: \(app.taskRuns.count)"))
