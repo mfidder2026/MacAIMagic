@@ -42,6 +42,9 @@ struct InfographicView: View {
                     column(info.right).frame(width: 652)
                 }
             }
+            if !info.also.isEmpty {
+                Text(words(L("Ook in het verslag: \(info.also.joined(separator: ", "))"))).font(font(21, "Medium")).foregroundStyle(Self.soft).fixedSize(horizontal: false, vertical: true)
+            }
             Text(L("Automatisch gemaakt uit een opname, op de eigen Mac. Controleer wat belangrijk is.")).font(font(18, "Medium")).foregroundStyle(Self.soft)
         }
         .foregroundStyle(Self.ink)

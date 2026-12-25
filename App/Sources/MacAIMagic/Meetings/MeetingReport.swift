@@ -194,7 +194,8 @@ struct MeetingReport: Codable, Equatable, Sendable {
         actions = list("actions").compactMap { v in
             guard let p = point(v) else { return nil }
             let d = v as? [String: Any] ?? [:]
-            var a = Action(text: p.text, sources: p.sources)
+            // an action is a line in a list, and its day comes right after it: no full stop
+            var a = Action(text: p.text.hasSuffix(".") && !p.text.hasSuffix("..") ? String(p.text.dropLast()) : p.text, sources: p.sources)
             a.owner = Self.owner(Self.text(d["owner"], 80), a.sources, t)
             a.due = Self.due(Self.text(d["due"], 80), a.sources, t)
             a.day = a.due.flatMap { MeetingDates.day($0, from: recorded) }
@@ -244,10 +245,10 @@ struct MeetingReport: Codable, Equatable, Sendable {
         return wanted.allSatisfy(there.contains)
     }
 
-    /// Only word for word, and at least four words.
+    /// Only word for word, at least four words, and no question: that says little on its own.
     static func quote(_ said: String, _ t: MeetingTranscript) -> Quote? {
         let text = said.trimmingCharacters(in: CharacterSet(charactersIn: "\"'“”„‘’«» ")), words = fold(text)
-        guard words.split(separator: " ").count >= 4, let s = t.segments.first(where: { fold($0.text).contains(words) }) else { return nil }
+        guard words.split(separator: " ").count >= 4, !text.hasSuffix("?"), let s = t.segments.first(where: { fold($0.text).contains(words) }) else { return nil }
         return Quote(text: text, source: s.id)
     }
 

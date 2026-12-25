@@ -62,7 +62,7 @@ final class InfographicTests: XCTestCase {
             func bare(_ s: String) -> String { s.lowercased().filter { $0.isLetter || $0.isNumber } }
             let there = bare(page.string ?? "")
             XCTAssertFalse((page.string ?? "").contains("…"), "\(n)")
-            var wanted = [info.title, info.outcome] + info.tiles.flatMap { [$0.value, $0.label] } + info.cards.map(\.title)
+            var wanted = [info.title, info.outcome] + info.also + info.tiles.flatMap { [$0.value, $0.label] } + info.cards.map(\.title)
             for b in info.cards.flatMap(\.blocks) {
                 switch b {
                 case .text(let s): wanted.append(s)
@@ -95,6 +95,28 @@ final class InfographicTests: XCTestCase {
         XCTAssertNotNil(InfographicImage.image(Infographic(MeetingReport(), meeting: m, transcript: nil), scale: 1))
     }
 
+    /// Found in the trial with a real model: a quote about the date stood under the tent, two chapters were gone without a
+    /// word, and an action nobody had taken did not say so.
+    func testNothingGoesMissingInSilence() {
+        var t = MeetingTranscript()
+        t.segments = (1...12).map { .init(id: $0, speaker: "S1", start: Double($0) * 10, end: Double($0) * 10 + 8, text: "Zin nummer \($0) van het gesprek.") }
+        var r = MeetingReport()
+        r.chapters = (0..<9).map { i in
+            .init(title: "Hoofdstuk \(i)", start: Double(i + 1) * 10, points: (0..<(i == 0 ? 1 : 2)).map { _ in .init(text: "Iets.", sources: [i + 1]) })
+        }
+        r.actions = [.init(text: "De koffer nakijken", sources: [2])]
+        let m = Meeting(title: "Overleg", date: MeetingReportTests.tuesday, duration: 60)
+        func quoted(_ i: Infographic) -> [String] { i.cards.filter { $0.blocks.contains { if case .quote = $0 { return true }; return false } }.map(\.title) }
+        r.quote = .init(text: "Zin nummer 1 van het gesprek.", source: 1)
+        var info = Infographic(r, meeting: m, transcript: t)
+        XCTAssertEqual(info.also, ["Hoofdstuk 0", "Hoofdstuk 7", "Hoofdstuk 8"])
+        XCTAssertEqual(quoted(info), [], "its chapter is not in the picture")
+        r.quote = .init(text: "Zin nummer 4 van het gesprek.", source: 4)
+        info = Infographic(r, meeting: m, transcript: t)
+        XCTAssertEqual(quoted(info), ["Hoofdstuk 3"])
+        XCTAssertTrue("\(info)".contains(L("Nog niemand")))
+    }
+
     func testNumbersAndQuotesMustHaveBeenSaid() {
         var t = MeetingReportTests.transcript
         t.correct(1, "Het budget is 40.000 euro, zei de directeur gisteren nog.")
@@ -106,6 +128,8 @@ final class InfographicTests: XCTestCase {
         XCTAssertEqual(MeetingReport.quote("“het budget is 40.000 euro”", t)?.source, 1)
         XCTAssertNil(MeetingReport.quote("Het budget is 45.000 euro", t))
         XCTAssertNil(MeetingReport.quote("het budget", t), "too short to be a quote")
+        t.correct(1, "Zullen we het budget op 40.000 euro zetten?")
+        XCTAssertNil(MeetingReport.quote("Zullen we het budget op 40.000 euro zetten?", t), "a question")
     }
 
     func testLongTextIsShortenedAtASentence() {

@@ -350,20 +350,24 @@ final class AppState: ObservableObject {
         defer { engine.leaveNothing = false }
         let (url, model) = try await documentEngines.endpoint(.heavy)
         try mayRead(url)
+        return meetingWriter(url, model, window: chat.contextLimit, kind: engine.kind)
+    }
+
+    func meetingWriter(_ url: URL, _ model: String, window: Int, kind: EngineController.Kind) -> MeetingWriter {
         let owner = UUID()
-        return MeetingWriter(window: chat.contextLimit) { [weak self] system, user, most, schema in
+        return MeetingWriter(window: window) { [weak self] system, user, most, schema in
             guard let self else { throw CancellationError() }
             guard await self.chat.gate.acquire(owner) else { throw CancellationError() }
             defer { Task { @MainActor in self.chat.gate.release(owner) } }
             try await self.mayRead(url)
             // Splash is not known to take a schema: there the text alone asks for the shape
-            let shape = await self.engine.kind == .llama ? schema : nil
+            let shape = kind == .llama ? schema : nil
             let format: [String: Any]? = shape.flatMap { s in
                 (try? JSONSerialization.jsonObject(with: Data(s.json.utf8))).map { ["type": "json_schema", "json_schema": ["name": s.name, "schema": $0]] }
             }
             let got = try await LocalModel.complete(url: url, model: model, system: system, user: user, maxTokens: most, temperature: 0.2,
                                                     json: format, plain: schema == nil)
-            return .init(text: got.text, cutOff: got.cutOff)
+            return .init(text: got.text, cutOff: got.cutOff, tokensPerSecond: got.tokensPerSecond)
         }
     }
 

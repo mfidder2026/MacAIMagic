@@ -42,9 +42,11 @@ struct Infographic: Equatable {
     /// The wide column and the narrow one.
     var left: [Card]
     var right: [Card]
+    /// The titles of the chapters there was no room for.
+    var also: [String]
     var language: String
 
-    static let mostCards = 6, mostPoints = 3, mostActions = 8
+    static let mostCards = 7, mostPoints = 3, mostActions = 8
 
     @MainActor init(_ r: MeetingReport, meeting m: Meeting, transcript t: MeetingTranscript?) {
         badge = r.kind.name
@@ -69,7 +71,7 @@ struct Infographic: Equatable {
         if !decided.isEmpty { side.append(Card(title: L("Besluiten"), icon: .check, tone: .mint, blocks: decided)) }
         let todo = r.actions.filter { !$0.isUnfounded }
         if !todo.isEmpty {
-            var blocks: [Block] = todo.prefix(Self.mostActions).map { .action(Task(text: $0.text, who: r.owner($0, in: t), due: $0.due, day: $0.day, done: $0.done)) }
+            var blocks: [Block] = todo.prefix(Self.mostActions).map { .action(Task(text: $0.text, who: r.owner($0, in: t) ?? L("Nog niemand"), due: $0.due, day: $0.day, done: $0.done)) }
             if todo.count > Self.mostActions { blocks.append(.text(L("En nog \(todo.count - Self.mostActions) in het verslag"))) }
             let done = todo.filter(\.done).count
             side.append(Card(title: L("Acties"), icon: .list, tone: .peach, status: done > 0 ? L("\(done) van \(todo.count) klaar") : nil, blocks: blocks))
@@ -84,11 +86,13 @@ struct Infographic: Equatable {
             let x = a.element.points.filter { !$0.isUnfounded }.count, y = b.element.points.filter { !$0.isUnfounded }.count
             return x == y ? a.offset < b.offset : x > y
         }.prefix(room).sorted { $0.offset < $1.offset }.map(\.element)
+        also = full.map(\.element).filter { c in !chosen.contains { $0.id == c.id } }.map(\.title)
         let tones: [Tone] = [.blue, .lilac, .rose]
         var main = chosen.enumerated().map { i, c in Card(title: c.title, icon: c.icon ?? .dot, tone: tones[i % tones.count], blocks: bullets(c.points, Self.mostPoints)) }
-        if let q = r.quote, !main.isEmpty {
-            // with the chapter it belongs to
-            let i = chosen.lastIndex { c in c.start <= (t?[q.source]?.start ?? 0) + 0.01 } ?? 0
+        // with the chapter it belongs to: the one that points at it, or else the one that had begun. Not in the picture, then
+        // the quote is not either (a trial put words about the date under the tent)
+        if let q = r.quote, let home = r.chapters.first(where: { $0.points.contains { $0.sources.contains(q.source) } })
+            ?? r.chapters.last(where: { $0.start <= (t?[q.source]?.start ?? 0) + 0.01 }), let i = chosen.firstIndex(where: { $0.id == home.id }) {
             main[i].blocks.append(.quote(q.text, by: t.flatMap { t in t[q.source].map { t.name($0.speaker) } }))
         }
         // the chapters first, then what follows from them; cut where the two columns come out most alike

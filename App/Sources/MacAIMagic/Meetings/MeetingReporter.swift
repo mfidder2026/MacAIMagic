@@ -2,7 +2,11 @@ import Foundation
 
 /// The language model for a meeting: how much it can read at once, and a question to it. The tests give their own.
 struct MeetingWriter: Sendable {
-    struct Answer: Sendable { var text: String; var cutOff = false }
+    struct Answer: Sendable {
+        var text: String
+        var cutOff = false
+        var tokensPerSecond: Double? = nil
+    }
     /// The context in tokens.
     var window: Int
     /// system, user, most tokens, and the shape of a JSON answer (nil: plain text).
@@ -74,13 +78,14 @@ struct MeetingReporter: Sendable {
             - Use only what was said. Never add, guess or round off. Leave out small talk.
             - Every point, decision, action and question has "sources": the numbers in square brackets of the paragraphs it comes from.
             - "owner" is the name of who takes the action on, exactly as in the transcript. Empty when nobody clearly does.
+            - Something that has to be done but that nobody took on yet is an action with an empty "owner", not an open question.
             - "due" is when, in exactly the words that were said ("vrijdag", "voor 1 maart"). Empty when nothing was said. Never work out a date.
             - A decision is only what was agreed, not what somebody proposed.
             - Speech recognition mishears names and terms. When a word is clearly one of the given names or terms, write that one.
             - "lead" is one to four words that say what the point is about.
             - "icon" is the one that fits the chapter best: \(MeetingIcon.allCases.map(\.rawValue).joined(separator: ", ")).
             - "facts" are at most four numbers that matter, such as an amount, a quantity or a size: "value" as it was said and "label" in a few words. Empty when there are none.
-            - "quote" is one telling sentence, word for word from the transcript. Empty when there is none.
+            - "quote" is one telling sentence (no question), word for word from the transcript. Empty when there is none.
 
             Answer with one JSON object and nothing else:
             {"title": "short title, at most 60 characters", "kind": "meeting, client, interview or talk", "outcome": "what came out of it, one sentence",

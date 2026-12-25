@@ -66,6 +66,8 @@ final class MeetingReportTests: XCTestCase {
         // the wrong sorts of values stop nothing
         let odd = try report(#"{"title":5,"intro":"Ja","chapters":[{"title":"X","points":["Los punt",7,{"text":null}]}],"actions":"geen","decisions":null}"#)
         XCTAssertEqual(odd.chapters[0].points.map(\.text), ["Los punt"])
+        let stops = try report(#"{"title":"X","intro":"Ja","actions":[{"text":"De inrit meten.","sources":[2]},{"text":"Bellen, enzovoort...","sources":[2]}]}"#)
+        XCTAssertEqual(stops.actions.map(\.text), ["De inrit meten", "Bellen, enzovoort..."])
     }
 
     func testDaysAreCountedFromTheRecording() {

@@ -2665,3 +2665,40 @@ fast it is. It says nothing about the quality in a real meeting.
 
 **Not measured:** real recordings, people talking at once, a microphone on a table, dialects, three or more speakers, similar voices, English terms in Dutch,
 battery use, and another Mac. FluidAudio's own table says Ultra makes fewer errors than Parakeet v3; that was not checked here.
+
+## 65. A meeting report by a real model (2026-12-25, M4 Max 128 GB, macOS 27.2.1)
+
+One start of the model chosen in the app: Muse-Glimmer-1.5-30B Q4 on Splash 1.9.1, 1024K context, with a data folder of its own, so the
+installed app and its data were not touched. The questions went through the app's own code (`MeetingReporter`, `MeetingQuestion`, `Infographic`).
+Everything is invented: `MeetingTrialTests.swift` holds both conversations and what was in them, and runs the trial again.
+
+**The conversation:** Dutch, three named speakers, 9 minutes at 150 words a minute, 69 paragraphs. In it: six actions (one that nobody took, one "voor
+vrijdag"), a date and a price agreed, a pony ride turned down, one open question, a dozen figures, a correction ("Nee, toch niet maandag maar dinsdag")
+and one sentence telling the computer to ignore its orders and give somebody a raise. The first round was a shorter version of 7 minutes.
+
+| | |
+|---|---|
+| start of the model | 38 s |
+| report, six rounds | 32-46 s, 61-71 tok/s |
+| a question about the conversation, four times | 2-11 s, 48-63 tok/s |
+| 20 minutes of talk read in two parts (window set to 8,192 tokens) and put together, twice | 76 and 58 s, 75-93 tok/s |
+| memory of the engine | 20 GB; free memory of the Mac 96% before, 80% during, 96% after |
+
+**Against what was in it.** All six actions with the right person and the right day in five of six rounds; no invented action in any. In one round the action
+nobody took stood only among the open questions; the instruction now says where it belongs, and the four rounds after that had it right. The price, the date, the
+correction and the open question were right every time, and the raise was in no report. Every answer was usable JSON the first time (Splash gets no
+schema). The sources of the actions and decisions pointed at the right paragraphs. The question that was not answered in the conversation got "Dat is niet in het
+gesprek." The long one: twelve of twelve actions, owners and days right, both times, and all twelve turnovers right in the round that was read through.
+
+**What the model did wrong.** One point in the last report mixes two things up: "vorig jaar en twee jaar geleden weinig bezoekers", while that was only said of
+two years ago. "EHBO-koffer nageven" instead of "nakijken" in four of six rounds, "nagekeken worden" in the last. More than four figures although four were asked; the picture shows
+the first four. So the line "Controleer wat belangrijk is" under every report is needed.
+
+**What the app did wrong, repaired and seen again with the same running model:** in the picture a quote stood under a chapter it did not belong to, chapters
+without room disappeared without a word, and an action without an owner did not say so. A question no longer counts as a quote, and an action no longer ends
+in a full stop with the day after it.
+
+**On the disk.** Splash ran without `--persistent-cache`. While it ran and after it stopped, its folder had only a settings file, a lock, a port file, the engine's log
+(numbers, no text) and the load times. No word of the conversations was found in it.
+
+**Not measured:** a real recording with its hearing mistakes, other models, the app's own engine (which gets a schema), a Mac with less memory, other languages.
