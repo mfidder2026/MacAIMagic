@@ -1,7 +1,7 @@
 ---
 title: Conversation library
 icon: waveform.badge.mic
-keywords: record recording conversation meeting microphone sound import m4a mp3 wav recover pause mark
+keywords: record recording conversation meeting microphone sound import m4a mp3 wav recover pause mark transcript text speakers speech model
 ---
 In the **Conversation library** you record a conversation and find it back later. Everything stays on this Mac.
 
@@ -19,6 +19,20 @@ In the **Conversation library** you record a conversation and find it back later
 
 ## Import a file
 Click **Import** or drag a sound file onto the list: m4a, mp3 or wav.
+
+## From speech to text
+1. Open the recording. The first time you download the speech models (654 MB).
+2. Choose the language. If you know how many people talk, choose that too: it tells them apart better.
+3. Click **Make transcript**. Then you see who said what, and when.
+
+- Click a time to listen from there. The paragraph you hear is coloured.
+- At the right you type the names of the speakers. If one person is there twice, merge them.
+- Click the name above a paragraph when somebody else said it.
+- The pencil corrects a text, the magnifying glass replaces a word everywhere. What the app heard is kept: click **changed** to put it back.
+
+> Check names, numbers and agreements. The app does not hear everything right, certainly when people talk at once.
+
+When the text is ready, the app keeps the sound as a smaller file. The app keeps no voice profiles: for a next conversation you type the names again.
 
 ## The app stopped during a recording
 The sound is still on the disk. Open the Conversation library and click **Recover**.

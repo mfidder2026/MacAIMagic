@@ -26,6 +26,7 @@ struct MacAIMagicApp: App {
                 .environmentObject(app.tasks)
                 .environmentObject(app.meetings)
                 .environmentObject(app.recorder)
+                .environmentObject(app.meetingWork)
                 .environmentObject(Settings.shared)
                 .background(MainWindow.Capture())
                 .frame(minWidth: 1000, minHeight: 680)

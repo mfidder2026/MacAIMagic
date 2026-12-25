@@ -41,6 +41,30 @@ enum MeetingAudio {
         return Double(f.length) / f.processingFormat.sampleRate
     }
 
+    struct Broken: LocalizedError { let errorDescription: String? }
+
+    /// AAC at 64 kbit/s, one channel. Throws when the result is not as long as what went in.
+    static func compress(_ from: URL, to: URL) throws {
+        let input = try AVAudioFile(forReading: from), format = input.processingFormat
+        try? FileManager.default.removeItem(at: to)
+        do {
+            let output = try AVAudioFile(forWriting: to, settings: [
+                AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: format.sampleRate,
+                AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 64_000,
+            ], commonFormat: .pcmFormatFloat32, interleaved: false)
+            guard format.channelCount == 1, let b = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 65_536) else {
+                throw Broken(errorDescription: "not one channel")
+            }
+            while input.framePosition < input.length {
+                try input.read(into: b)
+                guard b.frameLength > 0 else { break }
+                try output.write(from: b)
+            }
+        }
+        // the file is closed now, so what is read back is what is on disk
+        guard let was = duration(from), let now = duration(to), abs(was - now) < 0.2 else { throw Broken(errorDescription: "the length differs") }
+    }
+
     /// How loud a stretch of sound is, 0 (−60 dB or less) to 1.
     static func level(rms: Float) -> Float { min(max((20 * log10(max(rms, 1e-6)) + 60) / 60, 0), 1) }
 

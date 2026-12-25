@@ -1,0 +1,116 @@
+import Foundation
+
+/// The work after a recording, one meeting at a time. Each step leaves a file, so work that was broken off goes on where
+/// it was: the words (words.json), then the speakers and the paragraphs (transcript.json).
+@MainActor
+final class MeetingWork: ObservableObject {
+    enum Step: Equatable { case words, speakers, saving }
+    struct Now: Equatable {
+        let id: Meeting.ID
+        var step: Step
+        /// 0…1 within the step; nil while a model loads.
+        var part: Double?
+    }
+    struct Heard: Codable { var language: String; var words: [HeardWord] }
+
+    @Published private(set) var now: Now?
+    @Published private(set) var queue: [Meeting.ID] = []
+    /// Goes up when a meeting's files changed here: an open page reads them again.
+    @Published private(set) var finished = 0
+
+    private let store: MeetingStore
+    private let ears: MeetingEars
+    private var job: Task<Void, Never>?
+    private var cancelled: Set<Meeting.ID> = []
+
+    init(store: MeetingStore, ears: MeetingEars? = nil) {
+        self.store = store
+        self.ears = ears ?? FluidEars(folder: MeetingSpeech.shared.folder)
+    }
+
+    var busy: Bool { now != nil || !queue.isEmpty }
+    func isBusy(_ id: Meeting.ID) -> Bool { now?.id == id || queue.contains(id) }
+
+    /// What is being done to this meeting, for the page and the list.
+    func words(_ id: Meeting.ID) -> String {
+        guard let now, now.id == id else { return L("Wacht op een ander gesprek") }
+        switch now.step {
+        case .words: return L("Spraak wordt tekst…")
+        case .speakers: return L("Sprekers uit elkaar houden…")
+        case .saving: return L("Geluid verkleinen…")
+        }
+    }
+
+    /// Puts a meeting in the queue. `again`: also the words are made anew.
+    func transcribe(_ id: Meeting.ID, again: Bool = false) {
+        guard !isBusy(id), let m = store[id], m.stage != .recording, store.audio(id) != nil else { return }
+        if again { try? FileManager.default.removeItem(at: store.file(id, MeetingStore.wordsName)) }
+        store.update(id) { $0.problem = nil }
+        cancelled.remove(id)
+        queue.append(id)
+        if job == nil { job = Task { await run() } }
+    }
+
+    func cancel(_ id: Meeting.ID) {
+        queue.removeAll { $0 == id }
+        guard now?.id == id else { return }
+        cancelled.insert(id)
+        step?.cancel()
+    }
+
+    /// The tests wait for the queue.
+    func settle() async { await job?.value }
+
+    private var step: Task<Void, Error>?
+
+    private func run() async {
+        while let id = queue.first {
+            queue.removeFirst()
+            now = Now(id: id, step: .words, part: nil)
+            let started = Date()
+            let task = Task { try await self.make(id) }
+            step = task
+            do {
+                try await task.value
+                AppLog.info("gesprekken", "\(id) transcribed in \(Int(Date().timeIntervalSince(started))) s")
+            } catch {
+                if !(error is CancellationError), !cancelled.contains(id) {
+                    store.update(id) { $0.problem = error.localizedDescription }
+                    AppLog.error("gesprekken", "\(id): transcribing failed at \(now.map { "\($0.step)" } ?? "?")")
+                }
+            }
+            step = nil
+            cancelled.remove(id)
+            now = nil
+            finished += 1
+        }
+        // the memory is for the language model, not for a model that is done
+        await ears.rest()
+        job = nil
+        if !queue.isEmpty { job = Task { await run() } }
+    }
+
+    private func tell(_ id: Meeting.ID, _ step: Step) -> @Sendable (Double) -> Void {
+        { part in Task { @MainActor [weak self] in if self?.now?.id == id, self?.now?.step == step { self?.now?.part = part } } }
+    }
+
+    private func make(_ id: Meeting.ID) async throws {
+        guard let m = store[id], let sound = store.audio(id) else { return }
+        let language = m.language ?? AppLanguage.current.rawValue
+        var heard = store.read(Heard.self, id, MeetingStore.wordsName)
+        if heard?.language != language {
+            heard = Heard(language: language, words: try await ears.words(sound, language: language, progress: tell(id, .words)))
+            try Task.checkCancellation()
+            try store.write(heard, id, MeetingStore.wordsName)
+        }
+        let words = heard?.words ?? []
+        guard !words.isEmpty else { throw MeetingSpeech.Failure(errorDescription: L("Er is geen spraak gevonden in deze opname.")) }
+        now = Now(id: id, step: .speakers)
+        let turns = m.people == 1 ? [] : try await ears.turns(sound, speakers: m.people, progress: tell(id, .speakers))
+        try Task.checkCancellation()
+        try store.write(MeetingTranscript(words: words, turns: turns, language: language), id, MeetingStore.transcriptName)
+        store.update(id) { $0.stage = .transcribed; $0.problem = nil }
+        now = Now(id: id, step: .saving)
+        await store.keepSmall(id)
+    }
+}

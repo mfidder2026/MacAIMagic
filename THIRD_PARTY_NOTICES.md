@@ -60,3 +60,15 @@ The voice model Supertonic 3 is not included. When the user asks for it, and aft
 downloads the Core ML files of `FluidInference/supertonic-3-coreml`, made from `Supertone/supertonic-3`. The model is under
 the BigScience Open RAIL-M License (`licenses/Supertonic-3.txt`), whose restrictions on use (paragraph 5 and Attachment A)
 apply to everybody who uses it.
+
+The app contains [FluidAudio](https://github.com/FluidInference/FluidAudio) 0.18.8 by FluidInference (speech to text and
+telling speakers apart, for the Gesprekkenbibliotheek), unchanged, which includes a wrapper around
+[fastcluster](https://github.com/fastcluster/fastcluster), BSD 2-Clause License, Copyright: until package version 1.1.23:
+(c) 2011 Daniel Müllner; all changes from version 1.1.24 on: (c) Google Inc.
+
+The speech models are not included. When the user asks for them, the app downloads them from Hugging Face:
+
+- Parakeet Ultra: the Core ML files of `FluidInference/parakeet-ultra-coreml`, converted by Fluid Inference from NVIDIA's
+  model. Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/).
+- The speaker model: the Core ML files of `FluidInference/speaker-diarization-coreml`, converted and changed by Fluid
+  Inference from the work of pyannote, WeSpeaker and BUT Speech@FIT. Creative Commons Attribution 4.0.

@@ -19,6 +19,7 @@ final class AppState: ObservableObject {
     /// The Gesprekkenbibliotheek: recordings, apart from the conversations with the model.
     let meetings: MeetingStore
     let recorder: MeetingRecorder
+    let meetingWork: MeetingWork
     private(set) lazy var documentEngines = DocumentEngines(app: self, fast: givenFast)
     private let givenFast: EngineController?
     /// The app as the model sees it (app_status, app_action).
@@ -63,6 +64,7 @@ final class AppState: ObservableObject {
     /// What would be cut off by quitting or by another model, in a sentence; nil when nothing works.
     var workInProgress: String? {
         if recorder.isActive { return L("Er wordt een gesprek opgenomen; wat er al is, blijft bewaard.") }
+        if meetingWork.busy { return L("Er wordt nog aan een opname gewerkt; daarna kun je verder waar het gebleven was.") }
         return modelWork
     }
 
@@ -82,7 +84,7 @@ final class AppState: ObservableObject {
 
     /// There is something that may run with the window closed.
     var hasBackgroundWork: Bool {
-        recorder.isActive || tasks.tasks.contains(where: \.enabled) || Settings.shared.heartbeat || !taskRuns.isEmpty
+        recorder.isActive || meetingWork.busy || tasks.tasks.contains(where: \.enabled) || Settings.shared.heartbeat || !taskRuns.isEmpty
             || (Settings.shared.featureTelegram && TelegramService.shared.token != nil)
     }
 
@@ -115,6 +117,7 @@ final class AppState: ObservableObject {
         let library = MeetingStore()
         meetings = library
         recorder = MeetingRecorder(store: library)
+        meetingWork = MeetingWork(store: library)
         engine = given ?? EngineController()
         givenFast = fast
         bench = givenBench ?? BenchmarkRunner()

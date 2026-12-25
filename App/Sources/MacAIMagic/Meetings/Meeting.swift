@@ -27,6 +27,9 @@ struct Meeting: Codable, Identifiable, Hashable, Sendable {
     var informed: Bool? = nil
     /// The loudness over the whole recording (0…1), for the drawing of the sound.
     var peaks: [Float]? = nil
+    /// What is spoken, and by how many people, when the user said so.
+    var language: String? = nil
+    var people: Int? = nil
     /// Why the last step did not work.
     var problem: String? = nil
 }
@@ -125,6 +128,44 @@ final class MeetingStore: ObservableObject {
 
     static func title(_ date: Date) -> String {
         L("Gesprek van \(date.formatted(Date.FormatStyle(date: .long, time: .shortened, locale: Voice.locale)))")
+    }
+
+    // MARK: the text
+
+    static let wordsName = "words.json", transcriptName = "transcript.json"
+
+    func read<T: Decodable>(_ type: T.Type, _ id: Meeting.ID, _ name: String) -> T? {
+        (try? Data(contentsOf: file(id, name))).flatMap { try? Self.decoder.decode(type, from: $0) }
+    }
+
+    /// Not when the meeting was deleted meanwhile: its folder would come back.
+    func write<T: Encodable>(_ value: T, _ id: Meeting.ID, _ name: String) throws {
+        guard self[id] != nil else { throw CancellationError() }
+        try Self.write(Self.encoder.encode(value), to: file(id, name))
+    }
+
+    func transcript(_ id: Meeting.ID) -> MeetingTranscript? { read(MeetingTranscript.self, id, Self.transcriptName) }
+
+    /// The recording becomes a small file (about 29 MB an hour, a twelfth) and the large one goes, once the small one is
+    /// whole. Only after the text is made: that hears the original.
+    func keepSmall(_ id: Meeting.ID) async {
+        let from = file(id, Self.recordingName), part = file(id, "audio.part.m4a"), to = file(id, "audio.m4a")
+        guard self[id] != nil, id != live, FileManager.default.fileExists(atPath: from.path) else { return }
+        let done = await Task.detached { () -> String? in
+            do {
+                try MeetingAudio.compress(from, to: part)
+                try? FileManager.default.removeItem(at: to)
+                try FileManager.default.moveItem(at: part, to: to)
+                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: to.path)
+                try FileManager.default.removeItem(at: from)
+                return nil
+            } catch {
+                try? FileManager.default.removeItem(at: part)
+                return error.localizedDescription
+            }
+        }.value
+        if let done { AppLog.error("gesprekken", "\(id): the small sound file was not made, the recording stays: \(done)") }
+        else { objectWillChange.send() }
     }
 
     // MARK: changes

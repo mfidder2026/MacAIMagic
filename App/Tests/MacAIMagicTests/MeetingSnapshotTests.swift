@@ -15,7 +15,7 @@ final class MeetingSnapshotTests: XCTestCase {
 
     func shot(_ view: some View, _ app: AppState, _ name: String, size: NSSize = NSSize(width: 1180, height: 800)) throws {
         let root = ZStack { AuroraBackground(); view }
-            .environmentObject(app).environmentObject(app.meetings).environmentObject(app.recorder).environmentObject(Settings.shared)
+            .environmentObject(app).environmentObject(app.meetings).environmentObject(app.recorder).environmentObject(app.meetingWork).environmentObject(Settings.shared)
             .environmentObject(app.engine).environmentObject(app.models).environmentObject(app.metrics)
             .environmentObject(app.store).environmentObject(app.chat).environmentObject(app.tasks)
             .tint(Theme.accent).frame(width: size.width, height: size.height)
@@ -56,7 +56,12 @@ final class MeetingSnapshotTests: XCTestCase {
                         microphone: "MacBook Pro-microfoon", informed: true, peaks: Self.peaks)
         m.stage = .recorded
         try app.meetings.save(m)
-        try shot(MeetingPage(meeting: m, back: {}, delete: {}), app, "meetings-page")
+        try shot(MeetingPage(meeting: m, store: app.meetings, back: {}, delete: {}), app, "meetings-start")
+        var t = MeetingTranscriptTests.example
+        t.rename("S1", to: "Anna")
+        t.correct(2, "Dat klopt, de vergunning is er al.")
+        try app.meetings.write(t, m.id, MeetingStore.transcriptName)
+        try shot(MeetingPage(meeting: m, store: app.meetings, back: {}, delete: {}), app, "meetings-page")
     }
 
     /// MEETING_LONG=1: two hours of sound through the recorder's writer, nothing lost.

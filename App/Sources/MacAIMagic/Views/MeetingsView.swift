@@ -29,6 +29,7 @@ struct MeetingsView: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var store: MeetingStore
     @EnvironmentObject var recorder: MeetingRecorder
+    @EnvironmentObject var work: MeetingWork
     @ObservedObject private var settings = Settings.shared
     @State private var open: Meeting.ID?
     @State private var typed = ""
@@ -41,7 +42,7 @@ struct MeetingsView: View {
     var body: some View {
         Group {
             if let id = open, let m = store[id] {
-                MeetingPage(meeting: m, back: { open = nil }, delete: { deleting = m })
+                MeetingPage(meeting: m, store: store, back: { open = nil }, delete: { deleting = m }).id(id)
             } else {
                 library
             }
@@ -51,6 +52,7 @@ struct MeetingsView: View {
                             presenting: deleting) { m in
             Button(L("Verwijderen"), role: .destructive) {
                 do {
+                    work.cancel(m.id)
                     try store.delete(m.id)
                     if open == m.id { open = nil }
                 } catch { problem = error.localizedDescription }
@@ -159,7 +161,8 @@ struct MeetingsView: View {
                     Text(m.date.formatted(date: .long, time: .shortened)).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
-                Text(MeetingLook.state(m)).font(.caption).foregroundStyle(.secondary)
+                if work.isBusy(m.id) { ProgressView().controlSize(.small) }
+                Text(work.isBusy(m.id) ? work.words(m.id) : MeetingLook.state(m)).font(.caption).foregroundStyle(.secondary)
                 Text(MeetingPlayer.clock(m.duration)).font(.callout.monospacedDigit()).foregroundStyle(.secondary).frame(width: 64, alignment: .trailing)
             }
             .padding(.vertical, 8).padding(.horizontal, 6)
@@ -225,6 +228,8 @@ struct MeetingSettings: View {
             DetailToggle(L("Opnames in de reservekopie van Time Machine"),
                          detail: L("Uit: er is geen kopie van je opnames als de schijf stukgaat. Aan: Time Machine kan ze ook op een schijf in het netwerk zetten."),
                          isOn: Binding(get: { settings.meetingsInBackup }, set: { settings.meetingsInBackup = $0; store.applyBackup() }))
+            Divider()
+            SpeechModelsRow()
         }
         .padding(18)
         .frame(width: 380)
@@ -349,54 +354,5 @@ struct PlayerBar: View {
             .foregroundStyle(.primary)
             if let why = player.problem { Text(L("Het geluid kan niet worden afgespeeld: \(why)")).font(.caption).foregroundStyle(Theme.pink) }
         }
-    }
-}
-
-/// One recording.
-struct MeetingPage: View {
-    let meeting: Meeting
-    var back: () -> Void
-    var delete: () -> Void
-    @EnvironmentObject var store: MeetingStore
-    @StateObject private var player = MeetingPlayer()
-    @State private var title = ""
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack {
-                    Button(action: back) { Label(L("Alle opnames"), systemImage: "chevron.left") }.buttonStyle(.borderless)
-                    Spacer()
-                    Button(role: .destructive, action: delete) { Label(L("Verwijderen"), systemImage: "trash") }
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    TextField(L("Titel"), text: $title).textFieldStyle(.plain).font(.system(size: 28, weight: .bold, design: .rounded))
-                        .onSubmit { store.rename(meeting.id, to: title) }
-                    Text(facts).foregroundStyle(.secondary)
-                }
-                GlassCard(title: L("Geluid"), icon: "waveform") {
-                    PlayerBar(player: player, meeting: meeting)
-                    ForEach(meeting.marks, id: \.self) { m in
-                        Button { player.play(from: m) } label: { Label(L("Gemarkeerd op \(MeetingPlayer.clock(m))"), systemImage: "bookmark.fill") }.buttonStyle(.link)
-                    }
-                    ForEach(meeting.gaps, id: \.self) { g in
-                        Label(L("Op \(MeetingPlayer.clock(g.at)) ontbreekt \(MeetingPlayer.clock(g.seconds)): de Mac sliep of de microfoon was weg."), systemImage: "waveform.slash")
-                            .font(.caption).foregroundStyle(Theme.amber)
-                    }
-                }
-            }
-            .padding(28)
-            .frame(maxWidth: 1100, alignment: .leading)
-            .frame(maxWidth: .infinity)
-        }
-        .onAppear { title = meeting.title; player.open(store.audio(meeting.id)) }
-        .onDisappear { store.rename(meeting.id, to: title); player.close() }
-    }
-
-    private var facts: String {
-        var o = [meeting.date.formatted(date: .complete, time: .shortened), MeetingPlayer.clock(meeting.duration)]
-        if let mic = meeting.microphone { o.append(mic) }
-        if meeting.informed == true { o.append(L("deelnemers geïnformeerd")) }
-        return o.joined(separator: " · ")
     }
 }

@@ -69,6 +69,19 @@ struct VoiceDownload: Codable, Hashable {
     var size: UInt64 { files.reduce(0) { $0 + $1.size } }
 }
 
+/// A model that turns speech into text or tells speakers apart (Gesprekkenbibliotheek), downloaded when the user asks for it.
+struct SpeechDownload: Codable, Hashable {
+    let id: String
+    let name: String
+    let maker: String
+    let licence: String
+    let page: String
+    /// The version FluidAudio insists on finding written beside the files.
+    var revision: String? = nil
+    let files: [ModelFile]
+    var size: UInt64 { files.reduce(0) { $0 + $1.size } }
+}
+
 struct VisionInfo: Codable, Hashable {
     let id: String
     let local: String
@@ -87,6 +100,8 @@ struct ModelCatalog: Codable {
     var engines: [EngineDownload] = []
     /// Voices downloaded on request.
     var voices: [VoiceDownload] = []
+    /// The speech models of the Gesprekkenbibliotheek.
+    var speech: [SpeechDownload] = []
     var all: [ModelInfo] { models + images }
 
     init(models: [ModelInfo], vision: [VisionInfo], images: [ModelInfo] = [], engines: [EngineDownload] = []) {
@@ -103,6 +118,7 @@ struct ModelCatalog: Codable {
         images = try c.decodeIfPresent([ModelInfo].self, forKey: .images) ?? []
         engines = try c.decodeIfPresent([EngineDownload].self, forKey: .engines) ?? []
         voices = try c.decodeIfPresent([VoiceDownload].self, forKey: .voices) ?? []
+        speech = try c.decodeIfPresent([SpeechDownload].self, forKey: .speech) ?? []
     }
 
     static let shared: ModelCatalog = {
