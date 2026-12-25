@@ -52,7 +52,8 @@ struct TasksSettingsView: View {
                 DetailToggle(L("In de menubalk blijven als het venster dicht is"), detail: L("Alleen als er taken of een heartbeat aan staan. Dan kunnen ze doorgaan met het venster dicht; MacAIMagic staat dan rechtsboven in de menubalk."), isOn: $settings.stayInMenuBar)
                 Toggle(L("Het model stoppen als het venster dicht gaat"), isOn: $settings.stopModelOnClose)
                     .disabled(!settings.stayInMenuBar)
-                Toggle(L("Start bij inloggen"), isOn: Binding(get: { atLogin }, set: { on in setLogin(on) }))
+                Toggle(L("Start bij inloggen"), isOn: Binding(get: { atLogin }, set: { on in setLogin(on) })).disabled(TestBuild.isActive)
+                if TestBuild.isActive { Text(L("Dit is de testversie: taken, heartbeat, delen, Telegram en starten bij inloggen staan hier uit.")).font(.caption).foregroundStyle(.orange) }
                 if let loginProblem { Text(loginProblem).font(.caption).foregroundStyle(.orange) }
                 if SMAppService.mainApp.status == .requiresApproval {
                     Text(L("macOS wil dit eerst laten goedkeuren: Systeeminstellingen → Algemeen → Inloggen.")).font(.caption).foregroundStyle(.orange)

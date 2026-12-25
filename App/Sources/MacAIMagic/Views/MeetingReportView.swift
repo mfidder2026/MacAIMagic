@@ -11,16 +11,18 @@ struct ReportView: View {
         ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    // the picture first, before anything of the report
+                    InfographicCard(report: report, meeting: meeting, transcript: doc.transcript).id("picture")
                     if let t = doc.transcript, t.revision != report.transcript {
                         Label(L("De tekst is na dit verslag veranderd. Klik op Verwerk om het verslag bij te werken; wat je zelf aanpaste, blijft staan."), systemImage: "arrow.triangle.2.circlepath")
                             .font(.callout).foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
                     }
-                    InfographicCard(report: report, meeting: meeting, transcript: doc.transcript).id("picture")
                     intro.id("intro")
                     ForEach(report.chapters) { c in chapter(c).id(c.id.uuidString) }
                     points(L("Besluiten"), "checkmark.seal", Theme.mint, report.decisions).id("decisions")
                     actions.id("actions")
                     points(L("Open vragen"), "questionmark.circle", Theme.amber, report.openQuestions).id("questions")
+                    if let t = doc.transcript { FullTranscript(transcript: t, gaps: meeting.gaps, player: player) }
                 }
                 .padding(.bottom, 28)
             }
@@ -75,6 +77,60 @@ struct ReportView: View {
             Button { doc.edit { $0.actions.append(.init(text: L("Nieuwe actie"), edited: true)) } } label: { Label(L("Actie toevoegen"), systemImage: "plus") }
                 .buttonStyle(.borderless)
         }
+    }
+}
+
+/// The whole conversation under the report, to read and to listen to; correcting it is on its own tab. The rows are made when
+/// they come into view, so two hours scroll as smoothly as two minutes.
+struct FullTranscript: View {
+    let transcript: MeetingTranscript
+    let gaps: [Meeting.Gap]
+    let player: MeetingPlayer
+    @State private var current: Int?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(L("Volledig transcript"), systemImage: "text.quote").font(.system(.title3, design: .rounded).weight(.bold)).id("transcript")
+            LazyVStack(alignment: .leading, spacing: 4) {
+                ForEach(transcript.items(gaps)) { i in
+                    if case .said(let s) = i { row(s) } else { UnheardRow(item: i, player: player) }
+                }
+            }
+        }
+        .onReceive(player.$time) { t in
+            let now = player.playing || t > 0 ? transcript.segment(at: t)?.id : nil
+            if now != current { current = now }
+        }
+    }
+
+    private func row(_ s: MeetingTranscript.Segment) -> some View {
+        let color = SpeakerLook.color(s.speaker, transcript)
+        return HStack(alignment: .top, spacing: 12) {
+            Button(MeetingPlayer.clock(s.start)) { player.play(from: s.start) }
+                .buttonStyle(.link).font(.callout.monospacedDigit()).frame(width: 58, alignment: .trailing).help(L("Luister vanaf hier"))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(transcript.name(s.speaker)).font(.callout.weight(.semibold)).foregroundStyle(color)
+                Text(s.text).textSelection(.enabled).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .background(current == s.id ? color.opacity(0.13) : .clear, in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+/// Where words are missing: sound that was not understood, or that is not in the recording.
+struct UnheardRow: View {
+    let item: MeetingTranscript.Item
+    let player: MeetingPlayer
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Button(MeetingPlayer.clock(item.start)) { player.play(from: item.start) }
+                .buttonStyle(.link).font(.callout.monospacedDigit()).frame(width: 58, alignment: .trailing).help(L("Luister vanaf hier"))
+            Label(item.note ?? "", systemImage: "waveform.slash").font(.callout).foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(10)
     }
 }
 

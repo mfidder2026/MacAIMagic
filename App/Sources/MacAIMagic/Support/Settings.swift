@@ -6,7 +6,8 @@ final class Settings: ObservableObject {
     static let shared: Settings = {
         Portable.start()   // a portable start reads its settings from the drive first
         // (not portable: it would take this Mac's settings from before 1.6, such as the rights to write and run)
-        if !Portable.isActive { carryOverFormerSettings() }
+        if TestBuild.isActive { TestBuild.start() }
+        else if !Portable.isActive { carryOverFormerSettings() }
         return Settings()
     }()
 

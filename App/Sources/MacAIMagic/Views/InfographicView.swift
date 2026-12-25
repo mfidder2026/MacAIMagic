@@ -198,7 +198,7 @@ struct InfographicCard: View {
         GlassCard(title: L("Afbeelding"), icon: "photo") {
             if let drawn {
                 Button { large = true } label: {
-                    Image(nsImage: drawn).resizable().scaledToFit().frame(maxHeight: 440).clipShape(RoundedRectangle(cornerRadius: 12))
+                    Image(nsImage: drawn).resizable().scaledToFit().frame(maxWidth: 900).clipShape(RoundedRectangle(cornerRadius: 12))
                 }
                 .buttonStyle(.plain).frame(maxWidth: .infinity).help(L("Vergroot")).accessibilityLabel(L("Afbeelding van het verslag"))
             }

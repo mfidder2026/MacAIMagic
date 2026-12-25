@@ -72,8 +72,8 @@ enum DocxCompose {
     }
 
     /// `template`: a template's bytes, or nil for the built-in plain house style.
-    static func build(template: Data?, markdown: String, to out: URL, images: ImageResolver? = nil) throws -> Report {
-        let pkg = try template.map { try DocxPackage(data: $0) } ?? plainTemplate()
+    static func build(template: Data?, markdown: String, cover: Bool = true, to out: URL, images: ImageResolver? = nil) throws -> Report {
+        let pkg = try template.map { try DocxPackage(data: $0) } ?? plainTemplate(cover: cover)
         let draft = DocumentDraft(markdown: markdown)
         let model = DocModel(pkg)
         var report = Report()
@@ -133,8 +133,8 @@ enum DocxCompose {
         { name in name.hasPrefix("word/media/") ? pkg.data(name).map { ($0, (name as NSString).pathExtension) } : nil }
     }
 
-    /// Without a template of the project: a plain, tidy document with a title and a table of contents.
-    static func plainTemplate() throws -> DocxPackage {
+    /// Without a template of the project: a plain, tidy document with a title and a table of contents, or without those two.
+    static func plainTemplate(cover: Bool = true) throws -> DocxPackage {
         let w = "xmlns:w=\"\(OOXML.wordNamespace)\""
         let toc = "<w:p><w:pPr><w:pStyle w:val=\"TOC1\"/></w:pPr><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r>"
             + "<w:r><w:instrText xml:space=\"preserve\"> TOC \\o \"1-3\" \\h \\z \\u </w:instrText></w:r>"
@@ -163,7 +163,7 @@ enum DocxCompose {
             + ["top", "left", "bottom", "right", "insideH", "insideV"].map { "<w:\($0) w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"A6A6A6\"/>" }.joined()
             + "</w:tblBorders></w:tblPr></w:style></w:styles>"
         let document = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:document \(w) xmlns:r=\"\(OOXML.drawing["r"] ?? "")\"><w:body>"
-            + "<w:p><w:pPr><w:pStyle w:val=\"Title\"/></w:pPr><w:r><w:t>{{titel}}</w:t></w:r></w:p>" + toc
+            + (cover ? "<w:p><w:pPr><w:pStyle w:val=\"Title\"/></w:pPr><w:r><w:t>{{titel}}</w:t></w:r></w:p>" + toc : "")
             + "<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:r><w:t>-</w:t></w:r></w:p>"
             + "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr>"
             + "</w:body></w:document>"

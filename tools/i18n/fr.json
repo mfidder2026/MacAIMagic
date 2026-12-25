@@ -1683,5 +1683,11 @@
  "Vraag over dit gesprek": "Question sur cette conversation",
  "Vragen en antwoorden worden niet bewaard.": "Les questions et réponses ne sont pas enregistrées.",
  "Zoek in titels, teksten en verslagen…": "Rechercher dans les titres, textes et comptes rendus…",
- "Ook in het verslag: %@": "Aussi dans le compte rendu : %@"
+ "Ook in het verslag: %@": "Aussi dans le compte rendu : %@",
+ "Dit is de testversie: taken, heartbeat, delen, Telegram en starten bij inloggen staan hier uit.": "Ceci est la version de test : les tâches, le heartbeat, le partage, Telegram et le démarrage à l'ouverture de session y sont désactivés.",
+ "Volledig transcript": "Transcription complète",
+ "Onbekende spreker": "Intervenant inconnu",
+ "Niet verstaan, %@ tot %@": "Non compris, de %@ à %@",
+ "Afbeelding, verslag en transcript als Word-document…": "Image, compte rendu et transcription en document Word…",
+ "Afbeelding, verslag en transcript als PDF…": "Image, compte rendu et transcription en PDF…"
 }

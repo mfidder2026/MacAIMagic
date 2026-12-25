@@ -18,7 +18,48 @@ struct MeetingTranscript: Codable, Equatable, Sendable {
         var heard: String? = nil
     }
 
+    /// Sound without words between these times: clearly something was heard, but not what.
+    struct Unheard: Codable, Hashable, Sendable { var start: Double; var end: Double }
+    /// The conversation from start to end, with what is missing in its place.
+    enum Item: Identifiable, Equatable {
+        case said(Segment), unheard(Unheard), missing(Meeting.Gap)
+        var id: String {
+            switch self {
+            case .said(let s): return "\(s.id)"
+            case .unheard(let u): return "u\(u.start)"
+            case .missing(let g): return "g\(g.at)"
+            }
+        }
+        var start: Double {
+            switch self {
+            case .said(let s): return s.start
+            case .unheard(let u): return u.start
+            case .missing(let g): return g.at
+            }
+        }
+        /// What stands there instead of words.
+        var note: String? {
+            switch self {
+            case .said: return nil
+            case .unheard(let u): return L("Niet verstaan, \(MeetingPlayer.clock(u.start)) tot \(MeetingPlayer.clock(u.end))")
+            case .missing(let g): return L("Op \(MeetingPlayer.clock(g.at)) ontbreekt \(MeetingPlayer.clock(g.seconds)): de Mac sliep of de microfoon was weg.")
+            }
+        }
+    }
+
+    /// Every paragraph once and in its order; what is missing goes before the first paragraph that begins after it.
+    func items(_ gaps: [Meeting.Gap] = []) -> [Item] {
+        var notes: [Item] = ((unheard ?? []).map(Item.unheard) + gaps.map(Item.missing)).sorted { $0.start < $1.start }
+        var out: [Item] = []
+        for s in segments {
+            while let n = notes.first, n.start < s.start { out.append(n); notes.removeFirst() }
+            out.append(.said(s))
+        }
+        return out + notes
+    }
+
     var language = "nl"
+    var unheard: [Unheard]? = nil
     var speakers: [Speaker] = []
     var segments: [Segment] = []
     /// Goes up with every change: a report or picture made from an earlier one is out of date.
@@ -29,6 +70,11 @@ struct MeetingTranscript: Codable, Equatable, Sendable {
     /// A pause that begins a new paragraph, and how long a paragraph runs before the next end of a sentence closes it.
     static let pause = 1.5
     static let long = 60.0
+
+    /// The speaker of words for whom no voice was found.
+    static let nobody = "S0"
+    /// So far from everybody's turns a word belongs to nobody known.
+    static let far = 3.0
 
     /// Who says a word: whoever talks at its middle, else the nearest.
     static func speaker(at x: Double, in turns: [SpeakerTurn]) -> String? {
@@ -41,15 +87,17 @@ struct MeetingTranscript: Codable, Equatable, Sendable {
         return ".?!…".contains(last)
     }
 
-    init(words: [HeardWord] = [], turns: [SpeakerTurn] = [], language: String = "nl") {
+    /// `alone`: there is one speaker, so nobody had to be told apart.
+    init(words: [HeardWord] = [], turns: [SpeakerTurn] = [], language: String = "nl", alone: Bool = true) {
         self.language = language
         var names: [String: String] = [:]
         var last: HeardWord?
         for w in words where !w.text.trimmingCharacters(in: .whitespaces).isEmpty {
-            let found = Self.speaker(at: (w.start + w.end) / 2, in: turns) ?? ""
+            let middle = (w.start + w.end) / 2, found = Self.speaker(at: middle, in: turns) ?? ""
+            let known = turns.isEmpty ? alone : turns.contains { middle > $0.start - Self.far && middle < $0.end + Self.far }
             // numbered in the order they first speak
-            let who = names[found] ?? "S\(names.count + 1)"
-            names[found] = who
+            let who = known ? names[found] ?? "S\(names.count + 1)" : Self.nobody
+            if known { names[found] = who }
             if !speakers.contains(where: { $0.id == who }) { speakers.append(Speaker(id: who)) }
             let text = w.text.trimmingCharacters(in: .whitespaces)
             if let i = segments.indices.last, let before = last, segments[i].speaker == who, w.start - before.end <= Self.pause,
@@ -67,7 +115,7 @@ struct MeetingTranscript: Codable, Equatable, Sendable {
 
     func name(_ speaker: String) -> String {
         if let n = speakers.first(where: { $0.id == speaker })?.name, !n.isEmpty { return n }
-        return L("Spreker \(speaker.dropFirst())")
+        return speaker == Self.nobody ? L("Onbekende spreker") : L("Spreker \(speaker.dropFirst())")
     }
 
     subscript(_ id: Int) -> Segment? { segments.first { $0.id == id } }

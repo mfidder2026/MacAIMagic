@@ -97,7 +97,7 @@ struct MeetingsView: View {
         HStack(spacing: 14) {
             Image(systemName: "waveform.badge.mic").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.brand)
             VStack(alignment: .leading, spacing: 2) {
-                Text(L("Gesprekkenbibliotheek")).font(.system(size: 30, weight: .bold, design: .rounded))
+                Text(L("Gesprekkenbibliotheek")).font(.system(size: 30, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
                 Text(L("Neem een gesprek op en vind het terug. Alles blijft op deze Mac.")).foregroundStyle(.secondary)
             }
             Spacer(minLength: 12)
@@ -218,6 +218,7 @@ struct MeetingsView: View {
     private func bringIn(_ urls: [URL]) {
         guard !urls.isEmpty, !bringingIn else { return }
         bringingIn = true
+        problem = nil
         Task {
             for u in urls {
                 do { try await store.bringIn(u) } catch { problem = "\(u.lastPathComponent): \(error.localizedDescription)" }

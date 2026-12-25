@@ -72,6 +72,68 @@ final class MeetingFindTests: XCTestCase {
         XCTAssertTrue(text.contains(L("deelnemers geïnformeerd")))
     }
 
+    /// The saved report of the trial, with the conversation it was made from (MeetingTrialTests).
+    static func trial() throws -> (MeetingReport, Meeting, MeetingTranscript) {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/meeting-report.json")
+        var m = MeetingTrialTests.meeting, t = MeetingTrialTests.openDay
+        m.stage = .reported
+        m.gaps = [.init(at: 300, seconds: 12)]
+        t.unheard = [.init(start: 200, end: 212)]
+        t.speakers.append(.init(id: MeetingTranscript.nobody))
+        t.assign(20, to: MeetingTranscript.nobody)
+        t.revision = 1
+        return (try MeetingStore.decoder.decode(MeetingReport.self, from: Data(contentsOf: file)), m, t)
+    }
+
+    /// The picture, then the report, then every paragraph with who and when; and what is missing, in its place.
+    func testTheExportsHoldTheWholeConversation() async throws {
+        let (r, m, t) = try Self.trial()
+        func bare(_ s: String) -> String { s.filter { !$0.isWhitespace && $0 != "\u{AD}" && $0 != "-" } }
+        for f in [MeetingExport.Format.markdown, .pdf, .word] {
+            let url = base.appendingPathComponent("all.\(f.ending)")
+            try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+            try await MeetingExport.write(f, m, report: r, transcript: t, sound: nil, to: url)
+            let data = try Data(contentsOf: url)
+            var text = ""
+            if let d = ProcessInfo.processInfo.environment["KEEP_EXPORTS"] { try data.write(to: URL(fileURLWithPath: d).appendingPathComponent(url.lastPathComponent)) }
+            switch f {
+            case .pdf:
+                let doc = try XCTUnwrap(PDFDocument(data: data))
+                XCTAssertTrue(bare(try XCTUnwrap(doc.page(at: 0)?.string)).contains(bare(r.outcome)), "the picture is the first page")
+                XCTAssertFalse(try XCTUnwrap(doc.page(at: 0)?.string).contains(L("Volledig transcript")))
+                // line by line from the top, as on the paper: PDFKit's own order differs now and then; without the page numbers
+                for i in 1..<doc.pageCount {
+                    let page = try XCTUnwrap(doc.page(at: i))
+                    let rows = (page.selection(for: page.bounds(for: .mediaBox))?.selectionsByLine() ?? []).map { ($0.bounds(for: page), $0.string ?? "") }
+                    XCTAssertTrue(rows.contains { $0.0.midY < 50 && $0.1.contains("\(i + 1)") }, "the page number")
+                    let lowest = rows.filter { $0.0.midY >= 50 }.min { $0.0.midY < $1.0.midY }?.1.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    XCTAssertFalse(t.segments.contains { lowest == "\(t.name($0.speaker)) \(MeetingPlayer.clock($0.start))" }, "a name alone at the bottom: \(lowest)")
+                    text += rows.filter { $0.0.midY >= 50 }.sorted { abs($0.0.midY - $1.0.midY) > 4 ? $0.0.midY > $1.0.midY : $0.0.minX < $1.0.minX }.map(\.1).joined(separator: "\n") + "\n"
+                }
+            case .word:
+                XCTAssertEqual(DocxValidator.validate(data), [])
+                let blocks = DocModel(try DocxPackage(data: data)).blocks.map(\.text)
+                text = blocks.joined(separator: "\n")
+                XCTAssertFalse(text.contains("!["))
+                XCTAssertFalse(blocks.first?.contains(m.title) ?? true, "the picture comes before the title")
+            default: text = String(decoding: data, as: UTF8.self)
+            }
+            let all = bare(text)
+            var from = try XCTUnwrap(all.range(of: bare(L("Volledig transcript")))).upperBound
+            XCTAssertLessThan(try XCTUnwrap(all.range(of: bare(L("Besluiten")))).lowerBound, from, "\(f): the report comes first")
+            for i in t.items(m.gaps) {
+                var wanted = bare(i.note ?? "")
+                if case .said(let s) = i { wanted = bare(s.text) }
+                guard let found = all.range(of: wanted, range: from..<all.endIndex) else { return XCTFail("\(f): \(i)") }
+                if case .said(let s) = i {
+                    let between = all[from..<found.lowerBound]
+                    XCTAssertTrue(between.contains(bare(t.name(s.speaker))) && between.contains(MeetingPlayer.clock(s.start)), "\(f): \(between)")
+                }
+                from = found.upperBound
+            }
+        }
+    }
+
     func testSubtitlesFitAndFollowTheTime() {
         let s = MeetingExport.srt(MeetingReportTests.long(3))
         let cues = s.components(separatedBy: "\n\n").filter { !$0.isEmpty }.map { $0.components(separatedBy: "\n") }

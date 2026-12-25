@@ -42,6 +42,46 @@ final class SkillSizeTests: XCTestCase {
     }
 }
 
+/// The test version beside the installed app (the tests run as a normal app: there it changes nothing).
+final class TestBuildTests: XCTestCase {
+    func testTheNormalAppKeepsItsNames() throws {
+        XCTAssertFalse(TestBuild.isActive)
+        XCTAssertEqual(TestBuild.folderName, "MacAIMagic")
+        XCTAssertEqual(MCPKeychain.service, "MacAIMagic connectors")
+        XCTAssertFalse(try CommandSandbox.profile(.init(root: FileManager.default.temporaryDirectory)).contains("macaimagic.test"))
+    }
+
+    func testItsStartValuesTurnOffWhatWorksByItself() throws {
+        let name = "macaimagic-testbuild", d = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { d.removePersistentDomain(forName: name) }
+        for k in TestBuild.off { d.set(true, forKey: k) }
+        TestBuild.start(d)
+        for k in TestBuild.off { XCTAssertFalse(d.bool(forKey: k), k) }
+        // the engines take the port and the two after it: none may be the installed app's
+        let own = Set([d.integer(forKey: "port"), d.integer(forKey: "port") + 1, d.integer(forKey: "port") + 2, d.integer(forKey: "sharePort")])
+        XCTAssertEqual(own.count, 4)
+        XCTAssertTrue(own.isDisjoint(with: [8080, 8081, 8082, 8090, 8091, 8092]))
+    }
+
+    func testTheInstalledAppsDataIsClosed() throws {
+        let home = URL(fileURLWithPath: "/Users/iemand")
+        XCTAssertTrue(TestBuild.isInstalledData("/Users/iemand/Library/Application Support/MacAIMagic/conversations.json", home: home))
+        XCTAssertTrue(TestBuild.isInstalledData("/Users/iemand/Library/Application Support/macaimagic", home: home))
+        XCTAssertFalse(TestBuild.isInstalledData("/Users/iemand/Library/Application Support/MacAIMagic Test/models", home: home))
+        let p = try CommandSandbox.profile(.init(root: FileManager.default.temporaryDirectory), closed: TestBuild.installedData(home: home))
+        XCTAssertTrue(p.contains("(subpath \"/Users/iemand/Library/Application Support/MacAIMagic\")"))
+    }
+
+    func testItLeavesTheInstalledAppsEnginesAlone() {
+        let list = """
+          100 1 /Applications/MacAIMagic.app/Contents/Resources/engine/llama-server --port 8080
+          200 1 /Users/iemand/Applications/MacAIMagic Test.app/Contents/Resources/engine/llama-server --port 8180
+        """
+        XCTAssertEqual(EngineOrphans.pids(inProcessList: list, app: "/Users/iemand/Applications/MacAIMagic Test.app"), [200])
+        XCTAssertEqual(EngineOrphans.pids(inProcessList: list), [100, 200])
+    }
+}
+
 /// The portable build's folder and start values (the tests run as a normal app, so portable mode itself is off).
 final class PortableTests: XCTestCase {
     func testTheDataFolderSitsNextToTheAppAndStartsOffline() {

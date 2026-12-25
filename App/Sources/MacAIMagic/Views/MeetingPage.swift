@@ -126,13 +126,19 @@ struct MeetingPage: View {
                         .pickerStyle(.segmented).labelsHidden().fixedSize()
                     }
                     if let t = doc.transcript, tab == .text {
-                        TranscriptView(transcript: t, player: player, doc: doc)
+                        TranscriptView(transcript: t, gaps: meeting.gaps, player: player, doc: doc)
                     } else if let t = doc.transcript, tab == .ask {
                         MeetingAskView(meeting: meeting, transcript: t, player: player, doc: doc)
                     } else if let r = doc.report, !work.isBusy(meeting.id) {
                         ReportView(report: r, meeting: meeting, player: player, doc: doc)
                     } else {
-                        ScrollView { MeetingStart(meeting: meeting, hasText: doc.transcript != nil).padding(.bottom, 24) }
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 18) {
+                                MeetingStart(meeting: meeting, hasText: doc.transcript != nil)
+                                if let t = doc.transcript, !work.isBusy(meeting.id) { FullTranscript(transcript: t, gaps: meeting.gaps, player: player) }
+                            }
+                            .padding(.bottom, 24)
+                        }
                     }
                 }
                 ScrollView { MeetingSide(meeting: meeting, player: player, doc: doc, showText: tab == .text).padding(.bottom, 24) }.frame(width: 250)
@@ -357,6 +363,7 @@ enum SpeakerLook {
 
 struct TranscriptView: View {
     let transcript: MeetingTranscript
+    var gaps: [Meeting.Gap] = []
     let player: MeetingPlayer
     let doc: MeetingDoc
     @State private var current: Int?
@@ -373,7 +380,11 @@ struct TranscriptView: View {
             tools
             ScrollViewReader { scroll in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 4) { ForEach(transcript.segments) { row($0).id($0.id) } }
+                    LazyVStack(alignment: .leading, spacing: 4) {
+                        ForEach(transcript.items(gaps)) { i in
+                            if case .said(let s) = i { row(s).id(s.id) } else { UnheardRow(item: i, player: player) }
+                        }
+                    }
                         .padding(.bottom, 24)
                 }
                 .onReceive(player.$time) { t in
@@ -500,6 +511,7 @@ struct MeetingSide: View {
                         if !r.decisions.isEmpty { place(L("Besluiten"), "decisions") }
                         place(L("Acties"), "actions")
                         if !r.openQuestions.isEmpty { place(L("Open vragen"), "questions") }
+                        if doc.transcript != nil { place(L("Volledig transcript"), "transcript") }
                     }
                 }
             }

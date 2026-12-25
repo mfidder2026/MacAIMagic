@@ -51,7 +51,7 @@ struct MCPConfigFile: Codable {
 
 /// Tokens for connectors, in the login Keychain under the service "MacAIMagic connectors".
 enum MCPKeychain {
-    static let service = "MacAIMagic connectors"
+    static let service = TestBuild.folderName + " connectors"
 
     static func set(_ value: String, for account: String) {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]

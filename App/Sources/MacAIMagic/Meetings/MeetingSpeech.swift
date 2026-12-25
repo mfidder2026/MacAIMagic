@@ -172,11 +172,41 @@ actor FluidEars: MeetingEars {
         var state = TdtDecoderState.make(decoderLayers: AsrModelVersion.ultra.decoderLayers)
         do {
             let heard = try await asr.transcribe(sound, decoderState: &state, language: Language(rawValue: language))
-            return buildWordTimings(from: heard.tokenTimings ?? []).map { HeardWord(text: $0.word, start: $0.startTime, end: $0.endTime) }
+            let timed = buildWordTimings(from: heard.tokenTimings ?? []).map { HeardWord(text: $0.word, start: $0.startTime, end: $0.endTime) }
+            return Self.whole(heard.text, timed, length: MeetingAudio.duration(sound) ?? 0)
         } catch ASRError.invalidAudioData {
             // less than a moment of sound: nothing was said
             return []
         }
+    }
+
+    /// The words with their times, and those of the recognizer's text that got no time between their neighbours, so none is
+    /// lost. Where the two only write something differently, the words with a time stay.
+    nonisolated static func whole(_ text: String, _ timed: [HeardWord], length: Double) -> [HeardWord] {
+        let said = text.split(whereSeparator: \.isWhitespace).map(String.init), have = timed.map(\.text)
+        guard said != have, !said.isEmpty else { return timed }
+        let change = said.difference(from: have)
+        var gone = Set<Int>(), new = Set<Int>()
+        for c in change {
+            switch c {
+            case .remove(let i, _, _): gone.insert(i)
+            case .insert(let i, _, _): new.insert(i)
+            }
+        }
+        guard !new.isEmpty else { return timed }
+        var out: [HeardWord] = [], i = 0, j = 0
+        while i < have.count || j < said.count {
+            var kept: [HeardWord] = [], extra: [String] = []
+            while i < have.count, gone.contains(i) { kept.append(timed[i]); i += 1 }
+            while j < said.count, new.contains(j) { extra.append(said[j]); j += 1 }
+            if kept.isEmpty, !extra.isEmpty {
+                let from = out.last?.end ?? 0, to = max(i < timed.count ? timed[i].start : max(length, from), from), one = (to - from) / Double(extra.count)
+                for (n, w) in extra.enumerated() { out.append(HeardWord(text: w, start: from + Double(n) * one, end: from + Double(n + 1) * one)) }
+            }
+            out += kept
+            if i < have.count, j < said.count { out.append(timed[i]); i += 1; j += 1 }
+        }
+        return out
     }
 
     func turns(_ sound: URL, speakers count: Int?, progress: @escaping @Sendable (Double) -> Void) async throws -> [SpeakerTurn] {

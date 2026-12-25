@@ -93,7 +93,7 @@ final class DocumentStudio: ObservableObject {
     /// folder such as Documents, and that must not happen at the start of the app.
     init(folder: URL? = nil, root: URL? = nil) {
         let documents = Portable.dataRoot ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        self.root = root ?? documents.appendingPathComponent(Portable.dataRoot == nil ? "MacAIMagic" : "Documenten", isDirectory: true)
+        self.root = root ?? documents.appendingPathComponent(Portable.dataRoot == nil ? TestBuild.folderName : "Documenten", isDirectory: true)
         self.folder = folder ?? Self.lastFolder() ?? self.root.appendingPathComponent(L("Mijn project"), isDirectory: true)
         projects = Settings.shared.documentProjects.split(separator: "\n").map { URL(fileURLWithPath: String($0), isDirectory: true) }
         if folder != nil { load() }

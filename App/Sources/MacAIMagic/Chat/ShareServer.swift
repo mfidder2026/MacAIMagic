@@ -49,7 +49,7 @@ final class ShareServer: ObservableObject {
     func apply() {
         let s = Settings.shared
         if s.shareEnabled && s.shareCode.isEmpty { s.shareCode = Self.newCode() }
-        let on = s.shareEnabled || s.sharePhone
+        let on = (s.shareEnabled || s.sharePhone) && !TestBuild.isActive
         let wanted = on ? UInt16(clamping: s.sharePort) : 0
         if wanted == port, (listener != nil) == on { return }
         stop()

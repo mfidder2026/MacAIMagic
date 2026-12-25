@@ -3,11 +3,16 @@
 # Output: dist/MacAIMagic.app
 # PORTABLE=1: dist/portable/MacAIMagic Portable.app, the same program with its own bundle id; it keeps everything in a
 # folder MacAIMagic-data next to itself on a USB drive and starts offline (App/Sources/MacAIMagic/Support/Portable.swift).
+# TEST=1: dist/test/MacAIMagic Test.app, to try a version beside the installed app, with its own bundle id, folders and
+# ports (App/Sources/MacAIMagic/Support/TestBuild.swift). scripts/install_test_app.sh puts it in ~/Applications.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 if [ "${PORTABLE:-0}" = "1" ]; then
   NAME="MacAIMagic Portable"; BUNDLE_ID="app.fremen.macaimagic.portable"; APP="$ROOT/dist/portable/MacAIMagic Portable.app"
   PORTABLE_KEY="<key>MacAIMagicPortable</key><true/>"
+elif [ "${TEST:-0}" = "1" ]; then
+  NAME="MacAIMagic Test"; BUNDLE_ID="app.fremen.macaimagic.test"; APP="$ROOT/dist/test/MacAIMagic Test.app"
+  PORTABLE_KEY="<key>MacAIMagicTest</key><true/>"; ICON_ARGS=(--test); NOTARIZE=0
 else
   NAME="MacAIMagic"; BUNDLE_ID="app.fremen.macaimagic"; APP="$ROOT/dist/MacAIMagic.app"; PORTABLE_KEY=""
 fi
@@ -38,7 +43,7 @@ else
 fi
 
 ICONSET="$ROOT/dist/AppIcon.iconset"
-swift "$ROOT/scripts/make_icon.swift" "$ICONSET"
+swift "$ROOT/scripts/make_icon.swift" "$ICONSET" ${ICON_ARGS[@]+"${ICON_ARGS[@]}"}
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 rm -rf "$ICONSET"
 
@@ -101,5 +106,5 @@ fi
 # The app was built in place: a Finder window on dist/ saw the bundle before its icon was in it and keeps showing the
 # blank placeholder. A new date on the bundle and a fresh registration make Finder and the Dock read the icon again.
 touch "$APP"
-[ "${PORTABLE:-0}" = "1" ] || /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP" || true
+[ "${PORTABLE:-0}" = "1" ] || [ "${TEST:-0}" = "1" ] || /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP" || true
 echo "klaar: $APP"

@@ -197,7 +197,7 @@ final class SystemToolsTests: XCTestCase {
 
     /// A real change on a test domain: the value before, the change, the record, and undo back to the value before.
     func testApplyAndUndoRoundTrip() async throws {
-        let domain = "app.fremen.macaimagic.test"
+        let domain = "app.fremen.macaimagic.unittest"   // not the id of MacAIMagic Test, whose settings this would wipe
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer {
             try? FileManager.default.removeItem(at: folder)

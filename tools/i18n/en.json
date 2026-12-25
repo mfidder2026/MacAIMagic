@@ -1683,5 +1683,11 @@
  "Vraag over dit gesprek": "Question about this conversation",
  "Vragen en antwoorden worden niet bewaard.": "Questions and answers are not saved.",
  "Zoek in titels, teksten en verslagen…": "Search titles, texts and reports…",
- "Ook in het verslag: %@": "Also in the report: %@"
+ "Ook in het verslag: %@": "Also in the report: %@",
+ "Dit is de testversie: taken, heartbeat, delen, Telegram en starten bij inloggen staan hier uit.": "This is the test version: tasks, heartbeat, sharing, Telegram and starting at login are off here.",
+ "Volledig transcript": "Full transcript",
+ "Onbekende spreker": "Unknown speaker",
+ "Niet verstaan, %@ tot %@": "Not understood, %@ to %@",
+ "Afbeelding, verslag en transcript als Word-document…": "Picture, report and transcript as a Word document…",
+ "Afbeelding, verslag en transcript als PDF…": "Picture, report and transcript as PDF…"
 }

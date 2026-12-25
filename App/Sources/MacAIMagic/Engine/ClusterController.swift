@@ -302,7 +302,7 @@ final class ClusterController: NSObject, ObservableObject {
     }
 
     func startHelper(bind override: String? = nil) {
-        guard server == nil else { return }
+        guard server == nil, !TestBuild.isActive else { return }
         guard let bin = Paths.engineBinary("ggml-rpc-server") else {
             helperLog = [L("ggml-rpc-server niet gevonden: bouw de engine opnieuw (scripts/build_engine.sh).")]
             return

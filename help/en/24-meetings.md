@@ -45,8 +45,16 @@ Click **Process**. The app then starts the language model you chose, and that wr
 
 The app only sends a conversation to a model on this Mac itself. If the model runs on more computers, or the engine can be reached from the network, the app stops and says why.
 
+## The page of a conversation
+A processed conversation opens with the picture. Below it is the report, and below that the **full transcript**: every paragraph with who said it and when. At the right, **Contents** takes you to a part.
+
+- Click a time to listen from there.
+- Correcting and searching is done on the **Transcript** tab. The page shows the same text.
+- **Unknown speaker**: the app understood the words, but did not recognize the voice.
+- **Not understood, 12:04 to 12:31**: there was clearly sound, but the app made no words of it. Listen to that part yourself. Silence is not listed.
+
 ## The picture
-Above the report is a picture with the main points. The app draws it itself from the report; no model is involved. When you change the report, the picture changes with it.
+At the top is a picture with the main points. The app draws it itself from the report; no model is involved. When you change the report, the picture changes with it.
 
 - Click it to see it large.
 - With **Copy** you paste it into a mail or document. With **Save as PNG…** or **Save as PDF…** you make a file of it.
@@ -59,7 +67,7 @@ Choose **Ask** above the report and type what you want to know. The model answer
 Type a word above the list. The app searches titles, texts and reports. Click a sentence it found to begin there in the text.
 
 ## Exporting
-Click the share sign at the top right. You choose Word, PDF, Markdown, the picture, subtitles (SRT) or the sound. When you choose a folder in iCloud or another cloud, the app asks first.
+Click the share sign at the top right. You choose Word, PDF, Markdown, the picture, subtitles (SRT) or the sound. Word and PDF hold the picture first, then the report and then the full transcript. Markdown holds the report and the transcript. When you choose a folder in iCloud or another cloud, the app asks first.
 
 ## By itself after every recording
 Want it by itself after every recording? Switch on **Process as soon as it stops** in the settings at the top right.

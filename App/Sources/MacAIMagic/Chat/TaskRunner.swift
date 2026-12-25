@@ -21,6 +21,7 @@ extension AppState {
             self.approvalNeeded(a)
             self.telegram.approval(a, isTask: self.taskRuns[a.conversation] != nil)
         }
+        guard !TestBuild.isActive else { return }   // nothing starts by itself there
         _ = telegram
         TelegramService.shared.start()
         taskTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in

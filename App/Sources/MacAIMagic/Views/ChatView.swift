@@ -34,7 +34,7 @@ struct ChatView: View {
                 }
             }
         }
-        .navigationTitle(conversation?.displayTitle ?? "MacAIMagic")
+        .navigationTitle(conversation?.displayTitle ?? TestBuild.folderName)
     }
 
     private var chatColumn: some View {

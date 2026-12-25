@@ -147,7 +147,7 @@ final class TelegramService: ObservableObject {
 
     func start() {
         guard poll == nil else { return }
-        guard Settings.shared.featureTelegram || testToken != nil else { status = .off; return }
+        guard Settings.shared.featureTelegram && !TestBuild.isActive || testToken != nil else { status = .off; return }
         guard let bot else { status = .noToken; return }
         status = .connecting
         generation += 1

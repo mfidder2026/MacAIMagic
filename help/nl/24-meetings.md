@@ -45,8 +45,16 @@ Klik op **Verwerk**. De app start dan het taalmodel dat je hebt gekozen, en dat 
 
 De app stuurt een gesprek alleen naar een model op deze Mac zelf. Draait het model over meer computers, of is de engine bereikbaar vanaf het netwerk, dan stopt de app en zegt waarom.
 
+## De pagina van een gesprek
+Een verwerkt gesprek opent met de afbeelding. Daaronder staat het verslag, en daaronder het **volledige transcript**: elke alinea met wie het zei en wanneer. Rechts spring je met **Inhoud** naar een onderdeel.
+
+- Klik op een tijd om vanaf daar te luisteren.
+- Verbeteren en zoeken doe je op het tabblad **Transcript**. De pagina toont dezelfde tekst.
+- **Onbekende spreker**: de app verstond de woorden, maar herkende de stem niet.
+- **Niet verstaan, 12:04 tot 12:31**: daar was duidelijk geluid, maar de app maakte er geen woorden van. Luister dat stuk zelf. Stilte staat er niet bij.
+
 ## De afbeelding
-Boven het verslag staat een afbeelding met de hoofdpunten. De app tekent die zelf uit het verslag; er komt geen model aan te pas. Pas je het verslag aan, dan verandert de afbeelding mee.
+Bovenaan staat een afbeelding met de hoofdpunten. De app tekent die zelf uit het verslag; er komt geen model aan te pas. Pas je het verslag aan, dan verandert de afbeelding mee.
 
 - Klik erop om hem groot te zien.
 - Met **Kopieer** plak je hem in een mail of document. Met **Bewaar als PNG…** of **Bewaar als PDF…** maak je er een bestand van.
@@ -59,7 +67,7 @@ Kies **Vraag** boven het verslag en typ wat je wilt weten. Het model antwoordt a
 Typ een woord boven de lijst. De app zoekt in titels, teksten en verslagen. Klik op een gevonden zin om daar in de tekst te beginnen.
 
 ## Exporteren
-Klik rechtsboven op het deelteken. Je kiest Word, PDF, Markdown, de afbeelding, ondertitels (SRT) of het geluid. Kies je een map in iCloud of een andere cloud, dan vraagt de app het eerst.
+Klik rechtsboven op het deelteken. Je kiest Word, PDF, Markdown, de afbeelding, ondertitels (SRT) of het geluid. In Word en PDF staat eerst de afbeelding, dan het verslag en dan het volledige transcript. In Markdown staan het verslag en het transcript. Kies je een map in iCloud of een andere cloud, dan vraagt de app het eerst.
 
 ## Vanzelf na elke opname
 Wil je het na elke opname vanzelf? Zet dan rechtsboven bij de instellingen **Na het stoppen meteen verwerken** aan.

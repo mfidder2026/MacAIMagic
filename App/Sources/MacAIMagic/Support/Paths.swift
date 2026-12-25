@@ -14,6 +14,11 @@ enum Paths {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         // a portable app whose drive cannot be written keeps to a folder of its own, never an installed MacAIMagic's
         let dir = base.appendingPathComponent(Portable.isActive ? "MacAIMagic Portable" : "MacAIMagic", isDirectory: true)
+        if TestBuild.isActive {
+            let dir = base.appendingPathComponent(TestBuild.name, isDirectory: true)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            return dir
+        }
         // before 1.6 the app had another name: its folder (models, conversations, measurements) moves along once
         let former = base.appendingPathComponent("Mac" + "DeepSeek", isDirectory: true)
         if !FileManager.default.fileExists(atPath: dir.path), FileManager.default.fileExists(atPath: former.path) {
@@ -26,7 +31,7 @@ enum Paths {
     /// The version of the running app; nil when it runs from source, without a bundle.
     static var appVersion: String? {
         // (under the tests the bundle is the test runner's, with a version of its own)
-        guard Bundle.main.bundleIdentifier == "app.fremen.macaimagic" || Portable.isActive else { return nil }
+        guard Bundle.main.bundleIdentifier == "app.fremen.macaimagic" || Portable.isActive || TestBuild.isActive else { return nil }
         return Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
     }
 
@@ -48,7 +53,7 @@ enum Paths {
     /// ~/Pictures/MacAIMagic, where the images go; made when the first image is.
     static var picturesFolder: URL {
         if let root = Portable.dataRoot { return root.appendingPathComponent("Afbeeldingen", isDirectory: true) }
-        return FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0].appendingPathComponent("MacAIMagic", isDirectory: true)
+        return FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0].appendingPathComponent(TestBuild.folderName, isDirectory: true)
     }
     /// The user's notes for the model in every conversation (a work folder can add its own MACAIMAGIC.md).
     static var generalNotes: URL {

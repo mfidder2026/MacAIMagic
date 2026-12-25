@@ -126,7 +126,8 @@ enum CommandSandbox {
     // MARK: - profile
 
     /// The profile in sandbox-exec's language. The last rule that fits an action decides.
-    static func profile(_ policy: Policy, git guardian: GitGuard? = nil, home: URL = FileManager.default.homeDirectoryForCurrentUser, appData: URL = Paths.appSupport) throws -> String {
+    static func profile(_ policy: Policy, git guardian: GitGuard? = nil, home: URL = FileManager.default.homeDirectoryForCurrentUser, appData: URL = Paths.appSupport,
+                        closed: [String] = TestBuild.isActive ? TestBuild.installedData() : []) throws -> String {
         func quoted(_ path: String) throws -> String {
             guard !path.contains(where: \.isNewline), !path.contains("\0") else { throw Failure.path(path) }
             return "\"" + path.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
@@ -158,6 +159,7 @@ enum CommandSandbox {
         // recorded conversations are closed whatever the work folder is
         p += "(deny file-read* file-write* \(try folders([data + "/Meetings"])) (prefix \(try quoted(data + "/meetings.search.sqlite"))))\n"
         p += "(deny file-read* file-write* \(try folders(inHome(secrets))))\n"
+        if !closed.isEmpty { p += "(deny file-read* file-write* \(try folders(closed.map(real))))\n(deny user-preference-read (preference-domain \"app.fremen.macaimagic.test\"))\n" }
         // the ways out: an app or a job started by another process runs without the fence
         p += """
         (deny lsopen)

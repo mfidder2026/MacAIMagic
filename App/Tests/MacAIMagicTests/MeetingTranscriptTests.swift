@@ -61,6 +61,89 @@ final class MeetingTranscriptTests: XCTestCase {
         XCTAssertTrue(MeetingTranscript(words: [], turns: turns).segments.isEmpty)
     }
 
+    // MARK: nothing is lost
+
+    /// Any mix of speakers, silences and words far from everybody's turns: every word once, in order.
+    func testEveryWordEndsUpInTheTextOnce() {
+        var random = SystemRandomNumberGenerator()
+        for round in 0..<60 {
+            var at = 0.0, words: [HeardWord] = [], turns: [SpeakerTurn] = []
+            for part in 0..<Int.random(in: 1...25, using: &random) {
+                let from = at
+                for _ in 0..<Int.random(in: 1...40, using: &random) {
+                    words.append(HeardWord(text: "w\(words.count)" + (Bool.random() ? "." : ""), start: at, end: at + 0.3))
+                    at += [0.3, 0.4, 1.6, 9].randomElement()!
+                }
+                // now and then nobody was recognized
+                if part % 4 != 3 { turns.append(SpeakerTurn(speaker: "\(Int.random(in: 1...4, using: &random))", start: from, end: at)) }
+                at += [0, 2, 40].randomElement()!
+            }
+            for alone in [true, false] {
+                let t = MeetingTranscript(words: words, turns: alone ? [] : turns, alone: alone)
+                XCTAssertEqual(t.segments.flatMap { $0.text.components(separatedBy: " ") }, words.map(\.text), "round \(round)")
+                XCTAssertEqual(t.segments.map(\.id), Array(1...t.segments.count))
+                XCTAssertTrue(t.segments.allSatisfy { s in t.speakers.contains { $0.id == s.speaker } })
+                // what is missing comes between the paragraphs and takes none away
+                let said = t.items([.init(at: 0, seconds: 3), .init(at: at / 2, seconds: 9), .init(at: at + 5, seconds: 1)])
+                XCTAssertEqual(said.compactMap { if case .said(let s) = $0 { return s }; return nil }, t.segments)
+                XCTAssertEqual(said.count, t.segments.count + 3)
+            }
+        }
+    }
+
+    func testWordsWithoutAVoiceAreOfAnUnknownSpeaker() {
+        let turns = [SpeakerTurn(speaker: "7", start: 0, end: 3)]
+        var t = MeetingTranscript(words: Self.say("Goedemorgen allemaal.", at: 0) + Self.say("Wie zei dit?", at: 60), turns: turns, alone: false)
+        XCTAssertEqual(t.segments.map(\.speaker), ["S1", "S0"])
+        XCTAssertEqual(t.name("S0"), L("Onbekende spreker"))
+        XCTAssertEqual(t.segments[1].text, "Wie zei dit?")
+        XCTAssertEqual(t.newSpeaker(), "S2")
+        t.rename("S0", to: "Karel")
+        XCTAssertEqual(t.name("S0"), "Karel")
+        XCTAssertEqual(MeetingTranscript(words: Self.say("Hallo", at: 0), turns: [], alone: false).segments.map(\.speaker), ["S0"], "no voice found at all")
+        XCTAssertEqual(MeetingTranscript(words: Self.say("Hallo", at: 0), turns: [], alone: true).segments.map(\.speaker), ["S1"], "one person was chosen")
+    }
+
+    /// A word of the recognizer that got no time is put back between its neighbours.
+    func testAWordWithoutATimeIsPutBack() {
+        let timed = [HeardWord(text: "De", start: 1, end: 1.2), HeardWord(text: "is", start: 3, end: 3.2), HeardWord(text: "12.000", start: 3.3, end: 4)]
+        let all = FluidEars.whole("Ja De offerte is 12000 euro nu", timed, length: 10)
+        XCTAssertEqual(all.map(\.text), ["Ja", "De", "offerte", "is", "12.000"], "written differently: what has a time stays")
+        XCTAssertEqual(all.map(\.start), all.map(\.start).sorted())
+        XCTAssertEqual(FluidEars.whole("De is 12.000 euro.", timed, length: 10).map(\.text), ["De", "is", "12.000", "euro."])
+        XCTAssertEqual(FluidEars.whole("De is 12.000", timed, length: 10), timed)
+        XCTAssertEqual(FluidEars.whole("een twee", [], length: 4).map(\.end), [2, 4])
+    }
+
+    func testSoundWithoutWordsIsNamedAndSilenceIsNot() throws {
+        // half a second each: 20 s of talking, 30 s that differ, 10 s of talking
+        let talk = [Float](repeating: 0.6, count: 40), words = Self.say((1...49).map { "w\($0)" }.joined(separator: " "), at: 0) + Self.say((1...24).map { "x\($0)" }.joined(separator: " "), at: 50)
+        func found(_ between: Float) -> [MeetingTranscript.Unheard] { MeetingAudio.unheard(talk + [Float](repeating: between, count: 60) + talk.prefix(20), words: words) }
+        XCTAssertEqual(found(0.55).count, 1)
+        XCTAssertEqual(try XCTUnwrap(found(0.55).first).start, 20, accuracy: 0.6)
+        XCTAssertEqual(try XCTUnwrap(found(0.55).first).end, 50, accuracy: 0.6)
+        XCTAssertEqual(found(0.02), [], "silence")
+        XCTAssertEqual(found(0.3), [], "a hum, much softer than the talking")
+        // a door that slams is no talking
+        var bang = [Float](repeating: 0.02, count: 60); bang[30] = 0.9
+        XCTAssertEqual(MeetingAudio.unheard(talk + bang + talk.prefix(20), words: words), [])
+        XCTAssertEqual(MeetingAudio.unheard([], words: words), [])
+        XCTAssertEqual(MeetingAudio.unheard(talk, words: []), [])
+        // real sound in a file: a tone that goes on after the words
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        let url = base.appendingPathComponent("a.caf"), w = try MeetingAudioWriter(url)
+        w.append(MeetingTests.tone(20))
+        w.finish(url)
+        let levels = MeetingAudio.levels(url)
+        XCTAssertEqual(levels.count, 40)
+        let missed = MeetingAudio.unheard(levels, words: Self.say("een twee drie", at: 0))
+        XCTAssertEqual(missed.count, 1)
+        XCTAssertEqual(try XCTUnwrap(missed.first).end, 20, accuracy: 0.1)
+        var t = MeetingTranscript(words: Self.say("een twee drie", at: 0))
+        t.unheard = [.init(start: 724, end: 751)]
+        XCTAssertEqual(t.items().last?.note, L("Niet verstaan, \("12:04") tot \("12:31")"))
+    }
+
     // MARK: corrections
 
     func testCorrectingKeepsWhatWasHeard() {

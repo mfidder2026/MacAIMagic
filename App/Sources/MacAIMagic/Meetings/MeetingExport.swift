@@ -1,5 +1,6 @@
 import AppKit
 import CoreText
+import SwiftUI
 import UniformTypeIdentifiers
 
 /// A report or text as a file to pass on. Nothing here reads anything but what is handed over.
@@ -9,8 +10,8 @@ enum MeetingExport {
         var id: String { rawValue }
         var name: String {
             switch self {
-            case .word: return L("Verslag als Word-document…")
-            case .pdf: return L("Verslag als PDF…")
+            case .word: return L("Afbeelding, verslag en transcript als Word-document…")
+            case .pdf: return L("Afbeelding, verslag en transcript als PDF…")
             case .markdown: return L("Verslag en transcript als Markdown…")
             case .picture: return L("Afbeelding als PNG…")
             case .subtitles: return L("Transcript als ondertitels (SRT)…")
@@ -42,6 +43,8 @@ enum MeetingExport {
 
     enum Line: Equatable {
         case title(String), small(String), heading(String), lead(String), body(String), strong(String)
+        /// A paragraph of the conversation.
+        case said(who: String, at: String, text: String)
         /// `done`: a box, ticked or not; nil: a plain point.
         case point(done: Bool?, lead: String, text: String, after: String)
     }
@@ -83,6 +86,14 @@ enum MeetingExport {
         return o
     }
 
+    /// The whole conversation, nothing left out.
+    static func lines(_ t: MeetingTranscript, _ m: Meeting) -> [Line] {
+        [.heading(L("Volledig transcript"))] + t.items(m.gaps).map { i in
+            if case .said(let s) = i { return .said(who: flat(t.name(s.speaker)), at: MeetingPlayer.clock(s.start), text: flat(s.text)) }
+            return .small(i.note ?? "")
+        }
+    }
+
     // MARK: Markdown and Word
 
     static func markdown(_ lines: [Line], boxes: Bool = true) -> String {
@@ -95,6 +106,7 @@ enum MeetingExport {
             case .heading(let s): text = "## " + s
             case .lead(let s), .strong(let s): text = "**" + s + "**"
             case .body(let s): text = s
+            case .said(let who, let at, let s): text = "**\(who)** (\(at))\n\n\(s)"
             case .point(let done, let lead, let s, let after):
                 isPoint = true
                 // Word gets a sign: a task list is no list there
@@ -107,16 +119,12 @@ enum MeetingExport {
         return o + "\n"
     }
 
-    static func markdown(_ t: MeetingTranscript) -> String {
-        t.segments.map { "**\(flat(t.name($0.speaker)))** (\(MeetingPlayer.clock($0.start)))\n\n\(flat($0.text))" }.joined(separator: "\n\n") + "\n"
-    }
-
-    /// With the picture under the title.
+    /// The picture, the report and the whole conversation.
     @MainActor static func word(_ r: MeetingReport, _ m: Meeting, _ t: MeetingTranscript?, to url: URL) throws {
         let name = "afbeelding.png", picture = InfographicImage.png(Infographic(r, meeting: m, transcript: t))
-        var text = markdown(lines(r, m, t), boxes: false)
-        if picture != nil, let at = text.range(of: "\n\n## ") { text.insert(contentsOf: "\n\n![\(L("Afbeelding van het verslag"))](\(name))", at: at.lowerBound) }
-        let made = try DocxCompose.build(template: nil, markdown: text, to: url, images: { $0 == name ? picture.map { ($0, "png") } : nil })
+        var text = markdown(lines(r, m, t) + (t.map { lines($0, m) } ?? []), boxes: false)
+        if picture != nil { text = "![\(L("Afbeelding van het verslag"))](\(name))\n\n" + text }
+        let made = try DocxCompose.build(template: nil, markdown: text, cover: false, to: url, images: { $0 == name ? picture.map { ($0, "png") } : nil })
         if let why = made.problems.first { throw MeetingStore.ImportError(errorDescription: why) }
     }
 
@@ -148,8 +156,9 @@ enum MeetingExport {
 
     // MARK: PDF
 
-    /// The report on A4 pages with numbers.
-    static func pdf(_ lines: [Line]) -> Data? {
+    /// A4 pages with numbers, after a page with the picture. A very high picture gets a page of its own height: on A4 its
+    /// letters would be too small.
+    @MainActor static func pdf(_ lines: [Line], picture: Infographic? = nil) -> Data? {
         let text = NSMutableAttributedString()
         func font(_ size: CGFloat, _ weight: String = "Regular") -> NSFont { NSFont(name: "AvenirNext-" + weight, size: size) ?? .systemFont(ofSize: size) }
         func style(before: CGFloat, after: CGFloat, indent: CGFloat = 0) -> NSParagraphStyle {
@@ -162,18 +171,25 @@ enum MeetingExport {
             p.hyphenationFactor = 0.9
             return p
         }
-        func add(_ s: String, _ f: NSFont, _ p: NSParagraphStyle, _ c: NSColor = .black) {
-            text.append(NSAttributedString(string: s, attributes: [.font: f, .paragraphStyle: p, .foregroundColor: c]))
+        // a heading or a name does not stand alone at the bottom of a page
+        let withNext = NSAttributedString.Key("withNext")
+        func add(_ s: String, _ f: NSFont, _ p: NSParagraphStyle, _ c: NSColor = .black, stays: Bool = false) {
+            text.append(NSAttributedString(string: s, attributes: [.font: f, .paragraphStyle: p, .foregroundColor: c, withNext: stays]))
         }
         let grey = NSColor(white: 0.38, alpha: 1)
         for l in lines {
             switch l {
             case .title(let s): add(s + "\n", font(24, "Bold"), style(before: 0, after: 4))
             case .small(let s): add(s + "\n", font(9.5), style(before: 4, after: 10), grey)
-            case .heading(let s): add(s + "\n", font(15, "DemiBold"), style(before: 14, after: 5))
+            case .heading(let s): add(s + "\n", font(15, "DemiBold"), style(before: 14, after: 5), stays: true)
             case .lead(let s): add(s + "\n", font(12, "DemiBold"), style(before: 2, after: 6))
-            case .strong(let s): add(s + "\n", font(11, "DemiBold"), style(before: 6, after: 3))
+            case .strong(let s): add(s + "\n", font(11, "DemiBold"), style(before: 6, after: 3), stays: true)
             case .body(let s): add(s + "\n", font(11), style(before: 0, after: 6))
+            case .said(let who, let at, let s):
+                let p = style(before: 6, after: 1)
+                add(who, font(11, "DemiBold"), p, stays: true)
+                add("  " + at + "\n", font(9.5), p, grey, stays: true)
+                add(s + "\n", font(11), style(before: 0, after: 6))
             case .point(let done, let lead, let s, let after):
                 let p = style(before: 0, after: 4, indent: 18)
                 add((done.map { $0 ? "☑" : "☐" } ?? "•") + "\t", font(11), p)
@@ -187,9 +203,27 @@ enum MeetingExport {
         guard let to = CGDataConsumer(data: data), let c = CGContext(consumer: to, mediaBox: &box, nil) else { return nil }
         let setter = CTFramesetterCreateWithAttributedString(text)
         var at = 0, page = 1
+        if let picture {
+            ImageRenderer(content: InfographicView(info: picture)).render { size, draw in
+                let fits = min((box.width - 40) / size.width, (box.height - 40) / size.height), small = fits * size.width < box.width * 0.6
+                let scale = small ? box.width / size.width : fits
+                var own = small ? CGRect(x: 0, y: 0, width: box.width, height: size.height * scale) : box
+                c.beginPDFPage([kCGPDFContextMediaBox as String: Data(bytes: &own, count: MemoryLayout<CGRect>.size)] as CFDictionary)
+                c.translateBy(x: (own.width - size.width * scale) / 2, y: (own.height - size.height * scale) / 2)
+                c.scaleBy(x: scale, y: scale)
+                draw(c)
+                c.endPDFPage()
+            }
+            page = 2
+        }
         while at < text.length {
             c.beginPDFPage(nil)
-            let frame = CTFramesetterCreateFrame(setter, CFRange(location: at, length: 0), CGPath(rect: box.insetBy(dx: 60, dy: 64), transform: nil), nil)
+            let paper = CGPath(rect: box.insetBy(dx: 60, dy: 64), transform: nil)
+            var frame = CTFramesetterCreateFrame(setter, CFRange(location: at, length: 0), paper, nil)
+            let full = CTFrameGetVisibleStringRange(frame).length
+            var length = full
+            while length > 0, at + length < text.length, text.attribute(withNext, at: at + length - 1, effectiveRange: nil) as? Bool == true { length -= 1 }
+            if length > 0, length < full { frame = CTFramesetterCreateFrame(setter, CFRange(location: at, length: length), paper, nil) }
             CTFrameDraw(frame, c)
             let number = CTLineCreateWithAttributedString(NSAttributedString(string: "\(page)", attributes: [.font: font(9), .foregroundColor: grey]))
             c.textPosition = CGPoint(x: box.midX - 3, y: 34)
@@ -240,11 +274,11 @@ enum MeetingExport {
         }
         switch format {
         case .word: if let r { try word(r, m, t, to: url) }
-        case .pdf: if let r { try put(pdf(lines(r, m, t))) }
+        case .pdf: if let r { try put(pdf(lines(r, m, t) + (t.map { lines($0, m) } ?? []), picture: Infographic(r, meeting: m, transcript: t))) }
         case .picture: if let r { try put(InfographicImage.png(Infographic(r, meeting: m, transcript: t))) }
         case .markdown:
             var text = r.map { markdown(lines($0, m, t)) } ?? "# \(flat(m.title))\n\n*\(facts(m, t))*\n"
-            if let t { text += "\n## \(L("Transcript"))\n\n" + markdown(t) }
+            if let t { text += "\n" + markdown(lines(t, m)) }
             try put(Data(text.utf8))
         case .subtitles: if let t { try put(Data(srt(t).utf8)) }
         case .sound:

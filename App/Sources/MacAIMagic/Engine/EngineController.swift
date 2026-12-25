@@ -587,11 +587,12 @@ final class EngineController: ObservableObject {
 /// Engines left behind by an app that was forced to quit: they hold their port and over 100 GB of memory, and a new
 /// engine would fail on that. Engines of an app that still runs have that app as parent, and are left alone.
 enum EngineOrphans {
-    static func pids(inProcessList list: String) -> [Int32] {
+    /// `app`: only the engines of the app at this path (the test version leaves the installed app's alone).
+    static func pids(inProcessList list: String, app: String? = TestBuild.isActive ? Bundle.main.bundlePath : nil) -> [Int32] {
         list.split(separator: "\n").compactMap { line in
             let parts = line.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
             guard parts.count == 3, parts[1] == "1",
-                  parts[2].contains("/Contents/Resources/engine/llama-server") || parts[2].contains("/Contents/Resources/engine/ggml-rpc-server")
+                  parts[2].contains("/Contents/Resources/engine/llama-server") || parts[2].contains("/Contents/Resources/engine/ggml-rpc-server"), app.map({ parts[2].hasPrefix($0 + "/") }) ?? true
             else { return nil }
             return Int32(parts[0])
         }

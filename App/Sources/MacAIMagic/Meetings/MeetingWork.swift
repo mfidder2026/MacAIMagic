@@ -165,7 +165,10 @@ final class MeetingWork: ObservableObject {
         now = Now(id: id, step: .speakers)
         let turns = m.people == 1 ? [] : try await ears.turns(sound, speakers: m.people, progress: tell(id, .speakers))
         try Task.checkCancellation()
-        try store.write(MeetingTranscript(words: words, turns: turns, language: language), id, MeetingStore.transcriptName)
+        var text = MeetingTranscript(words: words, turns: turns, language: language, alone: m.people == 1)
+        let missed = await Task.detached { MeetingAudio.unheard(MeetingAudio.levels(sound), words: words) }.value
+        text.unheard = missed.isEmpty ? nil : missed
+        try store.write(text, id, MeetingStore.transcriptName)
         store.update(id) { $0.stage = store.report(id) == nil ? .transcribed : .reported; $0.problem = nil }
         now = Now(id: id, step: .saving)
         await store.keepSmall(id)

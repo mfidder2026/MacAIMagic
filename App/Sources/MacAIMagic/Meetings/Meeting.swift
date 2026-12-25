@@ -46,6 +46,8 @@ extension Paths {
 
     /// Whether this lies in the recordings, which no tool of the model may read or write.
     static func isMeeting(_ url: URL) -> Bool {
+        // in the test version the installed app's data is as closed as the recordings
+        if TestBuild.isActive, TestBuild.isInstalledData(url.path) { return true }
         let own = CommandSandbox.real(appSupport.path).lowercased(), path = CommandSandbox.real(url.path).lowercased()
         return path == own + "/meetings" || path.hasPrefix(own + "/meetings/") || path.hasPrefix(own + "/meetings.search.sqlite")
     }

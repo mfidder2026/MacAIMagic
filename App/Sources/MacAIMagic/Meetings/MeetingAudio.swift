@@ -1,4 +1,5 @@
 import Foundation
+import Accelerate
 import AVFoundation
 
 /// The sound files of the recordings. A recording is a CAF whose sound chunk has no length yet ("up to the end of the
@@ -85,6 +86,43 @@ enum MeetingAudio {
             for k in 0..<Int(b.frameLength) { sum += s[k] * s[k] }
             out.append(level(rms: (sum / Float(b.frameLength)).squareRoot()))
         }
+        return out
+    }
+
+    /// How loud every half second is, 0 to 1.
+    static func levels(_ url: URL, every: Double = 0.5) -> [Float] {
+        guard let f = try? AVAudioFile(forReading: url), f.length > 0 else { return [] }
+        let step = AVAudioFrameCount(f.processingFormat.sampleRate * every)
+        guard let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: step) else { return [] }
+        var out: [Float] = []
+        while f.framePosition < f.length, (try? f.read(into: b, frameCount: step)) != nil, let s = b.floatChannelData?[0], b.frameLength > 0 {
+            var rms: Float = 0
+            vDSP_rmsqv(s, 1, &rms, vDSP_Length(b.frameLength))
+            out.append(level(rms: rms))
+        }
+        return out
+    }
+
+    /// Where there was clearly sound but no words for a while. Silence and a soft hum are no mistake: it has to be about as
+    /// loud as the talking (at most 12 dB softer), for at least five seconds, and for half of the time.
+    static func unheard(_ levels: [Float], words: [HeardWord], every: Double = 0.5, least: Double = 5) -> [MeetingTranscript.Unheard] {
+        func at(_ t: Double) -> Int { min(max(Int(t / every), 0), levels.count) }
+        var spoken = words.flatMap { levels[at($0.start)..<max(at($0.end), at($0.start))] }
+        guard !levels.isEmpty, !words.isEmpty else { return [] }
+        if spoken.isEmpty { spoken = words.compactMap { at($0.start) < levels.count ? levels[at($0.start)] : nil } }
+        guard !spoken.isEmpty else { return [] }
+        let loud = max(spoken.sorted()[spoken.count / 2] - 0.2, 0.25)
+        var out: [MeetingTranscript.Unheard] = [], last = 0.0
+        func look(_ from: Double, _ to: Double) {
+            guard to - from >= least else { return }
+            // the half seconds that are whole between the words
+            let range = min(Int((from / every).rounded(.up)), levels.count)..<min(max(Int(to / every), Int((from / every).rounded(.up))), levels.count)
+            let hits = range.filter { levels[$0] >= loud }
+            guard let first = hits.first, let end = hits.last, Double(hits.count) * every >= least, hits.count * 2 >= end - first + 1 else { return }
+            out.append(.init(start: Double(first) * every, end: Double(end + 1) * every))
+        }
+        for w in words { look(last, w.start); last = max(last, w.end) }
+        look(last, Double(levels.count) * every)
         return out
     }
 

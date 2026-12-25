@@ -7,7 +7,7 @@ struct MacAIMagicApp: App {
     @ObservedObject private var settings = Settings.shared
 
     var body: some Scene {
-        WindowGroup("MacAIMagic", id: "main") {
+        WindowGroup(TestBuild.folderName, id: "main") {
             RootView()
                 // a new language redraws every view, and dates follow it
                 .id(settings.language)

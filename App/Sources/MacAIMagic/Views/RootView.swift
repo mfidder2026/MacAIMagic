@@ -113,6 +113,10 @@ struct Sidebar: View {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(L("MacAIMagic")).font(.system(.headline, design: .rounded).weight(.bold)).lineLimit(1).fixedSize()
                         if let version = Paths.appVersion { Text("v" + version).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+                        if TestBuild.isActive {
+                            Text(verbatim: "TEST").font(.caption2.weight(.bold)).foregroundStyle(Theme.amber).lineLimit(1)
+                                .help(L("Dit is de testversie: taken, heartbeat, delen, Telegram en starten bij inloggen staan hier uit."))
+                        }
                         // the portable build says where its data is: everything stays on that drive
                         if Portable.isActive {
                             Text(verbatim: "USB" + (Portable.volumeName.map { " · " + $0 } ?? ""))

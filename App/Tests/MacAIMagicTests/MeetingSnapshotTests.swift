@@ -70,6 +70,26 @@ final class MeetingSnapshotTests: XCTestCase {
         try shot(MeetingPage(meeting: m, store: app.meetings, goTo: 3, back: {}, delete: {}), app, "meetings-found")
     }
 
+    /// The page as it opens, and the whole of it: the picture, the report, the conversation.
+    func testDrawTheWholePage() async throws {
+        let app = AppState()
+        defer { try? FileManager.default.removeItem(at: app.meetings.root.deletingLastPathComponent()) }
+        var (r, m, t) = try MeetingFindTests.trial()
+        m.peaks = Self.peaks
+        r.transcript = t.revision
+        try app.meetings.save(m)
+        try app.meetings.write(t, m.id, MeetingStore.transcriptName)
+        try app.meetings.write(r, m.id, MeetingStore.reportName)
+        try shot(MeetingPage(meeting: m, store: app.meetings, back: {}, delete: {}), app, "page-opens")
+        try shot(MeetingPage(meeting: m, store: app.meetings, back: {}, delete: {}), app, "page-whole", size: NSSize(width: 1180, height: 9_200))
+        // two hours of conversation: only what is in view is made
+        t = MeetingReportTests.long(1_500)
+        let start = Date(), host = NSHostingView(rootView: ScrollView { FullTranscript(transcript: t, gaps: [], player: MeetingPlayer()) }.frame(width: 800, height: 700))
+        host.layoutSubtreeIfNeeded()
+        print("two hours, \(t.segments.count) paragraphs, laid out in \(Date().timeIntervalSince(start)) s")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 1.5)
+    }
+
     /// MEETING_LONG=1: two hours of sound through the recorder's writer, nothing lost.
     func testTwoHours() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["MEETING_LONG"] == "1", "two hours of sound: 690 MB")
