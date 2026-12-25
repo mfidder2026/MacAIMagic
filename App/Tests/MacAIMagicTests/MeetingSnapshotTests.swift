@@ -61,6 +61,10 @@ final class MeetingSnapshotTests: XCTestCase {
         t.rename("S1", to: "Anna")
         t.correct(2, "Dat klopt, de vergunning is er al.")
         try app.meetings.write(t, m.id, MeetingStore.transcriptName)
+        try shot(MeetingPage(meeting: m, store: app.meetings, back: {}, delete: {}), app, "meetings-noreport")
+        var made = try MeetingReport(json: MeetingReport.object(in: MeetingReportTests.good)!, transcript: t, recorded: m.date)
+        made.actions[0].done = true
+        try app.meetings.write(made, m.id, MeetingStore.reportName)
         try shot(MeetingPage(meeting: m, store: app.meetings, back: {}, delete: {}), app, "meetings-page")
     }
 

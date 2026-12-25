@@ -61,6 +61,8 @@ final class MeetingRecorder: ObservableObject {
     /// Something to do about while it goes on: no sound, very quiet, little disk left.
     @Published private(set) var warning: String?
     let meter = MeetingMeter()
+    /// A recording is ready. Not when the app quits.
+    var finished: ((Meeting) -> Void)?
 
     private let store: MeetingStore
     private let makeInput: () -> MeetingInput
@@ -254,6 +256,7 @@ final class MeetingRecorder: ObservableObject {
         state = .idle
         Self.active = nil
         AppLog.info("gesprekken", "\(m.id) recording stopped, \(Int(m.duration)) s, \(m.gaps.count) gaps")
+        finished?(m)
         return m
     }
 

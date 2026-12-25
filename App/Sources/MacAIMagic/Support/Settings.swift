@@ -174,6 +174,8 @@ final class Settings: ObservableObject {
     // Gesprekkenbibliotheek
     /// Time Machine also copies the recordings (it may write to a disk on the network).
     @AppStorage("meetingsInBackup") var meetingsInBackup = false
+    /// A recording that stops becomes a text and a report by itself; that starts the language model.
+    @AppStorage("meetingsAuto") var meetingsAuto = false
     /// Said once: without FileVault the recordings are not encrypted on the disk.
     @AppStorage("meetingsFileVaultSeen") var meetingsFileVaultSeen = false
     // Instellingen → Telegram

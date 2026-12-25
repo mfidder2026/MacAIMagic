@@ -1,7 +1,7 @@
 ---
 title: Conversation library
 icon: waveform.badge.mic
-keywords: record recording conversation meeting microphone sound import m4a mp3 wav recover pause mark transcript text speakers speech model
+keywords: record recording conversation meeting microphone sound import m4a mp3 wav recover pause mark transcript text speakers speech model report summary decisions actions
 ---
 In the **Conversation library** you record a conversation and find it back later. Everything stays on this Mac.
 
@@ -23,7 +23,7 @@ Click **Import** or drag a sound file onto the list: m4a, mp3 or wav.
 ## From speech to text
 1. Open the recording. The first time you download the speech models (654 MB).
 2. Choose the language. If you know how many people talk, choose that too: it tells them apart better.
-3. Click **Make transcript**. Then you see who said what, and when.
+3. Click **Transcript only**, or **Process** when you want a report too. Then you see who said what, and when.
 
 - Click a time to listen from there. The paragraph you hear is coloured.
 - At the right you type the names of the speakers. If one person is there twice, merge them.
@@ -33,6 +33,19 @@ Click **Import** or drag a sound file onto the list: m4a, mp3 or wav.
 > Check names, numbers and agreements. The app does not hear everything right, certainly when people talk at once.
 
 When the text is ready, the app keeps the sound as a smaller file. The app keeps no voice profiles: for a next conversation you type the names again.
+
+## A report with actions
+Click **Process**. The app then starts the language model you chose, and that writes an introduction, chapters, decisions, actions per person and open questions.
+
+- Every point shows where it was said. Click the time to hear it.
+- At **not found back** the app found no place in the conversation. Always check such a point.
+- A name or date is only there when it was said. For "Friday" the app works out which day that was.
+- Double-click a text to change it. What you change or tick yourself stays when you make the report again.
+- Under **Names and terms** you type what occurs in the conversation. Then the report spells it right.
+
+The app only sends a conversation to a model on this Mac itself. If the model runs on more computers, or the engine can be reached from the network, the app stops and says why.
+
+Want it by itself after every recording? Switch on **Process as soon as it stops** in the settings at the top right.
 
 ## The app stopped during a recording
 The sound is still on the disk. Open the Conversation library and click **Recover**.

@@ -30,6 +30,10 @@ struct Meeting: Codable, Identifiable, Hashable, Sendable {
     /// What is spoken, and by how many people, when the user said so.
     var language: String? = nil
     var people: Int? = nil
+    /// Names and terms the report may need, as the user typed them.
+    var terms: String? = nil
+    /// What sort of conversation it was, when the user chose; else the model says.
+    var kind: MeetingReport.Kind? = nil
     /// Why the last step did not work.
     var problem: String? = nil
 }
@@ -132,7 +136,7 @@ final class MeetingStore: ObservableObject {
 
     // MARK: the text
 
-    static let wordsName = "words.json", transcriptName = "transcript.json"
+    static let wordsName = "words.json", transcriptName = "transcript.json", notesName = "notes.json", reportName = "report.json"
 
     func read<T: Decodable>(_ type: T.Type, _ id: Meeting.ID, _ name: String) -> T? {
         (try? Data(contentsOf: file(id, name))).flatMap { try? Self.decoder.decode(type, from: $0) }
@@ -145,6 +149,8 @@ final class MeetingStore: ObservableObject {
     }
 
     func transcript(_ id: Meeting.ID) -> MeetingTranscript? { read(MeetingTranscript.self, id, Self.transcriptName) }
+
+    func report(_ id: Meeting.ID) -> MeetingReport? { read(MeetingReport.self, id, Self.reportName) }
 
     /// The recording becomes a small file (about 29 MB an hour, a twelfth) and the large one goes, once the small one is
     /// whole. Only after the text is made: that hears the original.

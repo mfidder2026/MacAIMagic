@@ -1,10 +1,10 @@
 import Foundation
 
 /// The work after a recording, one meeting at a time. Each step leaves a file, so work that was broken off goes on where
-/// it was: the words (words.json), then the speakers and the paragraphs (transcript.json).
+/// it was: the words (words.json), the speakers and the paragraphs (transcript.json), then the report (report.json).
 @MainActor
 final class MeetingWork: ObservableObject {
-    enum Step: Equatable { case words, speakers, saving }
+    enum Step: Equatable { case words, speakers, saving, model, notes, report }
     struct Now: Equatable {
         let id: Meeting.ID
         var step: Step
@@ -17,6 +17,11 @@ final class MeetingWork: ObservableObject {
     @Published private(set) var queue: [Meeting.ID] = []
     /// Goes up when a meeting's files changed here: an open page reads them again.
     @Published private(set) var finished = 0
+
+    /// Starts the language model, or says why a conversation may not go there. Asked for only when the user wants a report.
+    var writer: (@MainActor () async throws -> MeetingWriter)?
+    /// Who gets a report too, and not only a text.
+    private var wantsReport: Set<Meeting.ID> = []
 
     private let store: MeetingStore
     private let ears: MeetingEars
@@ -38,13 +43,29 @@ final class MeetingWork: ObservableObject {
         case .words: return L("Spraak wordt tekst…")
         case .speakers: return L("Sprekers uit elkaar houden…")
         case .saving: return L("Geluid verkleinen…")
+        case .model: return L("Taalmodel starten…")
+        case .notes: return L("Het gesprek lezen…")
+        case .report: return L("Verslag schrijven…")
         }
     }
 
-    /// Puts a meeting in the queue. `again`: also the words are made anew.
+    /// A text only. `again`: also the words are made anew.
     func transcribe(_ id: Meeting.ID, again: Bool = false) {
-        guard !isBusy(id), let m = store[id], m.stage != .recording, store.audio(id) != nil else { return }
-        if again { try? FileManager.default.removeItem(at: store.file(id, MeetingStore.wordsName)) }
+        guard !isBusy(id) else { return }
+        if again { for n in [MeetingStore.wordsName, MeetingStore.transcriptName] { try? FileManager.default.removeItem(at: store.file(id, n)) } }
+        wantsReport.remove(id)
+        add(id)
+    }
+
+    /// What is still missing: the text, and then the report. This starts the language model.
+    func process(_ id: Meeting.ID) {
+        guard !isBusy(id) else { return }
+        wantsReport.insert(id)
+        add(id)
+    }
+
+    private func add(_ id: Meeting.ID) {
+        guard let m = store[id], m.stage != .recording, store.audio(id) != nil || store.transcript(id) != nil else { return }
         store.update(id) { $0.problem = nil }
         cancelled.remove(id)
         queue.append(id)
@@ -72,11 +93,11 @@ final class MeetingWork: ObservableObject {
             step = task
             do {
                 try await task.value
-                AppLog.info("gesprekken", "\(id) transcribed in \(Int(Date().timeIntervalSince(started))) s")
+                AppLog.info("gesprekken", "\(id) processed in \(Int(Date().timeIntervalSince(started))) s")
             } catch {
                 if !(error is CancellationError), !cancelled.contains(id) {
                     store.update(id) { $0.problem = error.localizedDescription }
-                    AppLog.error("gesprekken", "\(id): transcribing failed at \(now.map { "\($0.step)" } ?? "?")")
+                    AppLog.error("gesprekken", "\(id): failed at \(now.map { "\($0.step)" } ?? "?")")
                 }
             }
             step = nil
@@ -95,6 +116,42 @@ final class MeetingWork: ObservableObject {
     }
 
     private func make(_ id: Meeting.ID) async throws {
+        let wanted = wantsReport.contains(id)
+        if !wanted || store.transcript(id) == nil { try await listen(id) }
+        guard wanted, let m = store[id], let t = store.transcript(id) else { return }
+        // the speech models make room for the language model
+        await ears.rest()
+        now = Now(id: id, step: .model)
+        guard let writer else { throw MeetingSpeech.Failure(errorDescription: L("Download eerst een model onder Modellen.")) }
+        let model = try await writer()
+        try Task.checkCancellation()
+        now = Now(id: id, step: .report)
+        let store = store
+        let reporter = MeetingReporter(writer: model) { part, of in
+            Task { @MainActor [weak self] in
+                if self?.now?.id == id { self?.now = Now(id: id, step: part < of ? .notes : .report, part: Double(part) / Double(max(of, 1))) }
+            }
+        }
+        var report = try await reporter.write(m, t, saved: store.read(MeetingReporter.Notes.self, id, MeetingStore.notesName)) { notes in
+            try await MainActor.run { try store.write(notes, id, MeetingStore.notesName) }
+        }
+        try Task.checkCancellation()
+        if let old = store.report(id) { report = report.keeping(old) }
+        // a name given to a speaker meanwhile
+        if let now = store.transcript(id) {
+            for s in t.speakers where now.speakers.contains(where: { $0.id == s.id }) { report.rename(t.name(s.id), to: now.name(s.id)) }
+        }
+        try store.write(report, id, MeetingStore.reportName)
+        try? FileManager.default.removeItem(at: store.file(id, MeetingStore.notesName))
+        store.update(id) {
+            $0.stage = .reported
+            $0.problem = nil
+            // a title the app made up from the date gives way to what it was about
+            if $0.title == MeetingStore.title($0.date), !report.title.isEmpty { $0.title = report.title }
+        }
+    }
+
+    private func listen(_ id: Meeting.ID) async throws {
         guard let m = store[id], let sound = store.audio(id) else { return }
         let language = m.language ?? AppLanguage.current.rawValue
         var heard = store.read(Heard.self, id, MeetingStore.wordsName)
@@ -109,7 +166,7 @@ final class MeetingWork: ObservableObject {
         let turns = m.people == 1 ? [] : try await ears.turns(sound, speakers: m.people, progress: tell(id, .speakers))
         try Task.checkCancellation()
         try store.write(MeetingTranscript(words: words, turns: turns, language: language), id, MeetingStore.transcriptName)
-        store.update(id) { $0.stage = .transcribed; $0.problem = nil }
+        store.update(id) { $0.stage = store.report(id) == nil ? .transcribed : .reported; $0.problem = nil }
         now = Now(id: id, step: .saving)
         await store.keepSmall(id)
     }

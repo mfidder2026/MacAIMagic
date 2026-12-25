@@ -1,7 +1,7 @@
 ---
 title: Gesprekkenbibliotheek
 icon: waveform.badge.mic
-keywords: opnemen opname gesprek vergadering microfoon geluid importeren m4a mp3 wav herstel pauze markeren transcript tekst sprekers spraakmodel
+keywords: opnemen opname gesprek vergadering microfoon geluid importeren m4a mp3 wav herstel pauze markeren transcript tekst sprekers spraakmodel verslag samenvatting besluiten acties
 ---
 In de **Gesprekkenbibliotheek** neem je een gesprek op en vind je het later terug. Alles blijft op deze Mac.
 
@@ -23,7 +23,7 @@ Klik op **Importeer** of sleep een geluidsbestand naar de lijst: m4a, mp3 of wav
 ## Van spraak naar tekst
 1. Open de opname. De eerste keer download je de spraakmodellen (654 MB).
 2. Kies de taal. Weet je hoeveel mensen er praten, kies dat dan ook: dat houdt ze beter uit elkaar.
-3. Klik op **Maak transcript**. Je ziet daarna wie wat zei, en wanneer.
+3. Klik op **Alleen transcript**, of op **Verwerk** als je ook een verslag wilt. Je ziet daarna wie wat zei, en wanneer.
 
 - Klik op een tijd om vanaf daar te luisteren. De alinea die je hoort, is gekleurd.
 - Rechts typ je de namen van de sprekers. Staat één persoon er twee keer in, voeg ze dan samen.
@@ -33,6 +33,19 @@ Klik op **Importeer** of sleep een geluidsbestand naar de lijst: m4a, mp3 of wav
 > Controleer namen, getallen en afspraken. De app hoort niet alles goed, zeker als mensen door elkaar praten.
 
 Als de tekst klaar is, bewaart de app het geluid als een kleiner bestand. De app bewaart geen stemprofielen: bij een volgend gesprek vul je de namen opnieuw in.
+
+## Een verslag met acties
+Klik op **Verwerk**. De app start dan het taalmodel dat je hebt gekozen, en dat schrijft een inleiding, hoofdstukken, besluiten, acties per persoon en open vragen.
+
+- Achter elk punt staat waar het gezegd is. Klik op de tijd om het te horen.
+- Bij **niet teruggevonden** vond de app geen plek in het gesprek. Controleer zo'n punt altijd.
+- Een naam of datum staat er alleen bij als die ook gezegd is. Bij "vrijdag" rekent de app uit welke dag dat was.
+- Dubbelklik op een tekst om hem aan te passen. Wat je zelf aanpast of afvinkt, blijft staan als je het verslag opnieuw maakt.
+- Vul bij **Namen en vaktermen** in wat er in het gesprek voorkomt. Dan schrijft het verslag die goed.
+
+De app stuurt een gesprek alleen naar een model op deze Mac zelf. Draait het model over meer computers, of is de engine bereikbaar vanaf het netwerk, dan stopt de app en zegt waarom.
+
+Wil je het na elke opname vanzelf? Zet dan rechtsboven bij de instellingen **Na het stoppen meteen verwerken** aan.
 
 ## De app stopte tijdens een opname
 Het geluid staat dan nog op de schijf. Open de Gesprekkenbibliotheek en klik op **Herstel**.

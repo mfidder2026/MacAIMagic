@@ -5,19 +5,50 @@ import SwiftUI
 @MainActor
 final class MeetingDoc: ObservableObject {
     @Published private(set) var transcript: MeetingTranscript?
+    @Published private(set) var report: MeetingReport?
     @Published var problem: String?
     /// The text goes to this paragraph.
     let jump = PassthroughSubject<Int, Never>()
+    let jumpInReport = PassthroughSubject<String, Never>()
+    /// The day of the recording: "vrijdag" is counted from it.
+    let date: Date
     let id: Meeting.ID
     private let store: MeetingStore
 
     init(_ id: Meeting.ID, _ store: MeetingStore) {
         self.id = id
         self.store = store
+        date = store[id]?.date ?? Date()
         load()
     }
 
-    func load() { transcript = store.transcript(id) }
+    func load() {
+        transcript = store.transcript(id)
+        report = store.report(id)
+    }
+
+    /// A change in the report by the user.
+    func edit(_ how: (inout MeetingReport) -> Void) {
+        guard var r = report else { return }
+        how(&r)
+        guard r != report else { return }
+        r.revision += 1
+        do {
+            try store.write(r, id, MeetingStore.reportName)
+            report = r
+        } catch { problem = L("De wijziging is niet bewaard: \(error.localizedDescription)") }
+    }
+
+    /// A speaker's name goes into the report too, which is no reason to make it again.
+    func rename(_ speaker: String, to name: String) {
+        guard let before = transcript else { return }
+        change { $0.rename(speaker, to: name) }
+        guard let after = transcript, after.revision != before.revision else { return }
+        edit { r in
+            r.rename(before.name(speaker), to: after.name(speaker))
+            if r.transcript == before.revision { r.transcript = after.revision }
+        }
+    }
 
     func change(_ how: (inout MeetingTranscript) -> Void) {
         guard var t = transcript else { return }
@@ -42,6 +73,8 @@ struct MeetingPage: View {
     @State private var player = MeetingPlayer()
     @State private var title = ""
     @State private var again = false
+    @State private var showText = false
+    @EnvironmentObject var app: AppState
 
     init(meeting: Meeting, store: MeetingStore, back: @escaping () -> Void, delete: @escaping () -> Void) {
         self.meeting = meeting
@@ -59,12 +92,23 @@ struct MeetingPage: View {
             }
             .padding(.horizontal, 28).padding(.top, 18).padding(.bottom, 12)
             HStack(alignment: .top, spacing: 18) {
-                if let t = doc.transcript, !work.isBusy(meeting.id) {
-                    TranscriptView(transcript: t, player: player, doc: doc)
-                } else {
-                    ScrollView { MeetingStart(meeting: meeting).padding(.bottom, 24) }
+                VStack(alignment: .leading, spacing: 10) {
+                    if doc.transcript != nil {
+                        Picker("", selection: $showText) {
+                            Text(L("Verslag")).tag(false)
+                            Text(L("Transcript")).tag(true)
+                        }
+                        .pickerStyle(.segmented).labelsHidden().fixedSize()
+                    }
+                    if let t = doc.transcript, showText {
+                        TranscriptView(transcript: t, player: player, doc: doc)
+                    } else if let r = doc.report, !work.isBusy(meeting.id) {
+                        ReportView(report: r, meeting: meeting, player: player, doc: doc)
+                    } else {
+                        ScrollView { MeetingStart(meeting: meeting, hasText: doc.transcript != nil).padding(.bottom, 24) }
+                    }
                 }
-                ScrollView { MeetingSide(meeting: meeting, player: player, doc: doc).padding(.bottom, 24) }.frame(width: 250)
+                ScrollView { MeetingSide(meeting: meeting, player: player, doc: doc, showText: showText).padding(.bottom, 24) }.frame(width: 250)
             }
             .padding(.horizontal, 28)
         }
@@ -84,8 +128,14 @@ struct MeetingPage: View {
             HStack {
                 Button(action: back) { Label(L("Alle opnames"), systemImage: "chevron.left") }.buttonStyle(.borderless)
                 Spacer()
+                if let r = doc.report, !work.isBusy(meeting.id) {
+                    Button { work.process(meeting.id) } label: { Label(L("Verwerk"), systemImage: "sparkles") }
+                        .help(L("Maakt het verslag opnieuw met \(app.selectedModel?.name ?? L("het taalmodel")); wat je zelf aanpaste, blijft staan"))
+                        .tint(r.transcript == doc.transcript?.revision ? nil : Theme.amber)
+                }
                 Menu {
                     if doc.transcript != nil {
+                        Picker(L("Soort gesprek"), selection: MeetingStart.kind(meeting, store)) { MeetingStart.kindChoices }
                         Picker(L("Aantal sprekers"), selection: people) { MeetingStart.peopleChoices }
                         Button(L("Opnieuw een transcript maken…")) { again = true }.disabled(work.isBusy(meeting.id))
                         Divider()
@@ -97,6 +147,7 @@ struct MeetingPage: View {
             TextField(L("Titel"), text: $title).textFieldStyle(.plain).font(.system(size: 26, weight: .bold, design: .rounded))
                 .onSubmit { store.rename(meeting.id, to: title) }
             Text(facts).font(.callout).foregroundStyle(.secondary)
+            if doc.report != nil, let why = meeting.problem { Label(why, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Theme.amber) }
             if let why = doc.problem { Text(why).font(.callout).foregroundStyle(Theme.pink) }
         }
     }
@@ -116,6 +167,9 @@ struct MeetingPage: View {
 /// A recording without a text yet: what is needed for it, and the button.
 struct MeetingStart: View {
     let meeting: Meeting
+    /// There is a text already: only the report is missing.
+    var hasText = false
+    @EnvironmentObject var app: AppState
     @EnvironmentObject var store: MeetingStore
     @EnvironmentObject var work: MeetingWork
     @ObservedObject private var speech = MeetingSpeech.shared
@@ -125,8 +179,25 @@ struct MeetingStart: View {
         ForEach(1..<11, id: \.self) { Text("\($0)").tag($0) }
     }
 
+    @ViewBuilder static var kindChoices: some View {
+        Text(L("Automatisch")).tag(MeetingReport.Kind?.none)
+        ForEach(MeetingReport.Kind.allCases, id: \.self) { Text($0.name).tag(MeetingReport.Kind?.some($0)) }
+    }
+
+    static func kind(_ m: Meeting, _ store: MeetingStore) -> Binding<MeetingReport.Kind?> {
+        Binding(get: { m.kind }, set: { v in store.update(m.id) { $0.kind = v } })
+    }
+
+    @State private var terms = ""
+
+    /// Which model writes, and that it is started: nothing starts before the click.
+    private var modelLine: String {
+        guard app.canStart || app.engine.state.isRunning, let m = app.selectedModel else { return L("Voor het verslag is een taalmodel nodig: download er een onder Modellen.") }
+        return app.engine.state.isRunning ? L("Het verslag schrijft \(m.name), dat al draait.") : L("Het verslag schrijft \(m.name). Dat model wordt daarvoor gestart.")
+    }
+
     var body: some View {
-        GlassCard(title: L("Transcript"), icon: "text.quote") {
+        GlassCard(title: hasText ? L("Verslag") : L("Transcript en verslag"), icon: "text.quote") {
             if work.isBusy(meeting.id) {
                 HStack(spacing: 12) {
                     if let part = work.now?.id == meeting.id ? work.now?.part : nil { ProgressView(value: part).frame(maxWidth: 260) }
@@ -137,26 +208,45 @@ struct MeetingStart: View {
                 }
             } else {
                 if let why = meeting.problem { Label(why, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Theme.amber) }
-                Text(L("De spraak wordt tekst met tijden en sprekers. Dat gebeurt op deze Mac; er gaat niets naar internet."))
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                if speech.state == .installed {
-                    HStack(spacing: 18) {
-                        Picker(L("Taal"), selection: Binding(get: { meeting.language ?? AppLanguage.current.rawValue },
-                                                             set: { v in store.update(meeting.id) { $0.language = v } })) {
-                            ForEach(FluidEars.languages, id: \.self) { Text(Self.name($0)).tag($0) }
-                        }
-                        .fixedSize()
-                        Picker(L("Aantal sprekers"), selection: Binding(get: { meeting.people ?? 0 },
-                                                                        set: { n in store.update(meeting.id) { $0.people = n == 0 ? nil : n } })) { Self.peopleChoices }
-                            .fixedSize().help(L("Weet je hoeveel mensen er praten, kies het dan: dat houdt ze beter uit elkaar."))
-                    }
-                    Button { work.transcribe(meeting.id) } label: { Label(L("Maak transcript"), systemImage: "text.badge.plus") }
-                        .buttonStyle(.borderedProminent)
+                if hasText {
+                    Text(L("Van de tekst komt een verslag met hoofdstukken, besluiten, acties en open vragen. Dat gebeurt op deze Mac."))
+                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    choices
                 } else {
-                    SpeechModelsRow()
+                    Text(L("De spraak wordt tekst met tijden en sprekers. Dat gebeurt op deze Mac; er gaat niets naar internet."))
+                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    if speech.state == .installed { choices } else { SpeechModelsRow() }
                 }
             }
         }
+        .onAppear { terms = meeting.terms ?? "" }
+        .onDisappear(perform: keepTerms)
+    }
+
+    private func keepTerms() { if terms != meeting.terms ?? "" { store.update(meeting.id) { $0.terms = terms.isEmpty ? nil : terms } } }
+
+    @ViewBuilder private var choices: some View {
+        HStack(spacing: 18) {
+            if !hasText {
+                Picker(L("Taal"), selection: Binding(get: { meeting.language ?? AppLanguage.current.rawValue },
+                                                     set: { v in store.update(meeting.id) { $0.language = v } })) {
+                    ForEach(FluidEars.languages, id: \.self) { Text(Self.name($0)).tag($0) }
+                }
+                .fixedSize()
+                Picker(L("Aantal sprekers"), selection: Binding(get: { meeting.people ?? 0 },
+                                                                set: { n in store.update(meeting.id) { $0.people = n == 0 ? nil : n } })) { Self.peopleChoices }
+                    .fixedSize().help(L("Weet je hoeveel mensen er praten, kies het dan: dat houdt ze beter uit elkaar."))
+            }
+            Picker(L("Soort gesprek"), selection: Self.kind(meeting, store)) { Self.kindChoices }.fixedSize()
+        }
+        TextField(L("Namen en vaktermen, bijvoorbeeld: Jansen, Zwolle, stellingen"), text: $terms).textFieldStyle(.roundedBorder).onSubmit(keepTerms)
+            .help(L("Zo schrijft het verslag namen goed die de app verkeerd verstond."))
+        HStack(spacing: 12) {
+            Button { keepTerms(); work.process(meeting.id) } label: { Label(L("Verwerk"), systemImage: "sparkles") }
+                .buttonStyle(.borderedProminent).disabled(!(app.canStart || app.engine.state.isRunning))
+            if !hasText { Button { keepTerms(); work.transcribe(meeting.id) } label: { Label(L("Alleen transcript"), systemImage: "text.badge.plus") } }
+        }
+        Text(modelLine).font(.caption).foregroundStyle(.secondary)
     }
 
     static func name(_ code: String) -> String { Voice.locale.localizedString(forLanguageCode: code)?.localizedCapitalized ?? code }
@@ -331,9 +421,31 @@ struct MeetingSide: View {
     let meeting: Meeting
     let player: MeetingPlayer
     @ObservedObject var doc: MeetingDoc
+    var showText = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            if let r = doc.report {
+                GlassCard(title: L("Inhoud"), icon: "list.bullet.indent") {
+                    if !showText { place(L("Inleiding"), "intro") }
+                    ForEach(r.chapters) { c in
+                        Button { if showText { go(c.start) } else { doc.jumpInReport.send(c.id.uuidString) } } label: {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(c.title).multilineTextAlignment(.leading)
+                                Spacer(minLength: 4)
+                                Text(MeetingPlayer.clock(c.start)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if !showText {
+                        if !r.decisions.isEmpty { place(L("Besluiten"), "decisions") }
+                        place(L("Acties"), "actions")
+                        if !r.openQuestions.isEmpty { place(L("Open vragen"), "questions") }
+                    }
+                }
+            }
             if let t = doc.transcript {
                 GlassCard(title: L("Sprekers"), icon: "person.2") {
                     ForEach(t.talking, id: \.speaker.id) { SpeakerRow(speaker: $0.speaker, seconds: $0.seconds, transcript: t, doc: doc) }
@@ -351,6 +463,10 @@ struct MeetingSide: View {
                 }
             }
         }
+    }
+
+    private func place(_ title: String, _ id: String) -> some View {
+        Button { doc.jumpInReport.send(id) } label: { Text(title).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(.plain)
     }
 
     private func go(_ time: Double) {
@@ -387,5 +503,5 @@ private struct SpeakerRow: View {
         .onChange(of: typing) { _, now in if !now { save() } }
     }
 
-    private func save() { doc.change { $0.rename(speaker.id, to: name) } }
+    private func save() { doc.rename(speaker.id, to: name) }
 }

@@ -130,6 +130,14 @@ final class AppState: ObservableObject {
         // the menu bar item depends on the tasks
         tasksChanged = tasks.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         recorderChanged = recorder.$state.removeDuplicates().sink { [weak self] _ in self?.objectWillChange.send() }
+        recorder.finished = { [weak self] m in
+            guard let self, Settings.shared.meetingsAuto, MeetingSpeech.shared.state == .installed, self.canStart || self.engine.state.isRunning else { return }
+            self.meetingWork.process(m.id)
+        }
+        meetingWork.writer = { [weak self] in
+            guard let self else { throw CancellationError() }
+            return try await self.meetingWriter()
+        }
         LocalModel.metrics = metrics
         engine.onStateChange = { [weak metrics] state in
             switch state {
@@ -332,6 +340,35 @@ final class AppState: ObservableObject {
                 await cluster.watchTransfer(loading: { if case .starting = engine.state { return true }; return false }, expected: expected)
             }
         }
+    }
+
+    /// The app's own model for the Gesprekkenbibliotheek, started when it does not run. Every question first checks that
+    /// the engine is this Mac's alone, and waits until the chat has its answer.
+    func meetingWriter() async throws -> MeetingWriter {
+        if let helpers = cluster.rpcArgument, !helpers.isEmpty { throw MeetingPrivacy.Refusal.cluster }
+        engine.leaveNothing = true
+        defer { engine.leaveNothing = false }
+        let (url, model) = try await documentEngines.endpoint(.heavy)
+        try mayRead(url)
+        let owner = UUID()
+        return MeetingWriter(window: chat.contextLimit) { [weak self] system, user, most, schema in
+            guard let self else { throw CancellationError() }
+            guard await self.chat.gate.acquire(owner) else { throw CancellationError() }
+            defer { Task { @MainActor in self.chat.gate.release(owner) } }
+            try await self.mayRead(url)
+            // Splash is not known to take a schema: there the text alone asks for the shape
+            let shape = await self.engine.kind == .llama ? schema : nil
+            let format: [String: Any]? = shape.flatMap { s in
+                (try? JSONSerialization.jsonObject(with: Data(s.json.utf8))).map { ["type": "json_schema", "json_schema": ["name": s.name, "schema": $0]] }
+            }
+            let got = try await LocalModel.complete(url: url, model: model, system: system, user: user, maxTokens: most, temperature: 0.2,
+                                                    json: format, plain: schema == nil)
+            return .init(text: got.text, cutOff: got.cutOff)
+        }
+    }
+
+    private func mayRead(_ url: URL) throws {
+        try MeetingPrivacy.check(url: url, arguments: engine.launched, cluster: cluster.rpcArgument)
     }
 
     /// One image. Next to a chat model there is rarely room, so what runs stops first: not an answer being written or a

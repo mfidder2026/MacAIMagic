@@ -105,6 +105,11 @@ final class EngineController: ObservableObject {
             ?? URL(string: "http://127.0.0.1:\(port)")!
     }
 
+    /// What the running engine was started with; empty when it was not started here.
+    private(set) var launched: [String] = []
+    /// The next start of Splash keeps nothing of what it reads on the disk (a conversation from the Gesprekkenbibliotheek).
+    var leaveNothing = false
+
     /// The model the engine runs (or last ran).
     @Published private(set) var model: ModelInfo?
 
@@ -280,6 +285,7 @@ final class EngineController: ObservableObject {
             return
         }
         process = p
+        launched = p.arguments ?? []
         preventSleep(true)
         if Settings.shared.keepEngineMemory && rpc == nil && parallel <= 1 {
             let speculative = p.arguments!.contains("--spec-type")
@@ -315,7 +321,8 @@ final class EngineController: ObservableObject {
         p.executableURL = python
         // -B: no bytecode written into the release folder
         p.arguments = ["-B", "-u", launcher.path] + splashArguments(model: model, shards: shards, plan: plan, vision: vision,
-                                                                   splashDraft: splashDraft, gpuWorkingSet: SystemInfo.current().gpuWorkingSet)
+                                                                   splashDraft: splashDraft, gpuWorkingSet: SystemInfo.current().gpuWorkingSet,
+                                                                   keepConversations: Settings.shared.keepEngineMemory && !leaveNothing)
         try? FileManager.default.createDirectory(at: SplashRuntime.home, withIntermediateDirectories: true)
         p.environment = Self.splashEnvironment(ProcessInfo.processInfo.environment, home: SplashRuntime.home,
                                                appPID: ProcessInfo.processInfo.processIdentifier, apiKey: Settings.shared.apiKey)
@@ -342,6 +349,7 @@ final class EngineController: ObservableObject {
             return
         }
         process = p
+        launched = p.arguments ?? []
         preventSleep(true)
         slots.stopped()        // Splash has no slots: it keeps shared starts itself (memory, SSD, --persistent-cache)
         loadProgress = 0

@@ -228,6 +228,9 @@ struct MeetingSettings: View {
             DetailToggle(L("Opnames in de reservekopie van Time Machine"),
                          detail: L("Uit: er is geen kopie van je opnames als de schijf stukgaat. Aan: Time Machine kan ze ook op een schijf in het netwerk zetten."),
                          isOn: Binding(get: { settings.meetingsInBackup }, set: { settings.meetingsInBackup = $0; store.applyBackup() }))
+            DetailToggle(L("Na het stoppen meteen verwerken"),
+                         detail: L("Maakt na elke opname vanzelf het transcript en het verslag. Daarvoor start de app het gekozen taalmodel."),
+                         isOn: Binding(get: { settings.meetingsAuto }, set: { settings.meetingsAuto = $0 }))
             Divider()
             SpeechModelsRow()
         }
@@ -336,19 +339,17 @@ struct PlayerBar: View {
     let meeting: Meeting
 
     var body: some View {
-        VStack(spacing: 10) {
-            WaveformView(peaks: meeting.peaks ?? [], progress: player.duration > 0 ? player.time / player.duration : 0,
-                         marks: meeting.duration > 0 ? meeting.marks.map { $0 / meeting.duration } : []) { player.seek($0 * player.duration) }
-                .frame(height: 54)
-            HStack(spacing: 16) {
-                Text(MeetingPlayer.clock(player.time)).monospacedDigit().frame(width: 64, alignment: .leading)
-                Spacer()
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 14) {
                 Button { player.skip(-15) } label: { Image(systemName: "gobackward.15").font(.title2) }.help(L("15 seconden terug"))
                 Button { player.toggle() } label: { Image(systemName: player.playing ? "pause.circle.fill" : "play.circle.fill").font(.system(size: 38)) }
                     .help(player.playing ? L("Pauze") : L("Speel af"))
                 Button { player.skip(15) } label: { Image(systemName: "goforward.15").font(.title2) }.help(L("15 seconden vooruit"))
-                Spacer()
-                Text(MeetingPlayer.clock(player.duration > 0 ? player.duration : meeting.duration)).monospacedDigit().frame(width: 64, alignment: .trailing)
+                Text(MeetingPlayer.clock(player.time)).monospacedDigit().frame(width: 60, alignment: .trailing)
+                WaveformView(peaks: meeting.peaks ?? [], progress: player.duration > 0 ? player.time / player.duration : 0,
+                             marks: meeting.duration > 0 ? meeting.marks.map { $0 / meeting.duration } : []) { player.seek($0 * player.duration) }
+                    .frame(height: 44)
+                Text(MeetingPlayer.clock(player.duration > 0 ? player.duration : meeting.duration)).monospacedDigit().frame(width: 60, alignment: .leading)
             }
             .buttonStyle(.plain)
             .foregroundStyle(.primary)

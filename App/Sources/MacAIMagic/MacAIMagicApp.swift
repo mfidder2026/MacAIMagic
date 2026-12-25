@@ -113,6 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated {
+            app?.recorder.finished = nil
             app?.recorder.stop()
             app?.store.saveNow()
             app?.engine.stopForQuit()

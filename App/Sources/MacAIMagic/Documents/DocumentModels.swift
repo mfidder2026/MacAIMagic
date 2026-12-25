@@ -190,10 +190,14 @@ enum LocalModel {
     /// `thinking`: how many tokens the model may think first; 0 is none. Thinking takes most of the time of a piece of
     /// writing (measured on Qwen3.8: 1,400 tokens for an answer of 150), so only what needs weighing gets it.
     ///
+    /// `plain` off: the answer is JSON. Its lines and keys come back all the time, so the DRY sampler and the loop guard
+    /// would break it. `json` is the `response_format`, for an engine that knows it.
+    ///
     /// `onText` runs on the main thread, and at most ten times a second. This function does not: a screen changed from
     /// another thread locks up the whole app (measured in 1.9.3: the main thread and SwiftUI's layout waiting on each other).
     static func complete(url: URL, model: String, system: String, user: String, thinking: Int = 0, maxTokens: Int = 4096,
-                         temperature: Double = 0.3, onText: @MainActor (String) -> Void = { _ in }) async throws -> Result {
+                         temperature: Double = 0.3, json: [String: Any]? = nil, plain: Bool = true,
+                         onText: @MainActor (String) -> Void = { _ in }) async throws -> Result {
         let s = Settings.shared
         // no model name (see ChatClient): Splash refuses a name it does not know
         var body: [String: Any] = [
@@ -203,11 +207,14 @@ enum LocalModel {
             // the thinking counts too
             "max_tokens": maxTokens + thinking,
             "chat_template_kwargs": ["enable_thinking": thinking > 0],
+        ]
+        if plain {
             // a small model repeats a line until its limit (Ling on the Windows test PC: 4 of 12 sections, 1 of 12 with
             // this); the DRY sampler makes a repeated stretch less likely
-            "dry_multiplier": 0.8,
-            "dry_allowed_length": 3,
-        ]
+            body["dry_multiplier"] = 0.8
+            body["dry_allowed_length"] = 3
+        }
+        if let json { body["response_format"] = json }
         // the budget too when it is off: GLM's template ignores enable_thinking and always opens with <think>
         ChatClient.thinkingBudget(&body, thinking)
         if thinking == 0 { ChatClient.noThinking(&body, family: ModelCatalog.shared.model(model)?.family) }
@@ -245,7 +252,7 @@ enum LocalModel {
             if let piece = delta?["content"] as? String, !piece.isEmpty {
                 result.text += piece
                 // a model that goes round in circles is stopped here: closing the request stops the engine too
-                if piece.contains("\n"), let loop = loopStart(result.text) {
+                if plain, piece.contains("\n"), let loop = loopStart(result.text) {
                     result.text = String(result.text[..<loop])
                     result.looped = true
                     result.cutOff = false
