@@ -647,7 +647,7 @@ private struct EngineBanner: View {
                      : app.chatModelOnFast.map { L("\($0.shortName) draait nu alleen als snel model, voor Documenten en Beeld. Start het om ermee te chatten; dan stopt het snelle exemplaar.") }
                      ?? L("Er is geen model gestart. Je vraag start het vanzelf, of klik op Start."))
                 Spacer()
-                Button(L("Start \(app.selectedModel?.shortName ?? L("model"))")) { app.startEngine() }.buttonStyle(.borderedProminent).disabled(!app.canStart)
+                Button(L("Start \(app.selectedModel?.shortName ?? L("model"))")) { app.startEngine() }.buttonStyle(MainButton()).disabled(!app.canStart)
             }
         }
         .font(.callout)
@@ -1388,7 +1388,7 @@ private struct ApprovalCard: View {
                     Button(L("Altijd in dit gesprek")) { chat.answer(approval, allow: true, always: true) }
                 }
                 Button { chat.answer(approval, allow: true) } label: { Label(L("Toestaan"), systemImage: "checkmark") }
-                    .buttonStyle(.borderedProminent).tint(approval.warnings.isEmpty ? Theme.amber : .red)
+                    .buttonStyle(MainButton()).tint(approval.warnings.isEmpty ? Theme.amber : .red)
                     .keyboardShortcut(typing ? nil : KeyboardShortcut(.return, modifiers: []))
             }
         }

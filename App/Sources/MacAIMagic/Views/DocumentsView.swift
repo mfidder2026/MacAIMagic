@@ -13,42 +13,37 @@ struct DocumentsView: View {
     @State private var projectName = ""
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar.frame(width: 270)
-            Divider().opacity(0.3)
-            Group {
-                switch studio.page {
-                case .project: ProjectPage()
-                case .newDocument: NewDocumentPage()
-                case .draft: DraftPage()
-                }
+        SplitPage {
+            PageHeader(L("Documenten"), icon: "doc.richtext.fill",
+                       subtitle: L("Alle tekst blijft op deze Mac. Naar internet gaan alleen zoekvragen en het ophalen van pagina's.")) {
+                Button { studio.page = .newDocument } label: { Label(L("Document voorbereiden"), systemImage: "sparkles") }
+                    .buttonStyle(MainButton()).disabled(studio.busy)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } side: {
+            sidebar
+        } main: {
+            switch studio.page {
+            case .project: ProjectPage()
+            case .newDocument: NewDocumentPage()
+            case .draft: DraftPage()
+            }
         }
         .onAppear { studio.appeared() }
         .sheet(isPresented: $askingProjectName) { newProjectSheet }
     }
 
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(L("Documenten")).font(.system(size: 26, weight: .bold, design: .rounded))
-                Text(L("Alle tekst blijft op deze Mac. Naar internet gaan alleen zoekvragen en het ophalen van pagina's.")).font(.caption).foregroundStyle(.secondary)
-            }
+        VStack(alignment: .leading, spacing: 10) {
             projectMenu
-            Button { studio.page = .newDocument } label: {
-                Label(L("Document voorbereiden"), systemImage: "sparkles").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(DocumentActionStyle()).disabled(studio.busy)
-            sideButton(L("Bijlagen, huisstijl en gegevens"), icon: "folder.badge.gearshape", active: studio.page == .project) { studio.page = .project }
-            Text(L("Documenten in dit project")).font(.caption).foregroundStyle(.secondary).padding(.top, 2)
+            SideRow(title: L("Bijlagen, huisstijl en gegevens"), icon: "folder.badge.gearshape", lines: 2, selected: studio.page == .project) { studio.page = .project }
+            SideCaption(L("Documenten in dit project")).padding(.top, 4)
             ScrollView {
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 2) {
                     if studio.drafts.isEmpty {
-                        Text(L("Nog geen documenten.")).font(.callout).foregroundStyle(.secondary)
+                        Text(L("Nog geen documenten.")).font(.callout).foregroundStyle(.secondary).padding(.horizontal, 8)
                     }
                     ForEach(studio.drafts, id: \.self) { url in
-                        sideButton(url.deletingPathExtension().lastPathComponent, icon: "doc.plaintext", active: studio.page == .draft && studio.selected == url) { studio.open(url) }
+                        SideRow(title: url.deletingPathExtension().lastPathComponent, icon: "doc.plaintext", selected: studio.page == .draft && studio.selected == url) { studio.open(url) }
                             .disabled(studio.busy)
                             .contextMenu {
                                 Button(L("Toon in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
@@ -57,14 +52,14 @@ struct DocumentsView: View {
                     }
                 }
             }
-            modelsCard
+            Divider().opacity(0.4)
+            models
         }
-        .padding(16)
     }
 
     private var projectMenu: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(L("Project")).font(.caption).foregroundStyle(.secondary)
+            SideCaption(L("Project"))
             Menu {
                 ForEach(studio.projects, id: \.self) { url in
                     Button { studio.choose(folder: url) } label: {
@@ -96,7 +91,7 @@ struct DocumentsView: View {
 
     private var newProjectSheet: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(L("Nieuw project")).font(.title2.bold())
+            SheetHeader(title: L("Nieuw project"), symbol: "folder.fill", color: Theme.amber)
             TextField(L("Naam van het project"), text: $projectName).textFieldStyle(.roundedBorder).frame(width: 340)
             HStack {
                 Spacer()
@@ -105,6 +100,7 @@ struct DocumentsView: View {
                     askingProjectName = false
                     studio.createProject(name: projectName)
                 }
+                .buttonStyle(MainButton())
                 .keyboardShortcut(.defaultAction)
                 .disabled(projectName.trimmingCharacters(in: .whitespaces).isEmpty)
             }
@@ -112,24 +108,9 @@ struct DocumentsView: View {
         .padding(22)
     }
 
-    private func sideButton(_ title: String, icon: String, active: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 7) {
-                Image(systemName: icon)
-                Text(title).lineLimit(1).truncationMode(.middle)
-                Spacer()
-            }
-            .font(.callout)
-            .padding(.horizontal, 8).padding(.vertical, 6)
-            .background(active ? Theme.accent.opacity(0.28) : .clear, in: RoundedRectangle(cornerRadius: 6))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var modelsCard: some View {
+    private var models: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(L("Modellen")).font(.caption).foregroundStyle(.secondary)
+            SideCaption(L("Modellen"))
             ModelRoleRow(icon: "brain", role: L("Zwaar"), name: app.selectedModel?.shortName ?? L("Geen model"), active: engine.state.isRunning) {
                 Text(engine.state.statusText(idle: L("Start vanzelf als er geschreven wordt."))).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 HStack {
@@ -139,7 +120,7 @@ struct DocumentsView: View {
                         Button(isFailed(engine.state) ? L("Probeer opnieuw") : L("Start nu")) { app.startEngine() }.disabled(!app.canStart)
                     }
                 }
-                .buttonStyle(DocumentActionStyle(prominent: false, small: true))
+                .buttonStyle(PlainButton()).controlSize(.small)
             }
             if let fast = app.documentEngines.fastChoice {
                 FastModelRow(engines: app.documentEngines, engine: app.documentEngines.fast, name: fast.shortName)
@@ -178,12 +159,12 @@ private struct ProjectPage: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(studio.folder.lastPathComponent).font(.system(size: 28, weight: .bold, design: .rounded))
+                    Text(studio.folder.lastPathComponent).font(.system(.title2, design: .rounded).weight(.bold)).lineLimit(1).truncationMode(.middle)
                     Text(L("Wat je hier zet, geldt voor elk document in dit project.")).foregroundStyle(.secondary)
                 }
-                section(L("Bijlagen"), icon: "paperclip", detail: L("De context en informatie: wat een document moet bevatten, verslagen, afspraken. Het model kijkt hier als eerste.")) {
+                section(L("Bijlagen"), icon: "paperclip", glow: Theme.violet, detail: L("De context en informatie: wat een document moet bevatten, verslagen, afspraken. Het model kijkt hier als eerste.")) {
                     VStack(alignment: .leading, spacing: 8) {
                         ForEach(studio.attachments, id: \.self) { url in
                             HStack(spacing: 8) {
@@ -195,10 +176,10 @@ private struct ProjectPage: View {
                             }
                         }
                         Button(action: chooseAttachment) { Label(L("Voeg bijlagen toe…"), systemImage: "plus") }
-                            .buttonStyle(DocumentActionStyle(prominent: false))
+                            .buttonStyle(PlainButton())
                     }
                 }
-                section(L("Huisstijl"), icon: "paintbrush.fill", detail: L("Alleen de opmaak: voorblad, kop- en voettekst, koppen en tabellen. Die wordt als laatste op het document toegepast.")) {
+                section(L("Huisstijl"), icon: "paintbrush.fill", glow: Theme.amber, detail: L("Alleen de opmaak: voorblad, kop- en voettekst, koppen en tabellen. Die wordt als laatste op het document toegepast.")) {
                     HStack(spacing: 10) {
                         if let style = studio.houseStyle {
                             Image(systemName: "doc.richtext.fill").foregroundStyle(Theme.amber)
@@ -207,22 +188,19 @@ private struct ProjectPage: View {
                             Text(L("Eenvoudig (ingebouwd)")).foregroundStyle(.secondary)
                         }
                         Button(action: chooseHouseStyle) { Text(studio.houseStyle == nil ? L("Kies een Word-bestand…") : L("Vervang…")) }
-                            .buttonStyle(DocumentActionStyle(prominent: false))
+                            .buttonStyle(PlainButton())
                     }
                 }
-                section(L("Gegevens voor het voorblad"), icon: "list.bullet.rectangle", detail: L("Een veld dat hier is ingevuld, hoef je nooit meer in te vullen.")) {
+                section(L("Gegevens voor het voorblad"), icon: "list.bullet.rectangle", glow: Theme.cyan, detail: L("Een veld dat hier is ingevuld, hoef je nooit meer in te vullen.")) {
                     fields
                 }
-                DocumentStatus()
+                if studio.hasStatus { GlassCard { DocumentStatus() } }
             }
-            .padding(28)
-            .frame(maxWidth: 820, alignment: .leading)
         }
     }
 
-    private func section(_ title: String, icon: String, detail: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label(title, systemImage: icon).font(.title3.weight(.semibold))
+    private func section(_ title: String, icon: String, glow: Color, detail: String, @ViewBuilder content: () -> some View) -> some View {
+        GlassCard(title: title, icon: icon, glow: glow) {
             Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             content()
         }
@@ -277,38 +255,33 @@ private struct NewDocumentPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text(L("Wat wil je maken?")).font(.system(size: 28, weight: .bold, design: .rounded))
-                LargeInput(text: $request, placeholder: L("Bijvoorbeeld: maak een AQS voor deze applicatie, of: welke eisen stelt de BIO aan multi-factor authenticatie?"), height: 220)
-                route
-                Toggle(isOn: $useWeb) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(L("Op internet zoeken als de bijlagen niet genoeg zeggen")).font(.callout.weight(.semibold))
-                        Text(L("Bijvoorbeeld over het onderwerp en regelgeving. Namen en gegevens van het project gaan niet mee.")).font(.caption).foregroundStyle(.secondary)
+                GlassCard(title: L("Wat wil je maken?"), icon: "sparkles", glow: Theme.violet) {
+                    PromptBox(text: $request, placeholder: L("Bijvoorbeeld: maak een AQS voor deze applicatie, of: welke eisen stelt de BIO aan multi-factor authenticatie?"), height: 200)
+                    route
+                    DetailToggle(L("Op internet zoeken als de bijlagen niet genoeg zeggen"),
+                                 detail: L("Bijvoorbeeld over het onderwerp en regelgeving. Namen en gegevens van het project gaan niet mee."), isOn: $useWeb)
+                        .toggleStyle(.switch)
+                    HStack(spacing: 10) {
+                        Button {
+                            studio.make(request: request, useWeb: useWeb)
+                            request = ""
+                        } label: { Label(L("Maak het document"), systemImage: "sparkles") }
+                            .buttonStyle(MainButton())
+                            .disabled(isEmpty || studio.busy)
+                        Button {
+                            studio.newDocument(name: isEmpty ? L("Nieuw document") : DocumentStudio.fileName(request))
+                            request = ""
+                        } label: { Text(L("Leeg document: zelf schrijven")) }
+                            .buttonStyle(PlainButton())
+                            .disabled(studio.busy)
+                        Spacer(minLength: 0)
+                        if studio.busy {
+                            Button(role: .destructive) { studio.stop() } label: { Label(L("Stop"), systemImage: "stop.fill") }
+                        }
                     }
                 }
-                .toggleStyle(.switch)
-                HStack(spacing: 10) {
-                    Button {
-                        studio.make(request: request, useWeb: useWeb)
-                        request = ""
-                    } label: { Label(L("Maak het document"), systemImage: "sparkles") }
-                        .buttonStyle(DocumentActionStyle())
-                        .disabled(isEmpty || studio.busy)
-                    Button {
-                        studio.newDocument(name: isEmpty ? L("Nieuw document") : DocumentStudio.fileName(request))
-                        request = ""
-                    } label: { Text(L("Leeg document: zelf schrijven")) }
-                        .buttonStyle(DocumentActionStyle(prominent: false))
-                        .disabled(studio.busy)
-                    Spacer()
-                    if studio.busy {
-                        Button(role: .destructive) { studio.stop() } label: { Label(L("Stop"), systemImage: "stop.fill") }
-                    }
-                }
-                DocumentStatus()
+                if studio.hasStatus { GlassCard { DocumentStatus() } }
             }
-            .padding(28)
-            .frame(maxWidth: 820, alignment: .leading)
         }
         .onChange(of: request) { _, new in Unsent.document = new }
     }
@@ -345,34 +318,54 @@ private struct DraftPage: View {
             toolbar
             Divider().opacity(0.3)
             editor
-            if !studio.steps.isEmpty || studio.problem != nil || !studio.notes.isEmpty || studio.report != nil {
+            if studio.hasStatus {
                 Divider().opacity(0.3)
                 DocumentStatus().padding(.horizontal, 16).padding(.vertical, 8)
             }
             Divider().opacity(0.3)
             composer
         }
+        .glassSurface(shadow: false)
     }
 
     private var toolbar: some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(studio.selected?.deletingPathExtension().lastPathComponent ?? "").font(.headline).lineLimit(1).truncationMode(.middle)
-                Text(L("Huisstijl: \(studio.houseStyle?.lastPathComponent ?? L("Eenvoudig (ingebouwd)"))")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { name; undo; pick; approve }
+            // beside the list in a small window
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 10) { name; pick }
+                HStack(spacing: 10) { undo; Spacer(minLength: 0); approve }
             }
-            Spacer()
-            if studio.previous != nil, !studio.busy { Button(L("Ongedaan maken")) { studio.undo() } }
-            Picker("", selection: $preview) {
-                Text(L("Markdown")).tag(false)
-                Text(L("Voorbeeld")).tag(true)
-            }
-            .pickerStyle(.segmented).labelsHidden().frame(width: 190)
-            Button { studio.deliver() } label: { Label(L("Goedkeuren en maak .docx"), systemImage: "doc.richtext.fill") }
-                .buttonStyle(DocumentActionStyle())
-                .disabled(studio.selected == nil || studio.busy)
-                .help(L("Zet dit concept in de huisstijl van het project. Een eerder .docx-bestand blijft staan."))
         }
-        .padding(.horizontal, 16).padding(.vertical, 10)
+        .padding(.horizontal, 16).padding(.vertical, 12)
+    }
+
+    private var name: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(studio.selected?.deletingPathExtension().lastPathComponent ?? "").font(.system(.headline, design: .rounded)).lineLimit(1).truncationMode(.middle)
+            Text(L("Huisstijl: \(studio.houseStyle?.lastPathComponent ?? L("Eenvoudig (ingebouwd)"))")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .frame(minWidth: 80, idealWidth: 140, maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var undo: some View {
+        if studio.previous != nil, !studio.busy { Button(L("Ongedaan maken")) { studio.undo() }.fixedSize() }
+    }
+
+    private var pick: some View {
+        Picker("", selection: $preview) {
+            Text(L("Markdown")).tag(false)
+            Text(L("Voorbeeld")).tag(true)
+        }
+        .pickerStyle(.segmented).labelsHidden().frame(width: 190)
+    }
+
+    private var approve: some View {
+        Button { studio.deliver() } label: { Label(L("Goedkeuren en maak .docx"), systemImage: "doc.richtext.fill") }
+            .buttonStyle(MainButton())
+            .fixedSize()
+            .disabled(studio.selected == nil || studio.busy)
+            .help(L("Zet dit concept in de huisstijl van het project. Een eerder .docx-bestand blijft staan."))
     }
 
     @ViewBuilder private var editor: some View {
@@ -387,47 +380,77 @@ private struct DraftPage: View {
         }
     }
 
+    /// What must change, and where; in a small window the parts stand under each other.
     private var composer: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Text(L("Op \(studio.scopeTitle):")).font(.callout.weight(.semibold)).lineLimit(1).truncationMode(.middle)
-                    .layoutPriority(-1)
-                ForEach(DocumentStudio.QuickAction.allCases, id: \.self) { a in
-                    Button { studio.apply(a) } label: { Label(a.title, systemImage: "bolt.fill") }
-                        .buttonStyle(DocumentActionStyle(prominent: false, small: true))
-                        .disabled(studio.busy)
-                        .help(L("Met het snelle model, op de selectie of anders op de sectie waar de cursor staat."))
-                }
-                Spacer()
-                if studio.busy {
-                    Button(role: .destructive) { studio.stop() } label: { Label(L("Stop"), systemImage: "stop.fill") }
+        ViewThatFits(in: .horizontal) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) { scope; quickActions; Spacer(minLength: 0); stop }
+                HStack(alignment: .bottom, spacing: 10) {
+                    input(height: 96).frame(minWidth: 260)
+                    VStack(spacing: 8) { change(wide: true); writeAll(wide: true) }.fixedSize(horizontal: true, vertical: false)
                 }
             }
-            HStack(alignment: .bottom, spacing: 10) {
-                LargeInput(text: $request, placeholder: L("Schrijf wat er in dit stuk moet veranderen…"), height: 96)
-                VStack(spacing: 8) {
-                    Button {
-                        studio.apply(instruction: request)
-                        request = ""
-                    } label: { Label(L("Pas aan"), systemImage: "wand.and.stars").frame(maxWidth: .infinity) }
-                        .buttonStyle(DocumentActionStyle())
-                        .disabled(isEmptyRequest || studio.busy)
-                        .help(L("Met het zware model, op de selectie of anders op de sectie waar de cursor staat."))
-                    Button {
-                        studio.writeAllSections(request: request)
-                        request = ""
-                    } label: { Label(L("Schrijf alle secties"), systemImage: "text.badge.plus").frame(maxWidth: .infinity) }
-                        .buttonStyle(DocumentActionStyle(prominent: false))
-                        .disabled(studio.busy)
-                        .help(L("Schrijft elke sectie onder de koppen van dit concept opnieuw, uit de bijlagen en deze opdracht."))
-                }
-                .frame(width: 200)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) { scope; Spacer(minLength: 0); stop }
+                HStack(spacing: 8) { quickActions }
+                input(height: 60)
+                HStack(spacing: 8) { change(wide: false); writeAll(wide: false) }
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
     }
 
+    private var scope: some View {
+        Text(L("Op \(studio.scopeTitle):")).font(.callout.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+            .frame(minWidth: 60, idealWidth: 150, alignment: .leading)
+    }
+
+    private var quickActions: some View {
+        ForEach(DocumentStudio.QuickAction.allCases, id: \.self) { a in
+            Button { studio.apply(a) } label: { Label(a.title, systemImage: "bolt.fill") }
+                .buttonStyle(PlainButton()).controlSize(.small)
+                .fixedSize()
+                .disabled(studio.busy)
+                .help(L("Met het snelle model, op de selectie of anders op de sectie waar de cursor staat."))
+        }
+    }
+
+    @ViewBuilder private var stop: some View {
+        if studio.busy {
+            Button(role: .destructive) { studio.stop() } label: { Label(L("Stop"), systemImage: "stop.fill") }.fixedSize()
+        }
+    }
+
+    private func input(height: CGFloat) -> some View {
+        PromptBox(text: $request, placeholder: L("Schrijf wat er in dit stuk moet veranderen…"), height: height)
+    }
+
+    private func change(wide: Bool) -> some View {
+        Button {
+            studio.apply(instruction: request)
+            request = ""
+        } label: { Label(L("Pas aan"), systemImage: "wand.and.stars").frame(maxWidth: wide ? .infinity : nil) }
+            .buttonStyle(MainButton())
+            .disabled(isEmptyRequest || studio.busy)
+            .help(L("Met het zware model, op de selectie of anders op de sectie waar de cursor staat."))
+    }
+
+    private func writeAll(wide: Bool) -> some View {
+        Button {
+            studio.writeAllSections(request: request)
+            request = ""
+        } label: { Label(L("Schrijf alle secties"), systemImage: "text.badge.plus").frame(maxWidth: wide ? .infinity : nil) }
+            .buttonStyle(PlainButton())
+            .disabled(studio.busy)
+            .help(L("Schrijft elke sectie onder de koppen van dit concept opnieuw, uit de bijlagen en deze opdracht."))
+    }
+
     private var isEmptyRequest: Bool { request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+}
+
+private extension DocumentStudio {
+    /// There is something to show in DocumentStatus.
+    var hasStatus: Bool { !steps.isEmpty || problem != nil || !notes.isEmpty || report != nil }
 }
 
 /// The steps of the running work, what went wrong, and the finished document.
@@ -498,51 +521,6 @@ private struct DocumentStatus: View {
     }
 }
 
-/// A big field for text with several lines.
-private struct LargeInput: View {
-    @Binding var text: String
-    let placeholder: String
-    let height: CGFloat
-
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            if text.isEmpty {
-                Text(placeholder).foregroundStyle(.secondary).padding(.horizontal, 12).padding(.vertical, 10).allowsHitTesting(false)
-            }
-            TextEditor(text: $text)
-                .scrollContentBackground(.hidden)
-                .font(.body)
-                .padding(.horizontal, 7).padding(.vertical, 10)
-        }
-        .frame(height: height)
-        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9).stroke(.white.opacity(0.16)))
-    }
-}
-
-/// A button whose text stays readable when it cannot be used yet.
-private struct DocumentActionStyle: ButtonStyle {
-    var prominent = true
-    var small = false
-    @Environment(\.isEnabled) private var enabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(small ? .callout.weight(.medium) : .body.weight(.semibold))
-            .foregroundStyle(enabled ? .white : .white.opacity(0.62))
-            .padding(.horizontal, small ? 10 : 14).padding(.vertical, small ? 5 : 9)
-            .background(fill(configuration.isPressed), in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(prominent && enabled ? 0 : 0.2)))
-            .contentShape(RoundedRectangle(cornerRadius: 8))
-    }
-
-    private func fill(_ pressed: Bool) -> Color {
-        if !enabled { return .white.opacity(0.07) }
-        if prominent { return Theme.accent.opacity(pressed ? 0.75 : 1) }
-        return .white.opacity(pressed ? 0.2 : 0.12)
-    }
-}
-
 /// Follows the second engine, which the view above does not observe: what it is doing, why it does not run, and
 /// the button to start or stop it. It also starts by itself when there is small work.
 private struct FastModelRow: View {
@@ -570,7 +548,7 @@ private struct FastModelRow: View {
                     Button(engines.fastProblem == nil ? L("Start nu") : L("Probeer opnieuw")) { engines.startFastNow() }
                 }
             }
-            .buttonStyle(DocumentActionStyle(prominent: false, small: true))
+            .buttonStyle(PlainButton()).controlSize(.small)
         }
     }
 }
@@ -587,7 +565,7 @@ private struct ImageModelRow: View {
                  : ready ? L("Start vanzelf als er een afbeelding wordt gemaakt.") : L("Nog niet gedownload: zie Modellen."))
                 .font(.caption).foregroundStyle(.secondary).lineLimit(2)
             if images.busy {
-                Button(L("Stop")) { images.stop() }.buttonStyle(DocumentActionStyle(prominent: false, small: true))
+                Button(L("Stop")) { images.stop() }.buttonStyle(PlainButton()).controlSize(.small)
             }
         }
     }

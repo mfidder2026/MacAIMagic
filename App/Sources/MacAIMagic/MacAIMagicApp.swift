@@ -59,7 +59,9 @@ struct MacAIMagicApp: App {
         }
 
         Window(L("Logging"), id: "logs") {
-            LogsView()
+            ZStack { AuroraBackground(); LogsView() }
+                .environmentObject(app.metrics)
+                .tint(Theme.accent)
                 .environment(\.locale, Locale(identifier: settings.language))
                 .preferredColorScheme(.dark)
         }

@@ -303,7 +303,7 @@ struct MeetingStart: View {
             .help(L("Zo schrijft het verslag namen goed die de app verkeerd verstond."))
         HStack(spacing: 12) {
             Button { keepTerms(); work.process(meeting.id) } label: { Label(L("Verwerk"), systemImage: "sparkles") }
-                .buttonStyle(.borderedProminent).disabled(!(app.canStart || app.engine.state.isRunning))
+                .buttonStyle(MainButton()).disabled(!(app.canStart || app.engine.state.isRunning))
             if !hasText { Button { keepTerms(); work.transcribe(meeting.id) } label: { Label(L("Alleen transcript"), systemImage: "text.badge.plus") } }
         }
         Text(modelLine).font(.caption).foregroundStyle(.secondary)
@@ -329,7 +329,7 @@ struct SpeechModelsRow: View {
                     Text("\(Int(part * 100))%").font(.caption).monospacedDigit().foregroundStyle(.secondary)
                     Button(L("Stop")) { speech.cancel() }
                 case .unavailable: EmptyView()
-                default: Button(L("Download \((speech.size + 500_000) / 1_000_000) MB")) { speech.install() }.buttonStyle(.borderedProminent)
+                default: Button(L("Download \((speech.size + 500_000) / 1_000_000) MB")) { speech.install() }.buttonStyle(MainButton())
                 }
             }
             if speech.state == .unavailable {
@@ -452,7 +452,7 @@ struct TranscriptView: View {
                     TextField("", text: $draft, axis: .vertical).textFieldStyle(.roundedBorder).labelsHidden()
                         .onSubmit { save(s.id) }.onExitCommand { editing = nil }
                     HStack {
-                        Button(L("Bewaar")) { save(s.id) }.buttonStyle(.borderedProminent)
+                        Button(L("Bewaar")) { save(s.id) }.buttonStyle(MainButton())
                         Button(L("Annuleer")) { editing = nil }
                     }
                     .controlSize(.small)

@@ -7,28 +7,19 @@ struct SystemView: View {
     var open: (Pane) -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 14) {
-                    Image(systemName: "checkmark.shield.fill").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.brand)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L("Systeem")).font(.system(size: 30, weight: .bold, design: .rounded))
-                        Text(summary).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if check.running { ProgressView().controlSize(.small) }
-                    Button(L("Opnieuw controleren")) { Task { await check.run(app: app) } }.disabled(check.running)
-                }
-                GlassCard(glow: check.needsAttention ? Theme.amber : Theme.mint) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(check.items.enumerated()), id: \.element.id) { i, item in
-                            if i > 0 { Divider().opacity(0.4) }
-                            row(item)
-                        }
+        Page {
+            PageHeader(L("Systeem"), icon: "checkmark.shield.fill", subtitle: summary) {
+                if check.running { ProgressView().controlSize(.small) }
+                Button(L("Opnieuw controleren")) { Task { await check.run(app: app) } }.disabled(check.running)
+            }
+            GlassCard(glow: check.needsAttention ? Theme.amber : Theme.mint) {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(check.items.enumerated()), id: \.element.id) { i, item in
+                        if i > 0 { Divider().opacity(0.4) }
+                        row(item)
                     }
                 }
             }
-            .padding(28)
         }
     }
 
@@ -49,7 +40,7 @@ struct SystemView: View {
             Spacer(minLength: 12)
             if let a = item.action {
                 Button(a.label) { check.perform(a.action, app: app, open: open) }
-                    .buttonStyle(.borderedProminent).tint(color(item.state))
+                    .buttonStyle(MainButton()).tint(color(item.state))
             }
         }
         .padding(.vertical, 10)

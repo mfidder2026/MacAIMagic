@@ -111,4 +111,23 @@ final class DocumentLayoutTests: XCTestCase {
         }
         Settings.shared.documentFolder = ""
     }
+
+    /// The pages with a list beside their content fill the window and never raise its minimum.
+    func testTheSplitPagesKeepTheWindowsMinimum() async throws {
+        let app = AppState()
+        for (name, page) in [("logs", AnyView(LogsView())), ("help", AnyView(HelpView())), ("tasks", AnyView(TasksView { _ in }))] {
+            let root = NavigationSplitView { Text("x") } detail: { page }
+                .environmentObject(app).environmentObject(app.tasks).environmentObject(app.store).environmentObject(app.chat)
+                .frame(minWidth: 1000, minHeight: 680)
+            let w = NSWindow(contentViewController: NSHostingController(rootView: root))
+            w.styleMask = [.titled, .closable, .resizable, .fullSizeContentView]
+            w.setContentSize(NSSize(width: 1000, height: 712))
+            for _ in 0..<6 {
+                w.contentView?.layoutSubtreeIfNeeded()
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            XCTAssertLessThanOrEqual(w.contentMinSize.height, 720, name)
+            XCTAssertEqual(w.contentMinSize.width, 1000, accuracy: 1, name)
+        }
+    }
 }

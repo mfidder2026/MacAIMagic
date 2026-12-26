@@ -774,7 +774,6 @@
  "Alleen op werkdagen": "Nur an Werktagen",
  "Dag": "Tag",
  "Dagelijks": "Täglich",
- "Een taak is een opdracht die het model zelf uitvoert, op een vast moment. Elke keer wordt het een gesprek dat je hieronder terugvindt. Een wijziging vraagt eerst jouw goedkeuring; je krijgt dan een melding.": "Eine Aufgabe ist ein Auftrag, den das Modell selbst zu einer festen Zeit ausführt. Jeder Lauf wird ein Gespräch, das du unten findest. Eine Änderung braucht zuerst deine Freigabe; du bekommst dann eine Mitteilung.",
  "Eenmalig": "Einmalig",
  "Elk uur": "Jede Stunde",
  "Elke %@ uur": "Alle %@ Stunden",
@@ -1523,7 +1522,6 @@
  "Geluidsniveau": "Tonpegel",
  "Gemarkeerd op %@": "Markiert bei %@",
  "Gesprek van %@": "Gespräch vom %@",
- "Alle opnames": "Alle Aufnahmen",
  "Herstel": "Wiederherstellen",
  "Het bestand wordt overgenomen…": "Die Datei wird übernommen…",
  "Het geluid kan niet worden afgespeeld: %@": "Der Ton kann nicht abgespielt werden: %@",
@@ -1689,5 +1687,12 @@
  "Onbekende spreker": "Unbekannte Person",
  "Niet verstaan, %@ tot %@": "Nicht verstanden, %@ bis %@",
  "Afbeelding, verslag en transcript als Word-document…": "Bild, Bericht und Transkript als Word-Dokument…",
- "Afbeelding, verslag en transcript als PDF…": "Bild, Bericht und Transkript als PDF…"
+ "Afbeelding, verslag en transcript als PDF…": "Bild, Bericht und Transkript als PDF…",
+ "Kies een onderwerp, of zoek op een woord.": "Wähle ein Thema oder suche nach einem Wort.",
+ "Opdrachten die het model zelf uitvoert, op een vast moment.": "Aufträge, die das Modell selbst ausführt, zu einem festen Zeitpunkt.",
+ "Alle taken": "Alle Aufgaben",
+ "Elke keer wordt het een gesprek dat je hieronder terugvindt. Een wijziging vraagt eerst jouw goedkeuring; je krijgt dan een melding.": "Jede Ausführung wird ein Gespräch, das du unten wiederfindest. Eine Änderung braucht zuerst deine Zustimmung; du bekommst dann eine Mitteilung.",
+ "Wat het model doet, en wanneer.": "Was das Modell macht, und wann.",
+ "Bijvoorbeeld: zoek het nieuws over ons vakgebied en vat het samen in vijf punten.": "Zum Beispiel: Suche die Nachrichten zu unserem Fachgebiet und fasse sie in fünf Punkten zusammen.",
+ "Wat de app, de engines en de connectors deden, om te zien wat er misging.": "Was die App, die Engines und die Connectors getan haben, um zu sehen, was schiefging."
 }

@@ -774,7 +774,6 @@
  "Alleen op werkdagen": "Jours ouvrés uniquement",
  "Dag": "Jour",
  "Dagelijks": "Quotidien",
- "Een taak is een opdracht die het model zelf uitvoert, op een vast moment. Elke keer wordt het een gesprek dat je hieronder terugvindt. Een wijziging vraagt eerst jouw goedkeuring; je krijgt dan een melding.": "Une tâche est une instruction que le modèle exécute seul, à un moment fixé. Chaque exécution devient une conversation que vous retrouvez ci-dessous. Une modification demande d'abord votre accord ; vous recevez alors une notification.",
  "Eenmalig": "Une fois",
  "Elk uur": "Toutes les heures",
  "Elke %@ uur": "Toutes les %@ heures",
@@ -1523,7 +1522,6 @@
  "Geluidsniveau": "Niveau sonore",
  "Gemarkeerd op %@": "Marqué à %@",
  "Gesprek van %@": "Conversation du %@",
- "Alle opnames": "Tous les enregistrements",
  "Herstel": "Récupérer",
  "Het bestand wordt overgenomen…": "Importation du fichier…",
  "Het geluid kan niet worden afgespeeld: %@": "Le son ne peut pas être lu : %@",
@@ -1689,5 +1687,12 @@
  "Onbekende spreker": "Intervenant inconnu",
  "Niet verstaan, %@ tot %@": "Non compris, de %@ à %@",
  "Afbeelding, verslag en transcript als Word-document…": "Image, compte rendu et transcription en document Word…",
- "Afbeelding, verslag en transcript als PDF…": "Image, compte rendu et transcription en PDF…"
+ "Afbeelding, verslag en transcript als PDF…": "Image, compte rendu et transcription en PDF…",
+ "Kies een onderwerp, of zoek op een woord.": "Choisis un sujet ou cherche un mot.",
+ "Opdrachten die het model zelf uitvoert, op een vast moment.": "Des consignes que le modèle exécute seul, à un moment fixé.",
+ "Alle taken": "Toutes les tâches",
+ "Elke keer wordt het een gesprek dat je hieronder terugvindt. Een wijziging vraagt eerst jouw goedkeuring; je krijgt dan een melding.": "Chaque exécution devient une conversation que vous retrouvez ci-dessous. Une modification demande d'abord votre accord ; vous recevez alors une notification.",
+ "Wat het model doet, en wanneer.": "Ce que fait le modèle, et quand.",
+ "Bijvoorbeeld: zoek het nieuws over ons vakgebied en vat het samen in vijf punten.": "Par exemple : cherche l'actualité de notre domaine et résume-la en cinq points.",
+ "Wat de app, de engines en de connectors deden, om te zien wat er misging.": "Ce que l'app, les moteurs et les Connectors ont fait, pour voir ce qui n'a pas marché."
 }

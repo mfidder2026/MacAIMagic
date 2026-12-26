@@ -8,60 +8,49 @@ struct LiveView: View {
     @EnvironmentObject var metrics: LiveMetrics
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                header
-                HStack(alignment: .top, spacing: 18) {
-                    GlassCard(glow: Theme.violet) {
-                        VStack(spacing: 14) {
-                            GaugeRing(value: metrics.current?.tokensPerSec ?? 0, maximum: metrics.scale(base: 30),
-                                      label: metrics.makingImage ? L("BEELDTOKENS") : L("SCHRIJFSNELHEID"), unit: L("tokens / s"), size: 210)
-                            HStack(spacing: 18) {
-                                MiniStat(label: "GPU", value: metrics.current?.gpu ?? 0, unit: "%", color: Theme.accent)
-                                MiniStat(label: "CPU", value: metrics.current?.cpu ?? 0, unit: "%", color: Theme.cyan)
-                                MiniStat(label: "SSD", value: metrics.current?.ssdMBs ?? 0, unit: "MB/s", color: Theme.amber)
-                            }
+        Page {
+            header
+            HStack(alignment: .top, spacing: 18) {
+                GlassCard(glow: Theme.violet) {
+                    VStack(spacing: 14) {
+                        GaugeRing(value: metrics.current?.tokensPerSec ?? 0, maximum: metrics.scale(base: 30),
+                                  label: metrics.makingImage ? L("BEELDTOKENS") : L("SCHRIJFSNELHEID"), unit: L("tokens / s"), size: 210)
+                        HStack(spacing: 18) {
+                            MiniStat(label: "GPU", value: metrics.current?.gpu ?? 0, unit: "%", color: Theme.accent)
+                            MiniStat(label: "CPU", value: metrics.current?.cpu ?? 0, unit: "%", color: Theme.cyan)
+                            MiniStat(label: "SSD", value: metrics.current?.ssdMBs ?? 0, unit: "MB/s", color: Theme.amber)
                         }
-                        .frame(maxWidth: .infinity)
                     }
-                    .frame(width: 300)
-                    VStack(spacing: 18) {
-                        ChartCard(title: L("Tokens per seconde"), icon: "bolt.fill", color: Theme.violet,
-                                  value: String(format: "%.1f tok/s", metrics.current?.tokensPerSec ?? 0)) {
-                            AreaSeries(samples: metrics.samples, value: \.tokensPerSec, color: Theme.violet, maxY: metrics.scale(base: 30))
-                        }
-                        ChartCard(title: L("GPU en CPU"), icon: "cpu", color: Theme.accent,
-                                  value: String(format: "GPU %.0f%% · CPU %.0f%%", metrics.current?.gpu ?? 0, metrics.current?.cpu ?? 0)) {
-                            DualLine(samples: metrics.samples)
-                        }
+                    .frame(maxWidth: .infinity)
+                }
+                .frame(width: 300)
+                VStack(spacing: 18) {
+                    ChartCard(title: L("Tokens per seconde"), icon: "bolt.fill", color: Theme.violet,
+                              value: String(format: "%.1f tok/s", metrics.current?.tokensPerSec ?? 0)) {
+                        AreaSeries(samples: metrics.samples, value: \.tokensPerSec, color: Theme.violet, maxY: metrics.scale(base: 30))
+                    }
+                    ChartCard(title: L("GPU en CPU"), icon: "cpu", color: Theme.accent,
+                              value: String(format: "GPU %.0f%% · CPU %.0f%%", metrics.current?.gpu ?? 0, metrics.current?.cpu ?? 0)) {
+                        DualLine(samples: metrics.samples)
                     }
                 }
-                HStack(spacing: 18) {
-                    ChartCard(title: L("Geheugen"), icon: "memorychip", color: Theme.pink,
-                              value: String(format: "%.0f / %.0f GB", metrics.current?.usedGB ?? 0, metrics.totalMemoryGB)) {
-                        MemoryChart(samples: metrics.samples, total: metrics.totalMemoryGB)
-                    }
-                    ChartCard(title: L("SSD lezen"), icon: "internaldrive", color: Theme.amber,
-                              value: String(format: "%.0f MB/s", metrics.current?.ssdMBs ?? 0)) {
-                        AreaSeries(samples: metrics.samples, value: \.ssdMBs, color: Theme.amber, maxY: nil)
-                    }
-                }
-                if let plan = app.plan { PlanStrip(plan: plan) }
             }
-            .padding(28)
+            HStack(spacing: 18) {
+                ChartCard(title: L("Geheugen"), icon: "memorychip", color: Theme.pink,
+                          value: String(format: "%.0f / %.0f GB", metrics.current?.usedGB ?? 0, metrics.totalMemoryGB)) {
+                    MemoryChart(samples: metrics.samples, total: metrics.totalMemoryGB)
+                }
+                ChartCard(title: L("SSD lezen"), icon: "internaldrive", color: Theme.amber,
+                          value: String(format: "%.0f MB/s", metrics.current?.ssdMBs ?? 0)) {
+                    AreaSeries(samples: metrics.samples, value: \.ssdMBs, color: Theme.amber, maxY: nil)
+                }
+            }
+            if let plan = app.plan { PlanStrip(plan: plan) }
         }
-        .scrollContentBackground(.hidden)
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 14) {
-            BrandMark(size: 44, active: (metrics.current?.tokensPerSec ?? 0) > 0)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(L("Live")).font(.system(size: 30, weight: .bold, design: .rounded))
-                Text(engine.model?.name ?? app.selectedModel?.name ?? L("Geen model"))
-                    .font(.system(.title3, design: .rounded)).foregroundStyle(.secondary)
-            }
-            Spacer()
+        PageHeader(L("Live"), icon: "waveform.path.ecg", subtitle: engine.model?.name ?? app.selectedModel?.name ?? L("Geen model")) {
             EngineStatusPill()
             EngineButton()
         }
@@ -234,7 +223,7 @@ struct EngineButton: View {
             Label(L("Model ontladen…"), systemImage: "hourglass").foregroundStyle(.secondary)
         default:
             Button { app.startEngine() } label: { Label(L("Start \(app.selectedModel?.shortName ?? L("model"))"), systemImage: "play.fill").padding(.horizontal, 6) }
-                .buttonStyle(.borderedProminent).tint(Theme.accent).disabled(!app.canStart)
+                .buttonStyle(MainButton()).tint(Theme.accent).disabled(!app.canStart)
         }
     }
 }

@@ -7,47 +7,38 @@ struct ClusterView: View {
     @EnvironmentObject var settings: Settings
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 14) {
-                    Image(systemName: "point.3.connected.trianglepath.dotted").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.brand)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L("Cluster")).font(.system(size: 30, weight: .bold, design: .rounded))
-                        Text(L("Verbind meerdere Macs met Thunderbolt en gebruik hun geheugen samen voor één groot model."))
-                            .foregroundStyle(.secondary)
-                    }
-                }
+        Page {
+            PageHeader(L("Cluster"), icon: "point.3.connected.trianglepath.dotted",
+                       subtitle: L("Verbind meerdere Macs met Thunderbolt en gebruik hun geheugen samen voor één groot model."))
 
-                GlassCard(title: L("Rol van deze Mac"), icon: "laptopcomputer.and.arrow.down", glow: Theme.violet) {
-                    Picker("", selection: $settings.clusterRole) {
-                        Text(L("Hoofd-Mac: draait de modellen")).tag("main")
-                        Text(L("Helper: leent zijn GPU en geheugen uit")).tag("helper")
-                    }
-                    .pickerStyle(.radioGroup)
-                    Text(settings.clusterRole == "main"
-                         ? L("Op deze Mac chat je. Helpers die je aanvinkt, nemen een deel van het model op hun GPU.")
-                         : L("Deze Mac rekent mee voor een hoofd-Mac. Laat hem aan staan en aangesloten zolang het model draait."))
-                        .font(.callout).foregroundStyle(.secondary)
+            GlassCard(title: L("Rol van deze Mac"), icon: "laptopcomputer.and.arrow.down", glow: Theme.violet) {
+                Picker("", selection: $settings.clusterRole) {
+                    Text(L("Hoofd-Mac: draait de modellen")).tag("main")
+                    Text(L("Helper: leent zijn GPU en geheugen uit")).tag("helper")
                 }
-
-                if settings.clusterRole == "main" {
-                    ClusterProgress()
-                    MainSide()
-                } else { HelperSide() }
-
-                GlassCard(title: L("Zo sluit je de Macs aan"), icon: "cable.connector", glow: Theme.cyan) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(L("1. Verbind elke helper met een Thunderbolt-kabel met de hoofd-Mac (Thunderbolt 4 of 5, geen gewone USB-C-kabel)."))
-                        Text(L("2. Op elke Mac: Systeeminstellingen → Netwerk → Thunderbolt-brug moet 'Verbonden' tonen (macOS kent zelf adressen toe)."))
-                        Text(L("3. Installeer MacAIMagic op de helpers, kies daar 'Helper' en druk op Start helper."))
-                        Text(L("4. Op de hoofd-Mac verschijnen de helpers hier vanzelf. Vink ze aan en start het model onder Modellen."))
-                    }
-                    .font(.callout)
-                    Text(L("Met Thunderbolt 5 aan beide kanten gebruikt de verbinding RDMA (sneller); anders gewone TCP over de kabel. Per woord gaat er maar enkele tientallen KB over de kabel, dus ook Thunderbolt 4 is ruim genoeg."))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
+                .pickerStyle(.radioGroup)
+                Text(settings.clusterRole == "main"
+                     ? L("Op deze Mac chat je. Helpers die je aanvinkt, nemen een deel van het model op hun GPU.")
+                     : L("Deze Mac rekent mee voor een hoofd-Mac. Laat hem aan staan en aangesloten zolang het model draait."))
+                    .font(.callout).foregroundStyle(.secondary)
             }
-            .padding(28)
+
+            if settings.clusterRole == "main" {
+                ClusterProgress()
+                MainSide()
+            } else { HelperSide() }
+
+            GlassCard(title: L("Zo sluit je de Macs aan"), icon: "cable.connector", glow: Theme.cyan) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L("1. Verbind elke helper met een Thunderbolt-kabel met de hoofd-Mac (Thunderbolt 4 of 5, geen gewone USB-C-kabel)."))
+                    Text(L("2. Op elke Mac: Systeeminstellingen → Netwerk → Thunderbolt-brug moet 'Verbonden' tonen (macOS kent zelf adressen toe)."))
+                    Text(L("3. Installeer MacAIMagic op de helpers, kies daar 'Helper' en druk op Start helper."))
+                    Text(L("4. Op de hoofd-Mac verschijnen de helpers hier vanzelf. Vink ze aan en start het model onder Modellen."))
+                }
+                .font(.callout)
+                Text(L("Met Thunderbolt 5 aan beide kanten gebruikt de verbinding RDMA (sneller); anders gewone TCP over de kabel. Per woord gaat er maar enkele tientallen KB over de kabel, dus ook Thunderbolt 4 is ruim genoeg."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
         .onAppear { cluster.recheckManual() }
     }
@@ -161,7 +152,7 @@ private struct HelperSide: View {
                     Button(L("Stop helper"), role: .destructive) { cluster.stopHelper() }
                 } else {
                     Button { cluster.startHelper() } label: { Label(L("Start helper"), systemImage: "play.fill") }
-                        .buttonStyle(.borderedProminent).tint(Theme.mint)
+                        .buttonStyle(MainButton()).tint(Theme.mint)
                 }
             }
             // a helper's GPU may hold about 75% of its memory by default; raised, it takes more layers of the model

@@ -13,49 +13,60 @@ struct LogsView: View {
     private let timer = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        HSplitView {
-            List(selection: $selection) {
-                Section(L("Logbestanden")) {
-                    ForEach(files, id: \.path) { f in
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(f.lastPathComponent)
-                            Text(Self.caption(f)).font(.caption2).foregroundStyle(.secondary)
-                        }.tag(f.path)
-                    }
-                }
-                if !mcp.logs.isEmpty {
-                    Section(L("Connectors")) {
-                        ForEach(mcp.logs.keys.sorted(), id: \.self) { name in Text(name).tag("mcp:" + name) }
-                    }
-                }
+        SplitPage {
+            PageHeader(L("Logging"), icon: "doc.text.magnifyingglass", subtitle: L("Wat de app, de engines en de connectors deden, om te zien wat er misging.")) {
+                Button { saveAll() } label: { Label(L("Bewaar alle logs…"), systemImage: "square.and.arrow.down") }
             }
-            .frame(minWidth: 180, idealWidth: 230, maxWidth: 320)
-            VStack(spacing: 0) {
+        } side: {
+            SideList(groups: groups, selection: $selection)
+        } main: {
+            VStack(alignment: .leading, spacing: 12) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { name; Spacer(minLength: 12); controls }
+                    VStack(alignment: .leading, spacing: 8) { name; HStack(spacing: 10) { controls } }
+                }
                 // a text view of its own: 300 kB in a SwiftUI Text was laid out again at every new line
                 ReadOnlyText(text: text.isEmpty ? L("(leeg)") : text, follow: follow, wraps: true).id(selection)
-                Divider()
-                HStack {
-                    Toggle(L("Volg het einde"), isOn: $follow).toggleStyle(.checkbox)
-                    if let notice { Text(notice).font(.caption).foregroundStyle(.secondary) }
-                    Spacer()
-                    Button(L("Kopieer")) {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(text, forType: .string)
-                        notice = L("Gekopieerd")
-                    }
-                    Button(L("Toon in Finder")) {
-                        if let f = selectedFile { NSWorkspace.shared.activateFileViewerSelecting([f]) }
-                        else { NSWorkspace.shared.open(Paths.appSupport) }
-                    }
-                    Button(L("Bewaar alle logs…")) { saveAll() }
-                }
-                .padding(10)
+                    .background(.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
             }
+            .padding(18)
+            .glassSurface(shadow: false)
         }
         .frame(minWidth: 600, minHeight: 400)
         .onAppear { reload(); if selection == nil { selection = files.first?.path } ; show() }
         .onChange(of: selection) { notice = nil; show() }
         .onReceive(timer) { _ in reload(); show() }
+    }
+
+    private var groups: [SideList.Group] {
+        var o = [SideList.Group(title: L("Logbestanden"), items: files.map { .init(id: $0.path, title: $0.lastPathComponent, icon: "doc.text", detail: Self.caption($0)) })]
+        if !mcp.logs.isEmpty {
+            o.append(.init(title: L("Connectors"), items: mcp.logs.keys.sorted().map { .init(id: "mcp:" + $0, title: $0, icon: "puzzlepiece.extension") }))
+        }
+        return o
+    }
+
+    private var name: some View {
+        HStack(spacing: 8) {
+            Text(selectedFile?.lastPathComponent ?? selection.map { String($0.dropFirst(4)) } ?? "")
+                .font(.system(.headline, design: .rounded)).lineLimit(1)
+            if let notice { Text(notice).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+        }
+    }
+
+    @ViewBuilder private var controls: some View {
+        Toggle(L("Volg het einde"), isOn: $follow).toggleStyle(.checkbox).fixedSize()
+        Button(L("Kopieer")) {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            notice = L("Gekopieerd")
+        }
+        .fixedSize()
+        Button(L("Toon in Finder")) {
+            if let f = selectedFile { NSWorkspace.shared.activateFileViewerSelecting([f]) }
+            else { NSWorkspace.shared.open(Paths.appSupport) }
+        }
+        .fixedSize()
     }
 
     private var selectedFile: URL? { files.first { $0.path == selection } }

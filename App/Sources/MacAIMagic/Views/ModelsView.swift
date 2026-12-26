@@ -7,28 +7,19 @@ struct ModelsView: View {
     @EnvironmentObject var models: ModelStore
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 14) {
-                    Image(systemName: "square.stack.3d.up.fill").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.brand)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L("Modellen")).font(.system(size: 30, weight: .bold, design: .rounded))
-                        Text(L("\(app.system.chip) · \(app.system.physicalMemory >> 30) GB unified · \(app.system.freeDisk.gbShort) vrij op schijf"))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 18), GridItem(.flexible(), spacing: 18)], spacing: 18) {
-                    ForEach(models.catalog.all) { m in ModelCard(model: m) }
-                }
-                if let plan = app.plan {
-                    PlanStrip(plan: plan)
-                    PlanDetails(plan: plan)
-                }
-                EngineCard()
-                APICard()
-                FolderCard()
+        Page {
+            PageHeader(L("Modellen"), icon: "square.stack.3d.up.fill",
+                       subtitle: L("\(app.system.chip) · \(app.system.physicalMemory >> 30) GB unified · \(app.system.freeDisk.gbShort) vrij op schijf"))
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 18), GridItem(.flexible(), spacing: 18)], spacing: 18) {
+                ForEach(models.catalog.all) { m in ModelCard(model: m) }
             }
-            .padding(28)
+            if let plan = app.plan {
+                PlanStrip(plan: plan)
+                PlanDetails(plan: plan)
+            }
+            EngineCard()
+            APICard()
+            FolderCard()
         }
         .onChange(of: models.status(app.selectedModelID).headersAvailable) { _, ok in if ok { app.loadIndex() } }
         .onAppear { app.refreshSystem(); app.loadIndex() }
@@ -161,10 +152,10 @@ struct ModelCard: View {
                     Button(L("Pauzeer")) { models.stopDownload(model.id) }
                 } else if !status.isComplete {
                     Button { models.startDownload(model.id) } label: { Label(L("Download"), systemImage: "arrow.down.circle.fill") }
-                        .buttonStyle(.borderedProminent).tint(Theme.family(model.family))
+                        .buttonStyle(MainButton()).tint(Theme.family(model.family))
                 } else if status.updateAvailable {
                     Button { models.startDownload(model.id) } label: { Label(L("Update"), systemImage: "arrow.triangle.2.circlepath") }
-                        .buttonStyle(.borderedProminent).tint(Theme.amber)
+                        .buttonStyle(MainButton()).tint(Theme.amber)
                 } else {
                     Button { models.checkForUpdate(model.id) } label: { Label(L("Controleer op update"), systemImage: "arrow.triangle.2.circlepath") }
                         .disabled(models.checking.contains(model.id))
@@ -202,7 +193,7 @@ struct ModelCard: View {
                             if Settings.shared.fastModel == model.id { Settings.shared.fastModel = "" }
                             if app.mayStopModel() { Task { await app.startModel(model.id) } }
                         } label: { Label(L("Start dit model"), systemImage: "play.fill") }
-                            .buttonStyle(.borderedProminent).tint(Theme.family(model.family))
+                            .buttonStyle(MainButton()).tint(Theme.family(model.family))
                             .help(L("Laadt dit model; een ander model dat draait, stopt eerst."))
                     }
                 }

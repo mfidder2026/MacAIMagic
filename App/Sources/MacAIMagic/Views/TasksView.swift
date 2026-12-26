@@ -13,57 +13,65 @@ struct TasksView: View {
     private struct Editing: Identifiable { let task: ScheduledTask; let isNew: Bool; let id = UUID() }
 
     var body: some View {
-        Form {
-            Section {
-                HStack(alignment: .top) {
-                    Text(L("Een taak is een opdracht die het model zelf uitvoert, op een vast moment. Elke keer wordt het een gesprek dat je hieronder terugvindt. Een wijziging vraagt eerst jouw goedkeuring; je krijgt dan een melding."))
-                        .font(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    HelpButton(topic: "tasks")
-                }
-                HStack {
-                    Button(L("Nieuwe taak…")) {
-                        editing = Editing(task: ScheduledTask(title: "", prompt: "", schedule: .daily(hour: 8, minute: 0, weekdaysOnly: true)), isNew: true)
-                    }
-                    Text(L("Of vraag het in een gesprek: \"Geef me elke werkdag om 8 uur mijn agenda.\"")).font(.caption).foregroundStyle(.secondary)
-                }
+        Page {
+            PageHeader(L("Taken"), icon: "clock.badge.checkmark.fill", subtitle: L("Opdrachten die het model zelf uitvoert, op een vast moment.")) {
+                Button {
+                    editing = Editing(task: ScheduledTask(title: "", prompt: "", schedule: .daily(hour: 8, minute: 0, weekdaysOnly: true)), isNew: true)
+                } label: { Label(L("Nieuwe taak…"), systemImage: "plus") }
+                    .buttonStyle(MainButton())
             }
-            Section(L("Taken")) {
+            GlassCard(title: L("Alle taken"), icon: "list.bullet", glow: Theme.violet) {
                 if tasks.tasks.isEmpty {
                     Text(L("Nog geen taken.")).foregroundStyle(.secondary)
-                }
-                ForEach(tasks.tasks) { t in row(t) }
-            }
-            let runs = store.conversations.filter { $0.task != nil && $0.hidden != true }.prefix(30)
-            Section(L("Laatste uitvoeringen")) {
-                if runs.isEmpty { Text(L("Nog niets uitgevoerd.")).foregroundStyle(.secondary) }
-                ForEach(Array(runs)) { c in
-                    Button { store.selection = c.id; open(.chat(c.id)) } label: {
-                        HStack {
-                            if chat.approvals[c.id] != nil {
-                                Image(systemName: "hand.raised.fill").foregroundStyle(Theme.amber).help(L("Wacht op jouw goedkeuring"))
-                            } else if chat.isBusy(c.id) {
-                                ProgressView().controlSize(.mini)
-                            } else if c.messages.last?.error != nil {
-                                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
-                            } else {
-                                Image(systemName: "checkmark.circle").foregroundStyle(Theme.mint)
-                            }
-                            Text(c.displayTitle).lineLimit(1)
-                            Spacer()
-                            Text(c.updated, style: .relative).font(.caption).foregroundStyle(.secondary)
+                } else {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(tasks.tasks) { t in
+                            if t.id != tasks.tasks.first?.id { Divider().opacity(0.4) }
+                            row(t).padding(.vertical, 10)
                         }
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
                 }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(L("Of vraag het in een gesprek: \"Geef me elke werkdag om 8 uur mijn agenda.\""))
+                    Text(L("Elke keer wordt het een gesprek dat je hieronder terugvindt. Een wijziging vraagt eerst jouw goedkeuring; je krijgt dan een melding."))
+                }
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            let runs = Array(store.conversations.filter { $0.task != nil && $0.hidden != true }.prefix(30))
+            GlassCard(title: L("Laatste uitvoeringen"), icon: "clock.arrow.circlepath", glow: Theme.cyan) {
+                if runs.isEmpty { Text(L("Nog niets uitgevoerd.")).foregroundStyle(.secondary) }
+                else { VStack(spacing: 2) { ForEach(runs) { c in run(c) } } }
             }
         }
-        .formStyle(.grouped)
-        .navigationTitle(L("Taken"))
         .sheet(item: $editing) { e in
             TaskEditor(task: e.task, isNew: e.isNew) { editing = nil }
         }
+    }
+
+    /// A run: a click opens its conversation.
+    private func run(_ c: Conversation) -> some View {
+        Button { store.selection = c.id; open(.chat(c.id)) } label: {
+            HStack(spacing: 12) {
+                Group {
+                    if chat.approvals[c.id] != nil {
+                        Image(systemName: "hand.raised.fill").foregroundStyle(Theme.amber).help(L("Wacht op jouw goedkeuring"))
+                    } else if chat.isBusy(c.id) {
+                        ProgressView().controlSize(.small)
+                    } else if c.messages.last?.error != nil {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.pink)
+                    } else {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.mint)
+                    }
+                }
+                .frame(width: 22)
+                Text(c.displayTitle).lineLimit(1)
+                Spacer(minLength: 8)
+                Text(c.updated, style: .relative).font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 8).padding(.horizontal, 6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder private func row(_ t: ScheduledTask) -> some View {
@@ -74,7 +82,7 @@ struct TasksView: View {
                 .labelsHidden().toggleStyle(.switch).controlSize(.small)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(t.title).font(.body.weight(.medium))
+                    Text(t.title).font(.headline)
                     if running { ProgressView().controlSize(.mini) }
                     if starting { Text(L("Model laden…")).font(.caption).foregroundStyle(.secondary) }
                 }
@@ -158,15 +166,13 @@ struct TaskEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(isNew ? L("Nieuwe taak") : L("Taak bewerken")).font(.headline)
+            SheetHeader(title: isNew ? L("Nieuwe taak") : L("Taak bewerken"), symbol: "clock.badge.checkmark.fill", color: .orange,
+                        subtitle: L("Wat het model doet, en wanneer."))
             Form {
                 TextField(L("Naam"), text: $task.title)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L("Opdracht voor het model"))
-                    TextEditor(text: $task.prompt).font(.callout).frame(height: 90)
-                        .scrollContentBackground(.hidden).padding(4)
-                        .background(RoundedRectangle(cornerRadius: 5).fill(Color(nsColor: .textBackgroundColor)))
-                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.secondary.opacity(0.3)))
+                    PromptBox(text: $task.prompt, placeholder: L("Bijvoorbeeld: zoek het nieuws over ons vakgebied en vat het samen in vijf punten."))
                 }
                 Picker(L("Wanneer"), selection: $kind) {
                     Text(L("Eenmalig")).tag(0)
@@ -199,6 +205,7 @@ struct TaskEditor: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
             HStack {
                 Text(problem ?? schedule.description).font(.caption).foregroundStyle(.secondary)
                 Spacer()
@@ -210,12 +217,13 @@ struct TaskEditor: View {
                     tasks.upsert(task)
                     done()
                 }
+                .buttonStyle(MainButton())
                 .keyboardShortcut(.defaultAction)
                 .disabled(problem != nil)
             }
         }
         .padding(16)
-        .frame(width: 560, height: 560)
+        .frame(width: 560, height: 600)
     }
 
     private func weekdayName(_ d: Int) -> String {

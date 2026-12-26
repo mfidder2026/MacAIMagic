@@ -22,7 +22,7 @@ struct MeetingAskView: View {
                             ProgressView().controlSize(.small)
                             Button(L("Stop")) { doc.stopAsking() }
                         } else {
-                            Button(L("Vraag"), action: ask).buttonStyle(.borderedProminent)
+                            Button(L("Vraag"), action: ask).buttonStyle(MainButton())
                                 .disabled(!ready || work.busy || typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         }
                     }

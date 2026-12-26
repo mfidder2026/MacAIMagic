@@ -19,83 +19,74 @@ struct CompareView: View {
     private var images: [BenchResult] { bench.latest.filter(\.makesImage) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 14) {
-                    Image(systemName: "chart.bar.xaxis").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.brand)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L("Vergelijken")).font(.system(size: 30, weight: .bold, design: .rounded))
-                        Text(L("Dezelfde meting op elk model: een prompt van ~2.500 tokens lezen en 300 tokens schrijven, of een afbeelding van 1024 × 1024 maken."))
-                            .foregroundStyle(.secondary)
+        Page {
+            PageHeader(L("Vergelijken"), icon: "chart.bar.xaxis",
+                       subtitle: L("Dezelfde meting op elk model: een prompt van ~2.500 tokens lezen en 300 tokens schrijven, of een afbeelding van 1024 × 1024 maken."))
+
+            GlassCard(title: L("Meten"), icon: "stopwatch.fill", glow: Theme.violet) {
+                if ready.isEmpty {
+                    Text(L("Nog geen model gedownload.")).foregroundStyle(.secondary)
+                }
+                ForEach(ready) { m in
+                    Toggle(isOn: Binding(get: { selection.contains(m.id) },
+                                         set: { if $0 { selection.insert(m.id) } else { selection.remove(m.id) } })) {
+                        HStack {
+                            Circle().fill(Theme.familyGradient(m.family)).frame(width: 10, height: 10)
+                            Text(m.name)
+                            Text(L(key: m.summary)).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .toggleStyle(.checkbox)
+                }
+                HStack {
+                    if let running = bench.running {
+                        // no spinner: it would keep redrawing the window on the GPU that is being measured
+                        Image(systemName: "hourglass").foregroundStyle(.secondary)
+                        Text("\(running): \(bench.step)").foregroundStyle(.secondary)
+                    } else {
+                        Button {
+                            let ids = models.catalog.all.map(\.id).filter(selection.contains)
+                            Task { await bench.run(ids, app: app) }
+                        } label: { Label(L("Start meting"), systemImage: "play.fill") }
+                            .buttonStyle(MainButton()).disabled(selection.isEmpty)
+                        if !bench.results.isEmpty {
+                            Button(L("Wis resultaten"), role: .destructive) {
+                                if Confirm.ask(L("Alle metingen wissen?"), L("Dit kun je niet ongedaan maken."), yes: L("Wis resultaten")) { bench.clear() }
+                            }
+                            Button { export() } label: { Label(L("Exporteer meting"), systemImage: "square.and.arrow.up") }
+                                .help(L("Eén bestand met hardware en resultaten, zonder persoonlijke gegevens. Niets gaat vanzelf naar buiten."))
+                            Button { NSWorkspace.shared.open(Self.shareURL) } label: { Label(L("Deel op GitHub"), systemImage: "globe") }
+                                .help(L("Opent een formulier op GitHub. Sleep daar het geëxporteerde bestand in; je ziet alles voordat je het verstuurt."))
+                        }
                     }
                 }
-
-                GlassCard(title: L("Meten"), icon: "stopwatch.fill", glow: Theme.violet) {
-                    if ready.isEmpty {
-                        Text(L("Nog geen model gedownload.")).foregroundStyle(.secondary)
-                    }
-                    ForEach(ready) { m in
-                        Toggle(isOn: Binding(get: { selection.contains(m.id) },
-                                             set: { if $0 { selection.insert(m.id) } else { selection.remove(m.id) } })) {
-                            HStack {
-                                Circle().fill(Theme.familyGradient(m.family)).frame(width: 10, height: 10)
-                                Text(m.name)
-                                Text(L(key: m.summary)).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                        .toggleStyle(.checkbox)
-                    }
-                    HStack {
-                        if let running = bench.running {
-                            // no spinner: it would keep redrawing the window on the GPU that is being measured
-                            Image(systemName: "hourglass").foregroundStyle(.secondary)
-                            Text("\(running): \(bench.step)").foregroundStyle(.secondary)
-                        } else {
-                            Button {
-                                let ids = models.catalog.all.map(\.id).filter(selection.contains)
-                                Task { await bench.run(ids, app: app) }
-                            } label: { Label(L("Start meting"), systemImage: "play.fill") }
-                                .buttonStyle(.borderedProminent).tint(Theme.violet).disabled(selection.isEmpty)
-                            if !bench.results.isEmpty {
-                                Button(L("Wis resultaten"), role: .destructive) {
-                                    if Confirm.ask(L("Alle metingen wissen?"), L("Dit kun je niet ongedaan maken."), yes: L("Wis resultaten")) { bench.clear() }
-                                }
-                                Button { export() } label: { Label(L("Exporteer meting"), systemImage: "square.and.arrow.up") }
-                                    .help(L("Eén bestand met hardware en resultaten, zonder persoonlijke gegevens. Niets gaat vanzelf naar buiten."))
-                                Button { NSWorkspace.shared.open(Self.shareURL) } label: { Label(L("Deel op GitHub"), systemImage: "globe") }
-                                    .help(L("Opent een formulier op GitHub. Sleep daar het geëxporteerde bestand in; je ziet alles voordat je het verstuurt."))
-                            }
-                        }
-                    }
-                    if let saved {
-                        Text(saved).font(.caption).foregroundStyle(savedFailed ? Theme.amber : .secondary).textSelection(.enabled)
-                    }
-                    Text(L("Elk model wordt om de beurt gestart; grote modellen laden de eerste keer enkele minuten."))
-                        .font(.caption).foregroundStyle(.tertiary)
+                if let saved {
+                    Text(saved).font(.caption).foregroundStyle(savedFailed ? Theme.amber : .secondary).textSelection(.enabled)
                 }
+                Text(L("Elk model wordt om de beurt gestart; grote modellen laden de eerste keer enkele minuten."))
+                    .font(.caption).foregroundStyle(.tertiary)
+            }
 
-                if !bench.latest.isEmpty {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 18), GridItem(.flexible(), spacing: 18)], spacing: 18) {
-                        if !text.isEmpty {
-                            BarCard(title: L("Schrijven"), unit: "tokens/s", icon: "bolt.fill", results: text, value: \.decodeTPS)
-                            BarCard(title: L("Prompt lezen"), unit: "tokens/s", icon: "text.viewfinder", results: text, value: \.promptTPS)
-                            BarCard(title: L("Laadtijd"), unit: L("seconden"), icon: "hourglass", results: text, value: \.loadSeconds)
-                            BarCard(title: L("SSD tijdens schrijven"), unit: "MB/s", icon: "internaldrive", results: text, value: \.ssdMBs)
-                        }
-                        if !images.isEmpty {
-                            BarCard(title: L("Afbeelding van 1024 × 1024, met laden"), unit: L("seconden"), icon: "photo", results: images, value: \.imageSecondsOrZero)
-                            BarCard(title: L("Beeldtokens"), unit: "tokens/s", icon: "bolt.fill", results: images, value: \.decodeTPS)
-                        }
+            if !bench.latest.isEmpty {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 18), GridItem(.flexible(), spacing: 18)], spacing: 18) {
+                    if !text.isEmpty {
+                        BarCard(title: L("Schrijven"), unit: "tokens/s", icon: "bolt.fill", results: text, value: \.decodeTPS)
+                        BarCard(title: L("Prompt lezen"), unit: "tokens/s", icon: "text.viewfinder", results: text, value: \.promptTPS)
+                        BarCard(title: L("Laadtijd"), unit: L("seconden"), icon: "hourglass", results: text, value: \.loadSeconds)
+                        BarCard(title: L("SSD tijdens schrijven"), unit: "MB/s", icon: "internaldrive", results: text, value: \.ssdMBs)
                     }
-                    ResultsTable(results: bench.latest)
-                    ForEach(bench.latest.filter(\.sharedGPU)) { r in
-                        Label(L("\(r.modelName): een ander programma hield de GPU ook na 20 seconden wachten nog voor \(Int((r.otherGPU ?? 0).rounded())) procent bezig, bijvoorbeeld een video of een venster dat steeds beweegt. Deze snelheden zijn te laag; sluit dat programma en meet opnieuw."),
-                              systemImage: "exclamationmark.triangle.fill")
-                            .font(.callout).foregroundStyle(Theme.amber)
+                    if !images.isEmpty {
+                        BarCard(title: L("Afbeelding van 1024 × 1024, met laden"), unit: L("seconden"), icon: "photo", results: images, value: \.imageSecondsOrZero)
+                        BarCard(title: L("Beeldtokens"), unit: "tokens/s", icon: "bolt.fill", results: images, value: \.decodeTPS)
                     }
+                }
+                ResultsTable(results: bench.latest)
+                ForEach(bench.latest.filter(\.sharedGPU)) { r in
+                    Label(L("\(r.modelName): een ander programma hield de GPU ook na 20 seconden wachten nog voor \(Int((r.otherGPU ?? 0).rounded())) procent bezig, bijvoorbeeld een video of een venster dat steeds beweegt. Deze snelheden zijn te laag; sluit dat programma en meet opnieuw."),
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout).foregroundStyle(Theme.amber)
                 }
             }
-            .padding(28)
         }
         .onAppear { if selection.isEmpty { selection = Set(ready.map(\.id)) } }
     }

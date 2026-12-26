@@ -774,7 +774,6 @@
  "Alleen op werkdagen": "Weekdays only",
  "Dag": "Day",
  "Dagelijks": "Daily",
- "Een taak is een opdracht die het model zelf uitvoert, op een vast moment. Elke keer wordt het een gesprek dat je hieronder terugvindt. Een wijziging vraagt eerst jouw goedkeuring; je krijgt dan een melding.": "A task is an instruction the model carries out on its own, at a set time. Each run becomes a conversation you find below. A change asks for your approval first; you then get a notification.",
  "Eenmalig": "Once",
  "Elk uur": "Every hour",
  "Elke %@ uur": "Every %@ hours",
@@ -1523,7 +1522,6 @@
  "Geluidsniveau": "Sound level",
  "Gemarkeerd op %@": "Marked at %@",
  "Gesprek van %@": "Conversation of %@",
- "Alle opnames": "All recordings",
  "Herstel": "Recover",
  "Het bestand wordt overgenomen…": "Bringing the file in…",
  "Het geluid kan niet worden afgespeeld: %@": "The sound cannot be played: %@",
@@ -1689,5 +1687,12 @@
  "Onbekende spreker": "Unknown speaker",
  "Niet verstaan, %@ tot %@": "Not understood, %@ to %@",
  "Afbeelding, verslag en transcript als Word-document…": "Picture, report and transcript as a Word document…",
- "Afbeelding, verslag en transcript als PDF…": "Picture, report and transcript as PDF…"
+ "Afbeelding, verslag en transcript als PDF…": "Picture, report and transcript as PDF…",
+ "Kies een onderwerp, of zoek op een woord.": "Choose a topic, or search for a word.",
+ "Opdrachten die het model zelf uitvoert, op een vast moment.": "Assignments the model carries out by itself, at a set time.",
+ "Alle taken": "All tasks",
+ "Elke keer wordt het een gesprek dat je hieronder terugvindt. Een wijziging vraagt eerst jouw goedkeuring; je krijgt dan een melding.": "Each run becomes a conversation you find below. A change asks for your approval first; you then get a notification.",
+ "Wat het model doet, en wanneer.": "What the model does, and when.",
+ "Bijvoorbeeld: zoek het nieuws over ons vakgebied en vat het samen in vijf punten.": "For example: find the news about our field and sum it up in five points.",
+ "Wat de app, de engines en de connectors deden, om te zien wat er misging.": "What the app, the engines and the connectors did, to see what went wrong."
 }

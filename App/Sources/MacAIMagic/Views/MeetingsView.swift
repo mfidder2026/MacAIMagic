@@ -50,7 +50,6 @@ struct MeetingsView: View {
                 library
             }
         }
-        .navigationTitle(L("Opnames"))
         .confirmationDialog(L("Deze opname verwijderen?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             presenting: deleting) { m in
             Button(L("Verwijderen"), role: .destructive) {
@@ -72,43 +71,31 @@ struct MeetingsView: View {
     }
 
     private var library: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                header
-                if let why = problem ?? recorder.problem {
-                    note(why, icon: "exclamationmark.triangle.fill", color: Theme.pink) { problem = nil; recorder.problem = nil }
-                }
-                if unencrypted {
-                    note(L("FileVault staat uit op deze Mac. Wie de schijf in handen krijgt, kan je opnames dan lezen. Zet het aan in Systeeminstellingen → Privacy en beveiliging."),
-                         icon: "lock.open.fill", color: Theme.amber) { unencrypted = false; settings.meetingsFileVaultSeen = true }
-                }
-                if recorder.isActive { RecordingCard(recorder: recorder, meter: recorder.meter) { stopped in open = stopped } }
-                ForEach(store.interrupted) { m in interrupted(m) }
-                list
+        Page {
+            header
+            if let why = problem ?? recorder.problem {
+                note(why, icon: "exclamationmark.triangle.fill", color: Theme.pink) { problem = nil; recorder.problem = nil }
             }
-            .padding(28)
-            .frame(maxWidth: 1100, alignment: .leading)
-            .frame(maxWidth: .infinity)
+            if unencrypted {
+                note(L("FileVault staat uit op deze Mac. Wie de schijf in handen krijgt, kan je opnames dan lezen. Zet het aan in Systeeminstellingen → Privacy en beveiliging."),
+                     icon: "lock.open.fill", color: Theme.amber) { unencrypted = false; settings.meetingsFileVaultSeen = true }
+            }
+            if recorder.isActive { RecordingCard(recorder: recorder, meter: recorder.meter) { stopped in open = stopped } }
+            ForEach(store.interrupted) { m in interrupted(m) }
+            list
         }
         .dropDestination(for: URL.self) { urls, _ in bringIn(urls); return !urls.isEmpty }
     }
 
     private var header: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "waveform.badge.mic").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.brand)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(L("Opnames")).font(.system(size: 30, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
-                Text(L("Neem een gesprek op en vind het terug. Alles blijft op deze Mac.")).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 12)
-            HelpButton(topic: "meetings")
+        PageHeader(L("Opnames"), icon: "waveform.badge.mic", subtitle: L("Neem een gesprek op en vind het terug. Alles blijft op deze Mac.")) {
             Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }
                 .buttonStyle(.borderless).help(L("Instellingen van Opnames"))
                 .popover(isPresented: $showSettings) { MeetingSettings().environmentObject(store) }
             Button { choose() } label: { Label(L("Importeer…"), systemImage: "square.and.arrow.down") }
                 .disabled(bringingIn).help(L("Een opname uit een bestand: m4a, mp3 of wav"))
             Button { Task { await recorder.start() } } label: { Label(L("Nieuwe opname"), systemImage: "record.circle") }
-                .buttonStyle(.borderedProminent).tint(.red)
+                .buttonStyle(MainButton()).tint(.red)
                 .disabled(recorder.isActive)
         }
     }
@@ -134,7 +121,7 @@ struct MeetingsView: View {
             }
             Spacer(minLength: 8)
             Button(L("Verwijderen")) { deleting = m }
-            Button(L("Herstel")) { Task { await store.recover(m.id) } }.buttonStyle(.borderedProminent).tint(Theme.amber)
+            Button(L("Herstel")) { Task { await store.recover(m.id) } }.buttonStyle(MainButton()).tint(Theme.amber)
         }
         .padding(14)
         .background(Theme.amber.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
@@ -297,7 +284,7 @@ struct RecordingCard: View {
                     Label(paused ? L("Ga verder") : L("Pauze"), systemImage: paused ? "play.fill" : "pause.fill")
                 }
                 Button { if let m = recorder.stop() { stopped(m.id) } } label: { Label(L("Stop"), systemImage: "stop.fill") }
-                    .buttonStyle(.borderedProminent).tint(.red)
+                    .buttonStyle(MainButton()).tint(.red)
             }
             TextField(L("Titel van het gesprek"), text: $title).textFieldStyle(.roundedBorder)
                 .onChange(of: title) { _, new in if new != recorder.meeting?.title { recorder.rename(new) } }

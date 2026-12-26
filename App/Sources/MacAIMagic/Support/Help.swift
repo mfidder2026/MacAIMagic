@@ -127,40 +127,33 @@ struct HelpView: View {
     private var current: HelpTopic? { topics.first { $0.id == center.selected } ?? topics.first }
 
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    Image(systemName: "questionmark.circle.fill").font(.title2).foregroundStyle(Theme.brand)
-                    Text(L("Hulp")).font(.system(size: 26, weight: .bold, design: .rounded))
-                }
-                .padding(.bottom, 4)
+        SplitPage {
+            PageHeader(L("Hulp"), icon: "questionmark.circle.fill", subtitle: L("Kies een onderwerp, of zoek op een woord."))
+        } side: {
+            VStack(alignment: .leading, spacing: 10) {
                 TextField(L("Zoek in de hulp…"), text: $query).textFieldStyle(.roundedBorder)
-                List(shown, selection: Binding(get: { center.selected }, set: { if let v = $0 { center.selected = v } })) { t in
-                    Label(t.title, systemImage: t.icon).lineLimit(2).tag(t.id)
-                }
-                .listStyle(.sidebar)
-                .scrollContentBackground(.hidden)
                 if shown.isEmpty {
-                    Text(L("Niets gevonden. Probeer een ander woord.")).font(.caption).foregroundStyle(.secondary)
+                    Text(L("Niets gevonden. Probeer een ander woord.")).font(.callout).foregroundStyle(.secondary)
                 }
+                SideList(groups: [.init(items: shown.map { .init(id: $0.id, title: $0.title, icon: $0.icon) })],
+                         selection: Binding(get: { center.selected }, set: { if let v = $0 { center.selected = v } }))
             }
-            .padding(20)
-            .frame(width: 310)
-            Divider()
+        } main: {
             ScrollView {
                 if let t = current {
                     VStack(alignment: .leading, spacing: 14) {
-                        Label(t.title, systemImage: t.icon).font(.system(size: 28, weight: .bold, design: .rounded))
+                        Label(t.title, systemImage: t.icon).font(.system(.title2, design: .rounded).weight(.bold))
                         HelpBody(text: t.body, query: query)
                     }
-                    .padding(28)
+                    .padding(18)
                     .frame(maxWidth: 820, alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
                 } else {
-                    Text(L("De hulpteksten ontbreken in deze versie van de app.")).padding(28)
+                    Text(L("De hulpteksten ontbreken in deze versie van de app.")).padding(18).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            .glassSurface(shadow: false)
         }
         .onChange(of: query) { _, q in
             // the best hit opens by itself

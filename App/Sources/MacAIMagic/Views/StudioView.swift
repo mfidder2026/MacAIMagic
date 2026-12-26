@@ -14,43 +14,34 @@ struct StudioView: View {
     @State private var selected: Conversation.ID?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                header
-                StudioEnginesStrip(team: app.engine, second: studio.reviewEngine, secondModel: studio.reviewModel,
-                                   teamModel: app.selectedModel, busy: studio.preparing)
-                pillars
-                if showNew || studio.projects.isEmpty {
-                    NewStudioProject(studio: studio, open: open, done: { showNew = false })
-                }
-                if !studio.projects.isEmpty {
-                    Text(L("Projecten")).font(.system(.title3, design: .rounded).weight(.semibold)).padding(.top, 4)
-                    ForEach(studio.projects) { p in
-                        StudioProjectCard(project: p, studio: studio, open: open,
-                                          expanded: (selected ?? studio.projects.first?.id) == p.id,
-                                          expand: { withAnimation(.easeOut(duration: 0.2)) { selected = p.id } })
-                    }
+        Page {
+            header
+            StudioEnginesStrip(team: app.engine, second: studio.reviewEngine, secondModel: studio.reviewModel,
+                               teamModel: app.selectedModel, busy: studio.preparing)
+            pillars
+            if showNew || studio.projects.isEmpty {
+                NewStudioProject(studio: studio, open: open, done: { showNew = false })
+            }
+            if !studio.projects.isEmpty {
+                Text(L("Projecten")).font(.system(.title3, design: .rounded).weight(.semibold)).padding(.top, 4)
+                ForEach(studio.projects) { p in
+                    StudioProjectCard(project: p, studio: studio, open: open,
+                                      expanded: (selected ?? studio.projects.first?.id) == p.id,
+                                      expand: { withAnimation(.easeOut(duration: 0.2)) { selected = p.id } })
                 }
             }
-            .padding(28)
         }
         .sheet(isPresented: $showTeam) { StudioTeamSheet(studio: studio) }
         .onAppear { studio.reloadRoles() }
     }
 
     private var header: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "person.3.sequence.fill").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.brand)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(L("Studio")).font(.system(size: 30, weight: .bold, design: .rounded))
-                Text(L("Een team van lokale modellen dat samen een project maakt, van elkaar leert en elkaars werk controleert."))
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
+        PageHeader(L("Studio"), icon: "person.3.sequence.fill",
+                   subtitle: L("Een team van lokale modellen dat samen een project maakt, van elkaar leert en elkaars werk controleert.")) {
             Button { showTeam = true } label: { Label(L("Team en modellen"), systemImage: "slider.horizontal.3") }
             if !studio.projects.isEmpty {
                 Button { withAnimation { showNew.toggle() } } label: { Label(L("Nieuw project"), systemImage: "plus") }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(MainButton())
             }
         }
     }
@@ -144,20 +135,8 @@ private struct NewStudioProject: View {
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(L("Wat maakt het team?")).font(.callout.weight(.medium))
-                    TextEditor(text: $brief)
+                    PromptBox(text: $brief, placeholder: L("Beschrijf wat je wilt, zo precies als je kunt: wat het doet, voor wie, hoe het eruitziet."), height: 112)
                         .onChange(of: brief) { _, new in Unsent.studio = new }
-                        .font(.body)
-                        .frame(minHeight: 90)
-                        .scrollContentBackground(.hidden)
-                        .padding(8)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.18)))
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.08)))
-                        .overlay(alignment: .topLeading) {
-                            if brief.isEmpty {
-                                Text(L("Beschrijf wat je wilt, zo precies als je kunt: wat het doet, voor wie, hoe het eruitziet."))
-                                    .foregroundStyle(.tertiary).padding(.horizontal, 13).padding(.vertical, 8).allowsHitTesting(false)
-                            }
-                        }
                     HStack(spacing: 8) {
                         ForEach(examples, id: \.self) { e in
                             Button { brief = e } label: {
@@ -189,7 +168,7 @@ private struct NewStudioProject: View {
                         Label(starting ? L("Start…") : L("Start de studio"), systemImage: "play.fill")
                             .padding(.horizontal, 6)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(MainButton())
                     .controlSize(.large)
                     .disabled(starting || folder == nil || brief.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !app.canStart)
                 }
@@ -301,7 +280,7 @@ private struct StudioProjectCard: View {
                 Button(role: .destructive) { studio.stopAll(project.id) } label: { Label(L("Stop alles"), systemImage: "stop.fill") }
             } else {
                 Button { Task { await studio.resume(project.id) } } label: { Label(L("Ga door"), systemImage: "play.fill") }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(MainButton())
             }
         }
     }
@@ -507,14 +486,8 @@ private struct StudioTeamSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                PaneIcon(symbol: "person.3.fill", color: Theme.violet, size: 34)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L("Team en modellen")).font(.title2.weight(.semibold))
-                    Text(L("Wie wat doet, op welk model, en hoeveel tegelijk.")).font(.callout).foregroundStyle(.secondary)
-                }
-                Spacer()
-            }
+            SheetHeader(title: L("Team en modellen"), symbol: "person.3.fill", color: Theme.violet,
+                        subtitle: L("Wie wat doet, op welk model, en hoeveel tegelijk."))
             .padding(.horizontal, 22).padding(.top, 18).padding(.bottom, 4)
             Form {
                 Section {

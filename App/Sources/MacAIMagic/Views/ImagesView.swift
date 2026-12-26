@@ -20,23 +20,14 @@ struct ImagesView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 14) {
-                    Image(systemName: "photo.fill").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.brand)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L("Beeld")).font(.system(size: 30, weight: .bold, design: .rounded))
-                        Text(L("Maakt afbeeldingen op deze Mac. Je beschrijving gaat niet naar buiten.")).foregroundStyle(.secondary)
-                    }
-                }
-                // first the download; once the model is here, the images come first and the model moves to the end
-                if !status.isComplete { modelCard }
-                makeCard
-                if let image = shown ?? images.last { resultCard(image) }
-                if !list.isEmpty { galleryCard(list) }
-                if status.isComplete { modelCard }
-            }
-            .padding(28)
+        Page {
+            PageHeader(L("Beeld"), icon: "photo.fill", subtitle: L("Maakt afbeeldingen op deze Mac. Je beschrijving gaat niet naar buiten."))
+            // first the download; once the model is here, the images come first and the model moves to the end
+            if !status.isComplete { modelCard }
+            makeCard
+            if let image = shown ?? images.last { resultCard(image) }
+            if !list.isEmpty { galleryCard(list) }
+            if status.isComplete { modelCard }
         }
         .onChange(of: images.last) { _, new in
             if let new { shown = new }
@@ -76,7 +67,7 @@ struct ImagesView: View {
                         Button(L("Pauzeer")) { models.stopDownload(model.id) }
                     } else {
                         Button { models.startDownload(model.id) } label: { Label(L("Download"), systemImage: "arrow.down.circle.fill") }
-                            .buttonStyle(.borderedProminent).tint(Theme.violet)
+                            .buttonStyle(MainButton())
                     }
                 }
             }
@@ -85,15 +76,8 @@ struct ImagesView: View {
 
     private var makeCard: some View {
         GlassCard(title: L("Beschrijf wat je wilt zien"), icon: "photo", glow: Theme.violet) {
-            ZStack(alignment: .topLeading) {
-                TextEditor(text: $prompt).font(.body).scrollContentBackground(.hidden).frame(height: 96).disabled(images.busy)
-                if prompt.isEmpty {
-                    Text(L("Bijvoorbeeld: een rode vos die de krant leest op een bankje in Amsterdam, herfstlicht, foto"))
-                        .foregroundStyle(.tertiary).padding(.horizontal, 6).padding(.vertical, 1).allowsHitTesting(false)
-                }
-            }
-            .padding(8)
-            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+            PromptBox(text: $prompt, placeholder: L("Bijvoorbeeld: een rode vos die de krant leest op een bankje in Amsterdam, herfstlicht, foto"), height: 112)
+                .disabled(images.busy)
             HStack(spacing: 10) {
                 Picker(L("Grootte"), selection: Binding(get: { size.key }, set: { settings.imageSize = $0 })) {
                     ForEach(ImagePlanner.sizes) { Text(label($0)).tag($0.key) }
@@ -110,7 +94,7 @@ struct ImagesView: View {
                     Button { app.makeImage(prompt: prompt.trimmingCharacters(in: .whitespacesAndNewlines), size: size) } label: {
                         Label(L("Maak afbeelding"), systemImage: "sparkles")
                     }
-                    .buttonStyle(.borderedProminent).tint(Theme.violet)
+                    .buttonStyle(MainButton())
                     .disabled(!status.isComplete || prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .help(!status.isComplete ? L("Download eerst het model.") : prompt.isEmpty ? L("Beschrijf eerst wat je wilt zien.") : "")
                 }
