@@ -231,6 +231,18 @@ eerst op een kaart.
   - Antwoorden laten voorlezen.
   - Spraakberichten in Telegram worden tekst.
 
+## Gesprekkenbibliotheek
+
+Neem een gesprek op met de microfoon, of importeer een m4a-, mp3- of wav-bestand. Alles gebeurt op deze Mac.
+
+- **Transcript**: wie wat zei en wanneer. De spraakmodellen (654 MB) downloadt de app als je erom vraagt.
+- **Verslag**: het taalmodel dat je koos schrijft hoofdstukken, besluiten, acties en open vragen, met de tijd erbij.
+- **De pagina** begint met een plaatje van de hoofdpunten, dan het verslag, dan het volledige transcript.
+- **Terugvinden**: zoeken, een vraag stellen over een gesprek, en exporteren naar Word, PDF, Markdown, PNG of SRT.
+
+Vertel iedereen dat je opneemt. De app neemt alleen de microfoon op, niet het geluid van Teams of Zoom. Opnames blijven staan
+tot je ze zelf verwijdert. Getest met verzonnen gesprekken; nog niet met een echte microfoonopname of een echt gesprek.
+
 ## Hulp
 
 Onder **Hulp** in de zijbalk, met de **?** rechtsboven op elk scherm of met ⌘?: doorzoekbare hulp bij elk onderdeel

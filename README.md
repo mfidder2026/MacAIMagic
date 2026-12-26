@@ -352,6 +352,27 @@ Tested with a stand-in for Mail's scripts, a real WebView on a test page, and th
 "always". Not tried yet with the real Mail app, a real website, a real app or the microphone; each needs a macOS
 permission.
 
+## Conversation library
+
+Sidebar → **Gesprekkenbibliotheek**: record a conversation with the microphone, or import an m4a, mp3 or wav file, and get
+a transcript with speakers and a report. Everything happens on this Mac.
+
+- **Transcript**: who said what, and when. Parakeet Ultra and a speaker model do this; the app downloads them when you ask
+  (654 MB, sha256-checked). You name the speakers, correct a text and listen from any time.
+- **Report**: the language model you chose writes an introduction, chapters, decisions, actions per person and open questions.
+  Every point has the time where it was said; what the app does not find back in the conversation says so.
+- **The page** opens with a picture of the main points, drawn by the app itself, then the report, then the full transcript.
+  Sound without words is listed as not understood.
+- **Find it back**: search in all conversations, ask a question about one, and export to Word, PDF, Markdown, PNG or SRT.
+- **Closed**: the model's tools, the phone, Telegram and the shared chat cannot reach the recordings. The app refuses a model that
+  runs on more computers or an engine that the network can reach.
+
+Tell everybody in the conversation that you record it. The app records the microphone only: it does not take the sound of Teams
+or Zoom. Recordings stay until you delete them; without FileVault they are not encrypted on the disk.
+
+Tested with invented conversations in synthetic voices ([RESEARCH](docs/RESEARCH.md), sections 64 and 65). Not tried yet: a
+recording with a real microphone, and a real conversation. Check names, numbers and agreements.
+
 ## Requirements
 
 - Apple Silicon Mac (M1 or later). Models that do not fit in memory stream from the SSD: with **128 GB** the compact
@@ -635,6 +656,10 @@ MacAIMagic is MIT-licensed (see [LICENSE](LICENSE)). It builds on:
 - [Qwen3.6-35B-A3B Heretic](https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved-GGUF), Qwen3.6-35B-A3B with its refusals removed by llmfan46 (Apache 2.0)
 - [Splash](https://github.com/incoai/splash) (Apache 2.0), by incoAI: the second engine, downloaded on request, with
   its DFlash2 drafts from [incoai](https://huggingface.co/incoai) on Hugging Face (not bundled)
+- [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0), by FluidInference: speech to text and speakers, built into the app
+- [Parakeet Ultra](https://huggingface.co/FluidInference/parakeet-ultra-coreml), by NVIDIA, and the
+  [speaker model](https://huggingface.co/FluidInference/speaker-diarization-coreml), from pyannote, WeSpeaker and BUT Speech@FIT (both CC BY 4.0),
+  converted by FluidInference and downloaded on request (not bundled)
 - The quantized GGUF files are downloaded from Hugging Face from their publishers; see [`tools/models.json`](tools/models.json)
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
