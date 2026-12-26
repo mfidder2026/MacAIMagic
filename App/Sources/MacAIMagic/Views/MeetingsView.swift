@@ -24,7 +24,7 @@ struct RecordingMark: View {
     }()
 }
 
-/// The Gesprekkenbibliotheek: record a conversation, and find it back.
+/// The page Opnames: record a conversation, and find it back.
 struct MeetingsView: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var store: MeetingStore
@@ -50,7 +50,7 @@ struct MeetingsView: View {
                 library
             }
         }
-        .navigationTitle(L("Gesprekkenbibliotheek"))
+        .navigationTitle(L("Opnames"))
         .confirmationDialog(L("Deze opname verwijderen?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             presenting: deleting) { m in
             Button(L("Verwijderen"), role: .destructive) {
@@ -97,13 +97,13 @@ struct MeetingsView: View {
         HStack(spacing: 14) {
             Image(systemName: "waveform.badge.mic").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.brand)
             VStack(alignment: .leading, spacing: 2) {
-                Text(L("Gesprekkenbibliotheek")).font(.system(size: 30, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(L("Opnames")).font(.system(size: 30, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
                 Text(L("Neem een gesprek op en vind het terug. Alles blijft op deze Mac.")).foregroundStyle(.secondary)
             }
             Spacer(minLength: 12)
             HelpButton(topic: "meetings")
             Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }
-                .buttonStyle(.borderless).help(L("Instellingen van de Gesprekkenbibliotheek"))
+                .buttonStyle(.borderless).help(L("Instellingen van Opnames"))
                 .popover(isPresented: $showSettings) { MeetingSettings().environmentObject(store) }
             Button { choose() } label: { Label(L("Importeer…"), systemImage: "square.and.arrow.down") }
                 .disabled(bringingIn).help(L("Een opname uit een bestand: m4a, mp3 of wav"))
@@ -144,7 +144,7 @@ struct MeetingsView: View {
         let done = store.meetings.filter { $0.stage != .recording }
         let titles = Set(MeetingStore.matching(typed, in: done).map(\.id))
         let shown = done.filter { titles.contains($0.id) || found[$0.id] != nil }
-        return GlassCard(title: L("Opnames"), icon: "list.bullet", glow: Theme.violet) {
+        return GlassCard(title: L("Alle opnames"), icon: "list.bullet", glow: Theme.violet) {
             if done.isEmpty {
                 Text(L("Nog geen opnames. Druk op Nieuwe opname, of sleep een geluidsbestand hierheen.")).foregroundStyle(.secondary)
             } else {

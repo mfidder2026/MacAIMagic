@@ -51,6 +51,15 @@ final class ScreenSnapshotTests: XCTestCase {
             try await settle(w)
             try save(w, name)
         }
+        // at its narrowest, in every language
+        let language = Settings.shared.language
+        defer { Settings.shared.language = language }
+        for l in AppLanguage.allCases {
+            Settings.shared.language = l.rawValue
+            let w = host(Sidebar(pane: .constant(.live)), app, size: NSSize(width: 230, height: 640))
+            try await settle(w)
+            try save(w, "sidebar-\(l.rawValue)")
+        }
         let bar = host(StudioChatBar(conversation: Conversation()), app, size: NSSize(width: 760, height: 90))
         try await settle(bar)
         try save(bar, "studio-bar")

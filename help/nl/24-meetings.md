@@ -1,9 +1,9 @@
 ---
-title: Gesprekkenbibliotheek
+title: Opnames
 icon: waveform.badge.mic
-keywords: opnemen opname gesprek vergadering microfoon geluid importeren m4a mp3 wav herstel pauze markeren transcript tekst sprekers spraakmodel verslag samenvatting besluiten acties zoeken export word pdf srt vraag
+keywords: gesprekkenbibliotheek opnemen opname gesprek vergadering microfoon geluid importeren m4a mp3 wav herstel pauze markeren transcript tekst sprekers spraakmodel verslag samenvatting besluiten acties zoeken export word pdf srt vraag
 ---
-In de **Gesprekkenbibliotheek** neem je een gesprek op en vind je het later terug. Alles blijft op deze Mac.
+Bij **Opnames** neem je een gesprek op en vind je het later terug. Alles blijft op deze Mac.
 
 ## Een gesprek opnemen
 1. Vertel de anderen dat je opneemt. Bij sommige bedrijven mag dat niet.
@@ -73,7 +73,7 @@ Klik rechtsboven op het deelteken. Je kiest Word, PDF, Markdown, de afbeelding, 
 Wil je het na elke opname vanzelf? Zet dan rechtsboven bij de instellingen **Na het stoppen meteen verwerken** aan.
 
 ## De app stopte tijdens een opname
-Het geluid staat dan nog op de schijf. Open de Gesprekkenbibliotheek en klik op **Herstel**.
+Het geluid staat dan nog op de schijf. Open **Opnames** en klik op **Herstel**.
 
 ## Waar het staat
 Elke opname heeft een eigen map in de gegevensmap van de app. Het model kan er met zijn hulpmiddelen niet bij, en de telefoon, Telegram en de gedeelde chat ook niet. Time Machine slaat de opnames over, tenzij je dat met de knop rechtsboven aanzet.

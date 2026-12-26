@@ -62,7 +62,7 @@ the BigScience Open RAIL-M License (`licenses/Supertonic-3.txt`), whose restrict
 apply to everybody who uses it.
 
 The app contains [FluidAudio](https://github.com/FluidInference/FluidAudio) 0.18.8 by FluidInference (speech to text and
-telling speakers apart, for the Gesprekkenbibliotheek), unchanged. Its speaker clustering follows VBx of BUT Speech@FIT,
+telling speakers apart, for the page Opnames), unchanged. Its speaker clustering follows VBx of BUT Speech@FIT,
 also Apache License 2.0, and it includes [fastcluster](https://github.com/fastcluster/fastcluster):
 
 ```

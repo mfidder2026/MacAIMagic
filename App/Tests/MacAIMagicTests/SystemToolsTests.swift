@@ -257,6 +257,10 @@ final class HelpTests: XCTestCase {
         let nl = HelpCenter.topics("nl")
         XCTAssertEqual(HelpCenter.search("wachtwoord beheerder", in: nl).first?.id, "sysadmin")
         XCTAssertEqual(HelpCenter.search("Thunderbolt", in: HelpCenter.topics("en")).first?.id, "cluster")
+        // the page Opnames was called Gesprekkenbibliotheek in 1.14.58
+        XCTAssertEqual(HelpCenter.search("gesprekkenbibliotheek", in: nl).first?.id, "meetings")
+        XCTAssertEqual(HelpCenter.search("opnames", in: nl).first?.id, "meetings")
+        XCTAssertEqual(HelpCenter.search("conversation library", in: HelpCenter.topics("en")).first?.id, "meetings")
         XCTAssertEqual(HelpCenter.search("", in: nl).count, nl.count)
         XCTAssertTrue(HelpCenter.search("xyzzy", in: nl).isEmpty)
     }

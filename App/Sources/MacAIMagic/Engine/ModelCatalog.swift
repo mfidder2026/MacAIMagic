@@ -69,7 +69,7 @@ struct VoiceDownload: Codable, Hashable {
     var size: UInt64 { files.reduce(0) { $0 + $1.size } }
 }
 
-/// A model that turns speech into text or tells speakers apart (Gesprekkenbibliotheek), downloaded when the user asks for it.
+/// A model that turns speech into text or tells speakers apart (Opnames), downloaded when the user asks for it.
 struct SpeechDownload: Codable, Hashable {
     let id: String
     let name: String
@@ -100,7 +100,7 @@ struct ModelCatalog: Codable {
     var engines: [EngineDownload] = []
     /// Voices downloaded on request.
     var voices: [VoiceDownload] = []
-    /// The speech models of the Gesprekkenbibliotheek.
+    /// The speech models of the page Opnames.
     var speech: [SpeechDownload] = []
     var all: [ModelInfo] { models + images }
 

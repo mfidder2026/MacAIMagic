@@ -231,7 +231,7 @@ eerst op een kaart.
   - Antwoorden laten voorlezen.
   - Spraakberichten in Telegram worden tekst.
 
-## Gesprekkenbibliotheek
+## Opnames
 
 Neem een gesprek op met de microfoon, of importeer een m4a-, mp3- of wav-bestand. Alles gebeurt op deze Mac.
 

@@ -146,7 +146,7 @@ struct Sidebar: View {
                 Label(L("Documenten"), systemImage: "doc.richtext").tag(Pane.documents)
                 Label(L("Beeld"), systemImage: "photo").tag(Pane.images)
                 HStack(spacing: 6) {
-                    Label(L("Gesprekkenbibliotheek"), systemImage: "waveform.badge.mic").lineLimit(1)
+                    Label(L("Opnames"), systemImage: "waveform.badge.mic").lineLimit(1)
                     Spacer(minLength: 0)
                     if app.recorder.isActive { RecordingMark(paused: app.recorder.state == .paused) }
                 }

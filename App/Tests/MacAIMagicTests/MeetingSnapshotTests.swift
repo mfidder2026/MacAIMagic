@@ -2,7 +2,7 @@ import XCTest
 import SwiftUI
 @testable import MacAIMagic
 
-/// Draws the Gesprekkenbibliotheek to PNG with invented recordings: MACAIMAGIC_SNAPSHOTS=<dir>.
+/// Draws the page Opnames to PNG with invented recordings: MACAIMAGIC_SNAPSHOTS=<dir>.
 @MainActor
 final class MeetingSnapshotTests: XCTestCase {
     private var dir: URL!

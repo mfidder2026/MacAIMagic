@@ -172,7 +172,7 @@ final class Settings: ObservableObject {
     @AppStorage("featureVoice") var featureVoice = false
     @AppStorage("speakAnswers") var speakAnswers = false
     @AppStorage("voiceID") var voiceID = ""
-    // Gesprekkenbibliotheek
+    // Opnames
     /// Time Machine also copies the recordings (it may write to a disk on the network).
     @AppStorage("meetingsInBackup") var meetingsInBackup = false
     /// A recording that stops becomes a text and a report by itself; that starts the language model.

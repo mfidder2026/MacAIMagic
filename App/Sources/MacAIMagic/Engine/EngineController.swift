@@ -107,7 +107,7 @@ final class EngineController: ObservableObject {
 
     /// What the running engine was started with; empty when it was not started here.
     private(set) var launched: [String] = []
-    /// The next start of Splash keeps nothing of what it reads on the disk (a conversation from the Gesprekkenbibliotheek).
+    /// The next start of Splash keeps nothing of what it reads on the disk (a conversation from the page Opnames).
     var leaveNothing = false
 
     /// The model the engine runs (or last ran).

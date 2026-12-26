@@ -25,7 +25,7 @@ struct MenuBarView: View {
         if app.recorder.isActive {
             Text(app.recorder.state == .paused ? L("Opname gepauzeerd") : L("Er loopt een opname"))
             Button(L("Stop de opname")) { app.recorder.stop(); show(.meetings) }
-            Button(L("Gesprekkenbibliotheek")) { show(.meetings) }
+            Button(L("Opnames")) { show(.meetings) }
             Divider()
         }
         Text(engine.state.isRunning ? L("Model geladen: \(engine.model?.name ?? "")") : L("Model niet geladen"))

@@ -81,7 +81,7 @@ enum WorkspaceTools {
         var errorDescription: String? {
             switch self {
             case .noWorkspace: return "No workspace folder is set. Ask the user to choose one (Werkmap in the chat)."
-            case .meeting: return "Recorded conversations (Gesprekkenbibliotheek) are closed to every tool. Do not try another way; the user reads them in the app."
+            case .meeting: return "Recorded conversations (Opnames) are closed to every tool. Do not try another way; the user reads them in the app."
             case .gitSettings(let p): return "\(p) belongs to git's own settings or hooks, which git runs outside the sandbox, so this tool does not write it. Tell the user what you wanted to change."
             case .outside(let p): return "\(p) is outside the workspace; this tool only works inside it. Elsewhere on this Mac, use run_command (ls, mdfind, cat)."
             case .notFound(let p): return "\(p) does not exist."

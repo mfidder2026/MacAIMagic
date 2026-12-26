@@ -352,9 +352,9 @@ Tested with a stand-in for Mail's scripts, a real WebView on a test page, and th
 "always". Not tried yet with the real Mail app, a real website, a real app or the microphone; each needs a macOS
 permission.
 
-## Conversation library
+## Recordings
 
-Sidebar → **Gesprekkenbibliotheek**: record a conversation with the microphone, or import an m4a, mp3 or wav file, and get
+Sidebar → **Opnames**: record a conversation with the microphone, or import an m4a, mp3 or wav file, and get
 a transcript with speakers and a report. Everything happens on this Mac.
 
 - **Transcript**: who said what, and when. Parakeet Ultra and a speaker model do this; the app downloads them when you ask

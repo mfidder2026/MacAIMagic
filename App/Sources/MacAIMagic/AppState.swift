@@ -16,7 +16,7 @@ final class AppState: ObservableObject {
     let check = SystemCheck()
     let documents = DocumentStudio()
     let images = ImageMaker()
-    /// The Gesprekkenbibliotheek: recordings, apart from the conversations with the model.
+    /// The page Opnames: recordings, apart from the conversations with the model.
     let meetings: MeetingStore
     let recorder: MeetingRecorder
     let meetingWork: MeetingWork
@@ -342,7 +342,7 @@ final class AppState: ObservableObject {
         }
     }
 
-    /// The app's own model for the Gesprekkenbibliotheek, started when it does not run. Every question first checks that
+    /// The app's own model for the page Opnames, started when it does not run. Every question first checks that
     /// the engine is this Mac's alone, and waits until the chat has its answer.
     func meetingWriter() async throws -> MeetingWriter {
         if let helpers = cluster.rpcArgument, !helpers.isEmpty { throw MeetingPrivacy.Refusal.cluster }

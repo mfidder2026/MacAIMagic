@@ -1,7 +1,7 @@
 import Foundation
 import AVFoundation
 
-/// One recorded conversation of the Gesprekkenbibliotheek. Never a `Conversation`: Telegram, the phone and the shared
+/// One recorded conversation of the page Opnames. Never a `Conversation`: Telegram, the phone and the shared
 /// chat reach those, and a recording must not be there.
 struct Meeting: Codable, Identifiable, Hashable, Sendable {
     /// Sound that is missing: the Mac slept, or the microphone was gone.
@@ -39,7 +39,7 @@ struct Meeting: Codable, Identifiable, Hashable, Sendable {
 }
 
 extension Paths {
-    /// The recordings, a folder each (Gesprekkenbibliotheek).
+    /// The recordings, a folder each (Opnames).
     static var meetings: URL { appSupport.appendingPathComponent("Meetings", isDirectory: true) }
     /// The index for searching them; it can be made again from the folders.
     static var meetingsIndex: URL { appSupport.appendingPathComponent("meetings.search.sqlite") }

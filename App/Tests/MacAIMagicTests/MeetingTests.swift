@@ -2,7 +2,7 @@ import XCTest
 import AVFoundation
 @testable import MacAIMagic
 
-/// The Gesprekkenbibliotheek, with made-up sound: the microphone is never used here.
+/// The page Opnames, with made-up sound: the microphone is never used here.
 @MainActor
 final class MeetingTests: XCTestCase {
     /// A microphone that gives what the test gives it.

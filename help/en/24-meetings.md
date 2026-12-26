@@ -1,9 +1,9 @@
 ---
-title: Conversation library
+title: Recordings
 icon: waveform.badge.mic
-keywords: record recording conversation meeting microphone sound import m4a mp3 wav recover pause mark transcript text speakers speech model report summary decisions actions search export word pdf srt question
+keywords: library record recording conversation meeting microphone sound import m4a mp3 wav recover pause mark transcript text speakers speech model report summary decisions actions search export word pdf srt question
 ---
-In the **Conversation library** you record a conversation and find it back later. Everything stays on this Mac.
+Under **Recordings** you record a conversation and find it back later. Everything stays on this Mac.
 
 ## Record a conversation
 1. Tell the others that you are recording. Some companies do not allow it.
@@ -73,7 +73,7 @@ Click the share sign at the top right. You choose Word, PDF, Markdown, the pictu
 Want it by itself after every recording? Switch on **Process as soon as it stops** in the settings at the top right.
 
 ## The app stopped during a recording
-The sound is still on the disk. Open the Conversation library and click **Recover**.
+The sound is still on the disk. Open **Recordings** and click **Recover**.
 
 ## Where it is kept
 Every recording has a folder of its own in the app's data folder. The model cannot reach it with its tools, and neither can the phone, Telegram or the shared chat. Time Machine skips the recordings, unless you switch that on with the button at the top right.
