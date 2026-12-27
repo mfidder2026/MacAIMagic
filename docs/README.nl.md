@@ -32,6 +32,17 @@ Mac met 8 GB het draait, schreef de M3 Max 39,5 tok/s; een echte Mac met 8 GB is
 ³ Gemeten op een M4 Max (128 GB) met de benchmark van de app, niet op de M3 Max van de regel van 1017 erboven; de twee
 zijn dus niet te vergelijken (docs/RESEARCH.md sectie 43).
 
+| Modellen | Vergelijken |
+|---|---|
+| ![Modellen](screenshots/models-nl.png) | ![Vergelijken: schrijven en lezen per model](screenshots/compare-nl.png) |
+
+| Documenten | Taken |
+|---|---|
+| ![Een concept in Documenten](screenshots/documents-nl.png) | ![Geplande taken](screenshots/tasks-nl.png) |
+
+De afbeeldingen van Live en de chat zijn van een oudere versie (1.14.5), de andere van 1.14.60. De metingen zijn echt (M4 Max);
+de opnames, documenten en taken zijn verzonnen.
+
 ## Eén kaart per antwoord
 
 Alles wat het model voor een antwoord doet, staat op één kaart in de volgorde waarin het kwam: gedachten, tekst en
@@ -234,6 +245,12 @@ eerst op een kaart.
 ## Opnames
 
 Neem een gesprek op met de microfoon, of importeer een m4a-, mp3- of wav-bestand. Alles gebeurt op deze Mac.
+
+| De lijst | Een verslag |
+|---|---|
+| ![De lijst met opnames](screenshots/recordings-nl.png) | ![Een opname met plaatje, hoofdstukken en sprekers](screenshots/recording-nl.png) |
+
+Het gesprek hierboven is verzonnen; een model op de Mac schreef het verslag.
 
 - **Transcript**: wie wat zei en wanneer. De spraakmodellen (654 MB) downloadt de app als je erom vraagt.
 - **Verslag**: het taalmodel dat je koos schrijft hoofdstukken, besluiten, acties en open vragen, met de tijd erbij.

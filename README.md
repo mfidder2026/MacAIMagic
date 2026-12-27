@@ -10,7 +10,8 @@ from Claude Code).
 
 ![Live dashboard](docs/screenshots/live.png)
 
-> All screenshots show real answers and real measurements on a MacBook Pro M3 Max (128 GB).
+> The answers and measurements in the screenshots are real, on a MacBook Pro M3 Max or M4 Max (128 GB). The recordings, documents
+> and tasks are invented. The pictures of Live and the chat are of an older version (1.14.5); the others of 1.14.60.
 > The app speaks English, German, French and Dutch (Settings → Taal / Language; at first your Mac's language).
 
 ## Models
@@ -113,9 +114,20 @@ that types and reads the C64 screen) is the kind of skill the app lets you add.
 |---|---|
 | ![The intro of the C64 game](docs/screenshots/c64-intro.png) | ![A room in the C64 game](docs/screenshots/c64-game.png) |
 
+**A recorded conversation** opens with a picture of the main points, then the report and the full transcript. This is an
+invented Dutch conversation; a model on the Mac wrote the report.
+
+| Recordings | A report |
+|---|---|
+| ![The list of recordings](docs/screenshots/recordings.png) | ![A recording with its picture, chapters and speakers](docs/screenshots/recording.png) |
+
 | Models | Side-by-side comparison |
 |---|---|
-| ![Models](docs/screenshots/models.png) | ![Compare](docs/screenshots/compare.png) |
+| ![Models](docs/screenshots/models.png) | ![Compare: writing and prompt reading per model](docs/screenshots/compare.png) |
+
+| Documents | Tasks |
+|---|---|
+| ![A draft in Documents](docs/screenshots/documents.png) | ![Scheduled tasks](docs/screenshots/tasks.png) |
 
 | Chat with web search | The model reads an image |
 |---|---|
@@ -355,7 +367,7 @@ permission.
 ## Recordings
 
 Sidebar → **Opnames**: record a conversation with the microphone, or import an m4a, mp3 or wav file, and get
-a transcript with speakers and a report. Everything happens on this Mac.
+a transcript with speakers and a report. Everything happens on this Mac. Pictures of it are under [Screenshots](#screenshots).
 
 - **Transcript**: who said what, and when. Parakeet Ultra and a speaker model do this; the app downloads them when you ask
   (654 MB, sha256-checked). You name the speakers, correct a text and listen from any time.
