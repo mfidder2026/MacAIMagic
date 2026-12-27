@@ -1,36 +1,28 @@
 # MacAIMagic (Nederlands)
 
-Draai **DeepSeek-V4.1-Flash-1017** (748 miljard parameters), **GLM-5.3-Flash** (321 miljard), **Qwen3.8-Flash-Next** (180 miljard) en **Qwen3.6-35B-A3B** volledig lokaal
-op een Mac met Apple Silicon. Met 128 GB draait elk model, met 32 GB Qwen3.6-35B-A3B, met 16 GB Ministral-3-8B en met
-8 GB Ling-3.0-tiny; de app rekent zelf uit wat past. MacAIMagic is een eigen macOS-app met live grafieken. Je kunt
-chatten, afbeeldingen uploaden, het web laten doorzoeken, het model in een map laten werken, Word-documenten en
-afbeeldingen maken, taken plannen, via Telegram met het model praten, modellen naast elkaar vergelijken, en het model
-gebruiken als OpenAI- of Anthropic-compatibele API (bijvoorbeeld vanuit Claude Code).
+**Grote taalmodellen op je eigen Mac, zonder cloud.** MacAIMagic is een eigen macOS-app die open modellen volledig lokaal draait op Apple
+Silicon: van een model van 8 miljard parameters op een Mac met 8 GB tot **DeepSeek-V4.1-Flash** (748 miljard), **Mistral-5-Flash** (422 miljard),
+**GLM-5.3-Flash** (321 miljard) en **Qwen3.8-Flash-Next** (180 miljard) op een Mac met 128 GB.
+
+Chat met een model, laat het op het web zoeken en in een map werken, neem een gesprek op en krijg een verslag, schrijf Word-documenten, maak
+afbeeldingen, geef een project aan een team van agents en plan taken. Je bereikt het ook vanaf je telefoon, en andere programma's gebruiken het
+via een OpenAI- en Anthropic-compatibele API.
 
 ![Live-dashboard](screenshots/live.png)
 
-De Engelse [README](../README.md) is de volledige versie; dit is een samenvatting.
+Dit is een samenvatting; de Engelse [README](../README.md) is de volledige versie, met alle metingen en de techniek. De app spreekt
+Nederlands, Engels, Duits en Frans (Instellingen → Taal).
 
-## Modellen
+**Inhoud:** [Schermen](#schermen) · [Modellen](#modellen) · [Installeren](#installeren) · [Chat](#chat) · [Werken in een map](#werken-in-een-map) ·
+[Opnames](#opnames) · [Documenten](#documenten) · [Beeld](#beeld) · [Studio](#studio-een-team-van-agents) · [Taken](#taken-en-heartbeat) ·
+[Skills en systeembeheer](#skills-en-systeembeheer) · [Connectors](#connectors-mcp) · [E-mail, browser, apps en spraak](#agent-e-mail-browser-apps-en-spraak) ·
+[Telefoon en delen](#telefoon-collegas-en-de-api) · [Telegram](#telegram) · [Cluster](#cluster) · [Veiligheid en privacy](#veiligheid-en-privacy)
 
-| Model | Download | In geheugen | Schrijven | Prompt lezen |
-|---|---|---|---|---|
-| **Qwen3.8-Flash-Next Q4**: 180B, 6B actief, 4 bit, MTP | 116 GB | past (83 GB) | **33 tok/s, 40–55 met MTP** | ~440 tok/s |
-| **GLM-5.3-Flash Compact**: experts 2–3 bit, MTP | 110 GB | past (109 GB) | **20 tok/s, 25–29 met MTP** | ~175–185 tok/s |
-| **DeepSeek-V4.1-Flash Compact**: experts 1,6 bit, attention 8 bit | 278 GB | past (115 GB) | **19,6–20,1 tok/s** | ~160–175 tok/s |
-| **DeepSeek-V4.1-Flash-1214 Compact**: hetzelfde model na de update van december 2026, experts 1,7 bit; een keuze, niet de aanbeveling³ | 234 GB | past (122 GB; 3 van de 40 expertlagen op de processor) | **23 tok/s**³ | ~190 tok/s³ |
-| **GLM-5.3-Flash Q4**: 4 bit | 201 GB | ~95 GB experts in de GPU-cache, de rest van de SSD | **5–6 tok/s** | ~70–100 tok/s |
-| **DeepSeek-V4.1-Flash Q4**: 4 bit, vrijwel gelijk aan het origineel | 460 GB | ~95 GB experts in de GPU-cache, de rest van de SSD | **7–8,5 tok/s** | ~65–95 tok/s |
-| **Qwen3.6-35B-A3B Q4**: 35B, 3B actief, 4 bit; het model voor een Mac met 32 GB | 23 GB | past (22 GB) | **60–67 tok/s** | ~180 tok/s (korte prompt) |
-| **Qwen3.6-35B-A3B Heretic Q4**: hetzelfde model zonder weigeringen ([Heretic](https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-GGUF)), 4 bit | 21 GB | past (21 GB) | **78–80 tok/s**¹ | ~1.180 tok/s¹ |
-| **Ministral-3-8B Q4**: 8B, 4 bit, leest afbeeldingen; het model voor een Mac met 16 GB | 6 GB | past (5 GB) | **51 tok/s** | ~630 tok/s |
-| **Ling-3.0-tiny Q4**: 8B MoE, 1B actief, 4 bit, geen afbeeldingen; het model voor een Mac met 8 GB | 5 GB | past (5 GB) | **136 tok/s**² | ~2.960 tok/s² |
+## Schermen
 
-¹ Gemeten in de app, in een gesprek met tools (een prompt van 2.831 tokens), nog niet met de benchmark van de andere regels.
-² Gemeten met `llama-bench` (prompt van 3.100 tokens, 300 tokens geschreven). Met alle experts op de processor, zoals een
-Mac met 8 GB het draait, schreef de M3 Max 39,5 tok/s; een echte Mac met 8 GB is niet gemeten.
-³ Gemeten op een M4 Max (128 GB) met de benchmark van de app, niet op de M3 Max van de regel van 1017 erboven; de twee
-zijn dus niet te vergelijken (docs/RESEARCH.md sectie 43).
+| Opnames | Een verslag |
+|---|---|
+| ![De lijst met opnames](screenshots/recordings-nl.png) | ![Een opname met plaatje, hoofdstukken en sprekers](screenshots/recording-nl.png) |
 
 | Modellen | Vergelijken |
 |---|---|
@@ -40,75 +32,143 @@ zijn dus niet te vergelijken (docs/RESEARCH.md sectie 43).
 |---|---|
 | ![Een concept in Documenten](screenshots/documents-nl.png) | ![Geplande taken](screenshots/tasks-nl.png) |
 
-De afbeeldingen van Live en de chat zijn van een oudere versie (1.14.5), de andere van 1.14.60. De metingen zijn echt (M4 Max);
-de opnames, documenten en taken zijn verzonnen.
-
-## Eén kaart per antwoord
-
-Alles wat het model voor een antwoord doet, staat op één kaart in de volgorde waarin het kwam: gedachten, tekst en
-stappen. Tijdens het werk zie je de laatste 14 onderdelen en wat het model voorbereidt ("Schrijft bestand spel.bas ·
-1.240 tekens"); is het antwoord klaar, dan klapt het werk in tot één regel, "Gedachtegang en N stappen". **Denken** is
-één keuze onder het invoerveld: uit, laag (2.000 tokens), normaal (8.000) of hoog (de grens uit Instellingen). Latere
-rondes van één antwoord, en "ga door" na een antwoord met stappen, denken hooguit 4.000 tokens: gemeten met
-DeepSeek-V4.1-Flash op een lange C64-taak ging een stap van ongeveer 14 minuten naar 3,5.
-
-| Het antwoord | De gedachten en stappen, opengeklapt |
+| Een antwoord op één kaart | De gedachten en stappen, opengeklapt |
 |---|---|
 | ![Een antwoord met ingeklapt werk](screenshots/chat-work.png) | ![De gedachten en stappen op volgorde](screenshots/chat-steps.png) |
 
-Hierboven test Qwen3.8-Flash-Next een Commodore 64-spel in zijn werkmap. Het spel zelf schreef DeepSeek-V4.1-Flash, in
-BASIC V2, met een spook-sprite en muziek in de intro:
+In de laatste twee test Qwen3.8-Flash-Next een Commodore 64-spel in zijn werkmap. Het spel zelf schreef DeepSeek-V4.1-Flash, in BASIC V2, met
+een spook-sprite en muziek in de intro:
 
 | Intro | In het spel |
 |---|---|
 | ![De intro van het C64-spel](screenshots/c64-intro.png) | ![Een kamer in het C64-spel](screenshots/c64-game.png) |
 
-**Gesprekken blijven in de engine.** Krijgt een ander gesprek, een taak of Documenten het model, of stopt de engine,
-dan gaat wat de engine van een gesprek gelezen heeft naar de SSD, en het komt terug als je verdergaat, ook na een
-herstart. Gemeten met Qwen3.8-Flash-Next: na een herstart las een gesprek van 18.000 tokens nog 81 tokens (0,6 s)
-in plaats van alles (~45 s); met DeepSeek-V4.1-Flash ging een gesprek van 19.913 tokens verder in 1,4 s in plaats van
-het in 145 s opnieuw te lezen (81 MB op de SSD). Een gesprek houdt de notities en skills waarmee het begon, zodat een
-nieuwe les in MACAIMAGIC.md het begin van de prompt niet verandert.
+De antwoorden en metingen zijn echt (M3 Max en M4 Max, 128 GB). De opnames, documenten en taken zijn verzonnen; het verslag schreef een model op
+de Mac. De afbeeldingen van Live, de chat en het spel zijn van een oudere versie (1.14.5), de andere van 1.14.60.
 
-**De bestanden van de werkmap naast de chat**: de knop </> naast de werkmap toont rechts de bestanden, en de tekst van
-een bestand, alleen om te lezen, die meeloopt met wat het model schrijft. **Laden en ontladen** tonen een meter met
-percentage en de resterende seconden. Hooguit 40 GB (Instellingen → Engine).
+## Modellen
 
-**Systeemcontrole**: bij elke start controleert de app (zijbalk → **Systeem**) de engine, het downloadgereedschap, de
-modellen, de schijfruimte, de GPU-limiet en de ontwikkeltools van Apple. Wat hij zelf kan oplossen doet hij, de rest
-biedt hij aan met één knop. Hij raadt het beste model aan dat helemaal in het geheugen van deze Mac past (128 GB:
-DeepSeek-V4.1-Flash Compact, 96 GB: Qwen3.8-Flash-Next, 32 GB: Qwen3.6-35B-A3B, 16 GB: Ministral-3-8B, 8 GB:
-Ling-3.0-tiny), of de rol van helper in een cluster.
-Op een Mac met weinig geheugen verkleint de app de context tot wat nog past en zet hij vision zo nodig uit (op 32 GB:
-Qwen3.6 met 32K context). Grotere modellen blijven beschikbaar en streamen van de SSD, ook op 32 GB (gemeten: DeepSeek
-Compact ~5 tok/s, zie [RESEARCH](RESEARCH.md)). Er zijn geen ontwikkeltools, Python of Homebrew nodig om de app te gebruiken.
+De app rekent uit wat bij je Mac past en zegt op elke kaart of een model in het geheugen past, van de SSD streamt (trager) of te groot is.
 
-**Leert van fouten**: een werkmap krijgt een `MACAIMAGIC.md` als die er nog niet is. Na een taak van een paar stappen
-zegt het model wat het heeft vastgesteld (wat werkte, wat mislukte en waarom) en zet de app dat onder *Geleerd*, zodat een
-volgend gesprek in die map het weet. Niet na een taak die het web las; je kunt het bestand aanpassen, en dit uitzetten in
-de instellingen.
+| Jouw Mac | Aanbevolen |
+|---|---|
+| 128 GB | DeepSeek-V4.1-Flash Compact |
+| 96 GB | Qwen3.8-Flash-Next |
+| 32 GB | Qwen3.6-35B-A3B |
+| 16 GB | Ministral-3-8B |
+| 8 GB | Ling-3.0-tiny |
 
-**Werkt door tot het af is**: stopt een model terwijl de taak niet af is (het kondigt iets aan en stopt, of denkt alleen),
-dan laat de app het automatisch doorgaan en zie je dat in het gesprek. Een lange taak met één vraag wordt samengevat als
-de context volraakt.
+Alle 19 modellen:
 
-Gemeten op een MacBook Pro M3 Max (128 GB), 64K context, vision aan, standaard GPU-limiet van macOS. De Q4-modellen met
-de GPU-limiet verhoogd naar 120 GB (knop onder Modellen); van een koude start tot een warme (de expert-cache van de
-vorige keer).
+| Model | Download | In geheugen | Schrijven (tokens per seconde) |
+|---|---|---|---|
+| **DeepSeek-V4.1-Flash Compact**: 748B, experts 1,6 bit | 278 GB | 115 GB | 19,6–20,1 |
+| **DeepSeek-V4.1-Flash-1214 Compact**: na de update van december 2026, experts 1,7 bit | 234 GB | 122 GB | 23 ¹ |
+| **DeepSeek-V4.1-Flash Q4**: vrijwel gelijk aan het origineel | 460 GB | streamt van de SSD | 7–8,5 |
+| **GLM-5.3-Flash Compact**: 321B, experts 2–3 bit, MTP | 110 GB | 109 GB | 20, met MTP 25–29 |
+| **GLM-5.3-Flash Q4** | 201 GB | streamt van de SSD | 5–6 |
+| **Qwen3.8-Flash-Next Q4**: 180B, 6B actief, MTP | 116 GB | 83 GB | 33, met MTP 40–55 |
+| **Mistral-5-Flash Compact**: 422B, 24B actief, experts 2 bit, leest afbeeldingen | 127 GB | 118 GB | 9–10 ¹ |
+| **Mistral-5-Nano**: 95B, 7B actief, originele gewichten, leest afbeeldingen | 65 GB | 58 GB | 34–48 ¹ |
+| **Qwen3-Coder-Next Q4**: 80B, 3B actief, voor programmeren | 48 GB | 48 GB | 83–84 ¹ |
+| **Qwen3.8-27B Q8**: sterk in programmeren, MTP | 31 GB | 29 GB | 8–11, met MTP 16–24 |
+| **Muse-Glimmer-1.5-30B BF16**: van Meta, volle 16 bit, voor Splash | 65 GB | 56 GB | 18 ¹ |
+| **Muse-Glimmer-1.5-30B Q4**: zo getraind door Meta, voor Splash | 23 GB | 16 GB | 23, code 56–58 ¹ |
+| **Qwen4-35B-A3B Q4**: 3B actief, leest afbeeldingen | 36 GB | 25 GB | 65 ¹ |
+| **Qwen4-35B-A3B IQ4_XS**: kleiner, past ook op 32 GB | 32 GB | 21 GB | 62, code 92 ¹ ² |
+| **Qwen3.6-35B-A3B Q4**: 3B actief, MTP | 23 GB | 23 GB | 64–72, met MTP 73–97 |
+| **Qwen3.6-35B-A3B Heretic Q4**: hetzelfde model zonder weigeringen | 22 GB | 22 GB | 79–108 met MTP |
+| **Inkling-2-Mini Q4**: 26B, 5B actief, leest afbeeldingen | 18 GB | 18 GB | 33 |
+| **Ministral-3-8B Q4**: leest afbeeldingen | 6 GB | 5 GB | 51 |
+| **Ling-3.0-tiny Q4**: 1B actief, alleen tekst | 5 GB | 5 GB | 136 ³ |
+
+¹ Gemeten op een M4 Max (128 GB), de andere op een M3 Max (128 GB); de metingen zijn niet allemaal met dezelfde test gedaan.
+² Met maar zoveel geheugen vrij als een Mac met 32 GB heeft: 50–51. Een echte Mac met 32 GB is niet gemeten en zal trager zijn.
+³ Met alle experts op de processor, zoals een Mac met 8 GB het draait: 39,5 op de M3 Max. Een echte Mac met 8 GB is niet gemeten.
 
 - **Compact**: alles wat per woord nodig is, staat in het geheugen. Snel.
-- **MTP**: GLM en Qwen raden de volgende woorden vooruit en het model controleert ze in één keer. Zelfde antwoorden,
-  tot 65% sneller schrijven.
-- **Q4**: dichter bij het origineel, maar groter dan 128 GB. De GPU houdt de experts die het gesprek het meest gebruikt
-  (~95 GB) in een cache; de rest komt met veel parallelle leesacties van de SSD (6 GB/s). Na een herstart laadt de
-  cache zichzelf terug, zodat ook het eerste antwoord meteen op snelheid is. Verhoog daarvoor de GPU-limiet met de knop
-  onder Modellen (zie [RESEARCH.md](RESEARCH.md)).
-- **Talen**: Nederlands, Engels, Duits of Frans (Instellingen → Taal; eerst de taal van je Mac). Ook het model krijgt zijn instructies in die taal.
-- **Afbeeldingen plakken**: ⌘V in het invoerveld, ook tijdens het typen (schermafbeeldingen, gekopieerde plaatjes, afbeeldingsbestanden uit de Finder).
-- **Typen terwijl het model werkt** (zoals in Claude): Enter zet je bericht klaar boven het invoerveld, en het gaat naar het model zodra de huidige stap klaar is, of als volgende vraag als het antwoord af is. **Nu sturen** stopt het model en stuurt het meteen; ✕ of Stop zet het terug in het invoerveld.
-- **Context**: bovenin de chat zie je hoeveel van de context van het model een gesprek inneemt (standaard 64K, tot 1M voor DeepSeek en GLM, 256K voor Qwen). Bij 80% vat het model het begin van het gesprek samen; de berichten blijven zichtbaar, met een markering. Er is ook een knop om het meteen te doen.
-- **Werkmap per chat**: het model kan in een map die jij per gesprek kiest bestanden lezen, maken en aanpassen, scripts starten en logs
-  lezen. Wat het mag, stel je in met het knopje **L S U** (lezen, schrijven, uitvoeren) naast de werkmap: per soort Toestaan, Eerst vragen of Weigeren (standaard mag lezen en vraagt de rest eerst). Een bestand `MACAIMAGIC.md` in de werkmap geeft het model vaste instructies voor die map, bijvoorbeeld hoe het een emulator start. Algemene instructies voor elk gesprek zet je in `~/Library/Application Support/MacAIMagic/MACAIMAGIC.md` (Instellingen → Chat → Open bestand). Beide worden bij elk bericht opnieuw gelezen.
+- **Q4** van DeepSeek en GLM: dichter bij het origineel, maar groter dan 128 GB. De GPU houdt de meest gebruikte experts vast; de rest komt van
+  de SSD. Verhoog daarvoor de GPU-limiet met de knop onder Modellen.
+- **MTP**: het model raadt de volgende woorden vooruit en controleert ze in één keer. Zelfde antwoorden, tot 65% sneller.
+- **Splash** (M3 of nieuwer, macOS 26.4): een tweede engine voor zeven modellen, te installeren onder Instellingen → Engine. Met Qwen3.6
+  op een M3 Max even snel bij een verhaal, 40% sneller bij code en twee keer zo snel bij denken.
+- **Vergelijken** meet elk gedownload model op dezelfde manier en zet de resultaten naast elkaar.
+- **Live** toont snelheid, GPU, processor, geheugen en SSD. De app waarschuwt als iets buiten de app het model vertraagt.
+- **Systeem** controleert bij elke start wat de app nodig heeft en lost op wat hij kan.
+
+## Installeren
+
+Vanuit Terminal, zonder waarschuwing van macOS:
+
+```sh
+curl -L https://github.com/mfidder2026/MacAIMagic/releases/latest/download/MacAIMagic-macOS-arm64.zip -o /tmp/MacAIMagic.zip && ditto -x -k /tmp/MacAIMagic.zip /Applications && open /Applications/MacAIMagic.app
+```
+
+Of download de zip van de [Releases-pagina](https://github.com/mfidder2026/MacAIMagic/releases), pak hem uit en zet `MacAIMagic.app` in
+`/Applications`. De app is **niet ondertekend met een Developer ID en niet genotariseerd**. Open hem daarom de eerste keer met rechtsklik →
+**Open** → **Open**, of via Systeeminstellingen → Privacy en beveiliging → **Open toch**.
+
+Download daarna een model onder **Modellen** en druk op **Start**. Sluit bij een groot model eerst andere zware programma's. Nodig: een Mac met
+Apple Silicon, macOS 14 of later, en 5 tot 460 GB schijfruimte per model.
+
+**Portable**: `MacAIMagic-Portable-<versie>-macOS-arm64.zip` draait vanaf een USB-schijf, voor een computer waar niets geïnstalleerd mag worden. Alles
+blijft op die schijf, en de app start offline.
+
+Zelf bouwen:
+
+```sh
+brew install cmake
+./scripts/build_engine.sh     # llama.cpp ophalen, patchen en bouwen met Metal
+./scripts/make_app.sh         # dist/MacAIMagic.app bouwen
+open dist/MacAIMagic.app
+```
+
+## Chat
+
+- **Eén kaart per antwoord**: gedachten, tekst en stappen in de volgorde waarin ze kwamen. Een klaar antwoord klapt zijn werk in tot één regel.
+- **Denken** is één keuze onder het invoerveld: uit, laag (2.000 tokens), normaal (8.000) of hoog (de grens uit Instellingen).
+- **Het scherm blijft rustig** terwijl het model schrijft, en blijft staan als je omhoog scrolt; **Naar het einde** brengt je terug (macOS 15 en later).
+- **Code in kleur** voor zo'n 40 talen, ook 6502-assembler en Commodore BASIC.
+- **Web zoeken**: het model zoekt en leest zelf pagina's, en toont zijn bronnen.
+- **Afbeeldingen**: met de knop, door te slepen of te plakken (⌘V).
+- **Typen terwijl het model werkt**: je bericht gaat mee zodra de huidige stap klaar is. **Nu sturen** stopt het model en stuurt het meteen.
+- **Zoeken in alle gesprekken** (⇧⌘F): in titels, vragen en antwoorden.
+- **Geheugen**, uit tot je het aanzet (Instellingen → Chat): één leesbaar bestand per ding dat het model moet onthouden.
+- **Context**: een meter toont hoeveel een gesprek inneemt. Bij 80% kort de app eerst oude uitvoer in, daarna vat het model het begin samen; de
+  berichten blijven zichtbaar.
+- **Gesprekken blijven in de engine**: wat het model gelezen heeft, gaat naar de SSD en komt terug als je verdergaat, ook na een herstart. Met
+  DeepSeek ging een gesprek van 19.913 tokens verder in 1,4 s in plaats van 145 s.
+- **Werkt door tot het af is**: stopt een model halverwege, dan laat de app het doorgaan, en dat zie je in het gesprek.
+
+Sneltoetsen: ⌘N nieuw gesprek, ⌘. stoppen, ⇧⌘F zoeken, ⌘? hulp. **Hulp** in de zijbalk of de **?** op elk scherm is doorzoekbaar, in het
+Nederlands en het Engels.
+
+## Werken in een map
+
+Kies per gesprek een map. Het model leest, maakt en wijzigt daar bestanden, voert commando's uit en leest logs.
+
+- **Rechten**: met **L S U** naast de map stel je lezen, schrijven en uitvoeren in op Toestaan, Eerst vragen of Weigeren. Standaard mag lezen, en
+  de rest vraagt eerst.
+- **Commando's in een sandbox**: wat het model uitvoert, schrijft alleen in de werkmap, tijdelijke mappen en bouwcaches. Je sleutels, wachtwoorden,
+  browserprofielen en mail kan het niet lezen. Je kunt commando's ook van het internet afsluiten.
+- **Bestanden terugzetten**: onder een antwoord zie je per regel wat er veranderde. **Zet alles terug** herstelt het, en dat kan ook per
+  stap. De momentopnamen blijven 30 dagen, los van je eigen git.
+- **De bestanden naast de chat**: de knop </> toont de map rechts, en loopt mee met wat het model schrijft.
+- **Notities en lessen**: `MACAIMAGIC.md` in de map geeft het model vaste instructies. Na een taak schrijft de app onder *Geleerd* wat werkte en
+  wat niet.
+- **Lange klussen** pauzeren na 200 stappen, tenzij je dat uitzet (Instellingen → Werkmap).
+
+## Opnames
+
+Neem een gesprek op met de microfoon, of importeer een m4a-, mp3- of wav-bestand. Alles gebeurt op deze Mac.
+
+- **Transcript**: wie wat zei en wanneer. De spraakmodellen (654 MB) downloadt de app als je erom vraagt.
+- **Verslag**: het taalmodel dat je koos schrijft hoofdstukken, besluiten, acties en open vragen, met de tijd erbij.
+- **De pagina** begint met een plaatje van de hoofdpunten, dan het verslag, dan het volledige transcript.
+- **Terugvinden**: zoeken, een vraag stellen over een gesprek, en exporteren naar Word, PDF, Markdown, PNG of SRT.
+
+Vertel iedereen dat je opneemt. De app neemt alleen de microfoon op, niet het geluid van Teams of Zoom. Opnames blijven staan
+tot je ze zelf verwijdert. Getest met verzonnen gesprekken; nog niet met een echte microfoonopname of een echt gesprek.
 
 ## Documenten
 
@@ -129,25 +189,42 @@ Nog niet in deze versie: vertalen en corrigeren in het Word-bestand zelf met bij
 
 ## Beeld
 
-Maak afbeeldingen op de Mac zelf (zijbalk → **Beeld**): beschrijf wat je wilt zien en FLUX.2 Klein 4B (5,3 GB, Apache 2.0)
-maakt het. De afbeeldingen komen in `~/Pictures/MacAIMagic`, met de beschrijving in een bestand ernaast, niet in de afbeelding.
-Een draaiend chatmodel stopt eerst. Gemeten op de M3 Max, 4 stappen met laden: 512 × 512 in 14 s en 1024 × 1024 in 42-46 s
-op de GPU, ongeveer 450 beeldtokens per seconde; 512 × 512 in 78 s op de processor. FLUX staat bij de modellen
-(**Kies voor afbeeldingen**) en bij **Vergelijken**, en de snelheidsmeter telt de beeldtokens terwijl het tekent. Met **Verbeteren met web** schrijft het snelle model (Snel; het zware alleen als er geen ander is)
-eerst een betere Engelse beschrijving; de pagina toont elke stap met het model dat hem doet, en de statusknop bovenaan noemt elk
-model dat in het geheugen staat. Het zoekt zo nodig op het web hoe iets eruitziet: met Ministral werd "het Rijksmuseum in Amsterdam bij
-avondlicht" een gebouw van rode baksteen met torens en de doorgang, in 21 s, waarna het beeld 13 s kostte. Een Engelse beschrijving werkt het best: een Nederlandse
-tekende een man waar de Engelse de vos tekende. De beeldengine bouw je met `scripts/build_image_engine.sh`.
+Beschrijf wat je wilt zien en FLUX.2 Klein 4B (5,3 GB, Apache 2.0) maakt het op de Mac zelf. De afbeeldingen komen in `~/Pictures/MacAIMagic`, met de
+beschrijving in een bestand ernaast. Gemeten op de M3 Max, met laden: 512 × 512 in 14 s en 1024 × 1024 in 42–46 s.
 
-## Cluster
+Met **Verbeteren met web** schrijft een chatmodel eerst een betere Engelse beschrijving en zoekt het op hoe iets eruitziet. Een Engelse beschrijving
+werkt het best. Een draaiend chatmodel stopt eerst als er geen plaats is voor allebei.
 
-Verbind meerdere Macs met Thunderbolt en gebruik hun geheugen samen. Op de extra Macs kies je in MacAIMagic onder
-**Cluster** de rol **Helper** en druk je op **Start helper**; op de hoofd-Mac verschijnen ze vanzelf. Elke helper neemt
-zoveel hele lagen als zijn GPU kan houden; de hoofd-Mac de rest, zo nodig met de expert-cache. Met een MacBook Pro
-M3 Max (128 GB), een Mac Studio M5 (96 GB) en een Mac Studio M1 (32 GB) heb je samen ~256 GB: GLM-5.3-Flash Q4 past dan
-helemaal in het geheugen, en van DeepSeek-V4.1-Flash Q4 staat bijna de helft van de experts van de hoofd-Mac in de cache.
-Op een helper verhoogt **Verhoog GPU-limiet** wat zijn GPU mag gebruiken (bij 96 GB van ~72 naar ~88 GB). Getest op één
-Mac met een lokale helper: het verdelen kost ~7% schrijfsnelheid.
+## Studio: een team van agents
+
+**Studio** geeft één project aan een klein team: een regisseur verdeelt het werk over een ontwerper, een programmeur, graphics en geluid, een
+tester en een reviewer. Ze werken tegelijk in de projectmap, elk aan de eigen bestanden. Het kan een spel, een app of een website zijn: elke rol laadt
+eerst de skill die bij het project past.
+
+- **Twee modellen**: het team draait op het model dat je startte, en een tweede model kan ernaast werken, voor de review of juist als programmeur. Je
+  kiest per rol. Op een M4 Max met 128 GB schreven vier agents op Qwen4-35B-A3B samen 146–162 tokens per seconde.
+- **Rondes**: een ronde is klaar als de tester het draaiende programma heeft gecontroleerd en de reviewer het heeft nagelezen. Daarna gaat hij in git.
+- **Controle door de app**: na elke agent die iets wijzigde, draait de app zelf een vaste controle en zet PASSED of FAILED bij het verslag.
+- **Leren**: elke fout wordt een les in `LESSONS.md`, en nieuwe agents krijgen die mee.
+- **Twee pogingen**: een lastige stap kunnen twee agents tegelijk proberen; de poging die slaagt, blijft.
+- **Bijsturen**: typ tegen de regisseur, of schrijf in de `MACAIMAGIC.md` van het project.
+- **Zelfstandig**: het team kan doorwerken zonder te vragen. Wat je onder Rechten verbiedt, blijft verboden.
+- **Rollen** zijn tekstbestanden die je kunt aanpassen (**Rollen…**).
+
+Geprobeerd in december 2026 op een M4 Max: een agendaprogramma in Python was in 45 minuten klaar, met 33 geslaagde tests. Een actiespel in assembler was
+lastiger: drie geteste rondes, in sessies tot vier uur en met hints als het team vastliep ([RESEARCH](RESEARCH.md), secties 39–41).
+
+## Taken en heartbeat
+
+Het model werkt ook als je er niet naast zit (**Taken** in de zijbalk, Instellingen → **Taken**):
+- **Geplande taken**: een opdracht op een vast moment (eenmalig, dagelijks of op werkdagen, wekelijks of elke paar uur).
+  Je maakt er een zelf, of je vraagt het in een gesprek ("geef me elke werkdag om 8 uur mijn agenda"). Elke uitvoering
+  wordt een eigen gesprek, met een melding als hij klaar is of je goedkeuring nodig heeft.
+- **Heartbeat** (standaard uit): het model loopt af en toe `HEARTBEAT.md` na en meldt zich alleen als er iets is.
+- **Menubalk**: met taken of een heartbeat aan blijft MacAIMagic in de menubalk als je het venster sluit, en het model
+  stopt. Je kunt de app ook laten starten bij inloggen.
+- **Gesprekken tegelijk**: een gesprek dat op je goedkeuring wacht, houdt de andere niet op.
+- **Stappenlijst**: bij een grotere klus zie je de stappen boven het invoerveld, en ze worden afgevinkt.
 
 ## Skills en systeembeheer
 
@@ -176,38 +253,42 @@ token). Een connector op internet die om inloggen vraagt, opent je browser; het 
 laadt een connector pas als het hem nodig heeft. Per connector kies je Toestaan, Eerst vragen of Weigeren; tools die
 alleen lezen mogen standaard.
 
-## Studio: een team van agents
+## Agent: e-mail, browser, apps en spraak
 
-**Studio** in de zijbalk geeft één project aan een klein team, zoals in Altai. Een regisseur verdeelt het werk over een
-ontwerper, een programmeur, graphics, een tester en een reviewer. Ze werken tegelijk in de projectmap, en elk schrijft
-alleen de eigen bestanden. De Studio is gemaakt voor Commodore 64-spellen in Kick Assembler, met de C64-skills. De
-rollen zijn tekstbestanden die je kunt aanpassen (**Rollen…**).
+Onder Instellingen → **Agent** werkt het model ook buiten de chat. Alles staat standaard uit, en elke wijziging komt
+eerst op een kaart.
+- **E-mail via de Mail-app**: het model leest, zoekt en vat samen in je bestaande accounts. Een concept opent in Mail;
+  versturen vraagt elke keer.
+- **Eigen browservenster**: het model surft op de achtergrond in een venster van MacAIMagic, met eigen cookies. Het komt naar voren als je
+  moet inloggen.
+  - Een knop vraagt eerst.
+  - Kopen, versturen, plaatsen en verwijderen vragen elke keer.
+  - Wachtwoord- en betaalvelden vult het model nooit in.
+- **Apps besturen**: alleen de apps die jij toevoegt, via de toegankelijkheid van macOS. Elke handeling komt op een
+  kaart. Wachtwoordvelden en apps met wachtwoorden of beveiliging zijn nooit toegestaan.
+- **Spraak**:
+  - Inspreken met de microfoon; de herkenning gebeurt op deze Mac.
+  - Antwoorden laten voorlezen, met een stem van macOS of een natuurlijke stem: Supertonic 3, tien stemmen, een aparte download van 171 MB met een
+    eigen licentie.
+  - Spraakberichten in Telegram worden tekst.
 
-- **Twee modellen.** Het team draait op het model dat je startte, met een plek per agent in dezelfde engine. De
-  ontwerper en de reviewer kunnen op een tweede model draaien, in een eigen engine, voor een tweede blik. Op een M4 Max
-  met 128 GB schreven vier agents op Qwen4-35B-A3B samen 146-162 tok/s, zo'n 40 per agent. Een tweede model ernaast
-  kost elk zo'n 20%.
-- **Zelfstandig:** staat dat aan, dan schrijft en bouwt het team in de projectmap zonder te vragen. Wat je onder
-  Instellingen → Rechten verbiedt, blijft verboden. De `MACAIMAGIC.md` van het project komt bij elke volgende stap bij
-  elke agent, ook bij een agent die al bezig is. Zo stuur je het team bij.
-- **Vastgelopen agents:** na 20 minuten hoort de regisseur hoe ver een agent is. Hij kan hem stoppen met `stop_agent`
-  en een kleinere taak aan een nieuwe agent geven.
-- **Getest** op 9 en 10 december 2026, met het team op Qwen4 en review op Qwen3.8-27B. Het team kopieerde het skelet
-  uit de skill, schreef een volledig ontwerp en begon aan ronde 1. Daarna liep een programmeur ruim een uur in rondjes.
-  De lessen daarvan staan nu in de rollen en de skill ([RESEARCH.md](RESEARCH.md), sectie 39). Het spel van die nacht,
-  *Het Zwaard van Valkenhorst*, heeft Claude afgemaakt op het ontwerp van het team.
+## Telefoon, collega's en de API
 
-## Taken en heartbeat
+Alles hieronder staat uit tot je het aanzet, onder Instellingen → **Delen**.
 
-Het model werkt ook als je er niet naast zit (**Taken** in de zijbalk, Instellingen → **Taken**):
-- **Geplande taken**: een opdracht op een vast moment (eenmalig, dagelijks of op werkdagen, wekelijks of elke paar uur).
-  Je maakt er een zelf, of je vraagt het in een gesprek ("geef me elke werkdag om 8 uur mijn agenda"). Elke uitvoering
-  wordt een eigen gesprek, met een melding als hij klaar is of je goedkeuring nodig heeft.
-- **Heartbeat** (standaard uit): het model loopt af en toe `HEARTBEAT.md` na en meldt zich alleen als er iets is.
-- **Menubalk**: met taken of een heartbeat aan blijft MacAIMagic in de menubalk als je het venster sluit, en het model
-  stopt. Je kunt de app ook laten starten bij inloggen.
-- **Gesprekken tegelijk**: een gesprek dat op je goedkeuring wacht, houdt de andere niet op.
-- **Stappenlijst**: bij een grotere klus zie je de stappen boven het invoerveld, en ze worden afgevinkt.
+- **Je eigen telefoon**: al je gesprekken, met de stappen, Stop en de kaarten om goed te keuren. Het veiligst via [Tailscale](https://tailscale.com),
+  ook onderweg. Klik **Koppel een telefoon…** en scan de QR-code. Het kan ook via je eigen wifi, maar dan gaat de sleutel onversleuteld over dat
+  netwerk. Getest in een browser op telefoonformaat, nog niet met een echte telefoon.
+- **Collega's** krijgen een chatpagina op `http://<jouw-mac>.local:8090`, met een toegangscode en een eigen naam en logo. Het model kan daar werken in
+  de mappen die jij deelt, en vraagt voor elke wijziging toestemming. Je mail, apps, taken en connectors zijn er niet beschikbaar.
+- **VS Code** en andere programma's gebruiken `http://<jouw-mac>.local:8090/v1` met dezelfde code.
+- **Wie er verbonden is**, zie je aan het groene teken naast de naam van de app.
+
+Op deze Mac zelf werkt de API zonder instellen, bijvoorbeeld voor Claude Code:
+
+```sh
+ANTHROPIC_BASE_URL=http://127.0.0.1:8080 claude
+```
 
 ## Telegram
 
@@ -225,73 +306,26 @@ Telegram-bot.
 - **Privacy**: berichten gaan via de servers van Telegram en zijn daar niet versleuteld van begin tot eind. Het model en
   je bestanden blijven op de Mac.
 
-## Agent: e-mail, browser, apps en spraak
+## Cluster
 
-Onder Instellingen → **Agent** werkt het model ook buiten de chat. Alles staat standaard uit, en elke wijziging komt
-eerst op een kaart.
-- **E-mail via de Mail-app**: het model leest, zoekt en vat samen in je bestaande accounts. Een concept opent in Mail;
-  versturen vraagt elke keer.
-- **Eigen browservenster**: het model surft in een venster van MacAIMagic dat je kunt meekijken, met eigen cookies.
-  - Een knop vraagt eerst.
-  - Kopen, versturen, plaatsen en verwijderen vragen elke keer.
-  - Wachtwoord- en betaalvelden vult het model nooit in.
-- **Apps besturen**: alleen de apps die jij toevoegt, via de toegankelijkheid van macOS. Elke handeling komt op een
-  kaart. Wachtwoordvelden en apps met wachtwoorden of beveiliging zijn nooit toegestaan.
-- **Spraak**:
-  - Inspreken met de microfoon; de herkenning gebeurt op deze Mac.
-  - Antwoorden laten voorlezen.
-  - Spraakberichten in Telegram worden tekst.
+Verbind meerdere Macs met Thunderbolt en gebruik hun geheugen samen. Op de extra Macs kies je in MacAIMagic onder
+**Cluster** de rol **Helper** en druk je op **Start helper**; op de hoofd-Mac verschijnen ze vanzelf. Elke helper neemt
+zoveel hele lagen als zijn GPU kan houden; de hoofd-Mac de rest, zo nodig met de expert-cache. Met een MacBook Pro
+M3 Max (128 GB), een Mac Studio M5 (96 GB) en een Mac Studio M1 (32 GB) heb je samen ~256 GB: GLM-5.3-Flash Q4 past dan
+helemaal in het geheugen, en van DeepSeek-V4.1-Flash Q4 staat bijna de helft van de experts van de hoofd-Mac in de cache.
+Op een helper verhoogt **Verhoog GPU-limiet** wat zijn GPU mag gebruiken (bij 96 GB van ~72 naar ~88 GB). Getest op één
+Mac met een lokale helper: het verdelen kost ~7% schrijfsnelheid.
 
-## Opnames
+## Veiligheid en privacy
 
-Neem een gesprek op met de microfoon, of importeer een m4a-, mp3- of wav-bestand. Alles gebeurt op deze Mac.
-
-| De lijst | Een verslag |
-|---|---|
-| ![De lijst met opnames](screenshots/recordings-nl.png) | ![Een opname met plaatje, hoofdstukken en sprekers](screenshots/recording-nl.png) |
-
-Het gesprek hierboven is verzonnen; een model op de Mac schreef het verslag.
-
-- **Transcript**: wie wat zei en wanneer. De spraakmodellen (654 MB) downloadt de app als je erom vraagt.
-- **Verslag**: het taalmodel dat je koos schrijft hoofdstukken, besluiten, acties en open vragen, met de tijd erbij.
-- **De pagina** begint met een plaatje van de hoofdpunten, dan het verslag, dan het volledige transcript.
-- **Terugvinden**: zoeken, een vraag stellen over een gesprek, en exporteren naar Word, PDF, Markdown, PNG of SRT.
-
-Vertel iedereen dat je opneemt. De app neemt alleen de microfoon op, niet het geluid van Teams of Zoom. Opnames blijven staan
-tot je ze zelf verwijdert. Getest met verzonnen gesprekken; nog niet met een echte microfoonopname of een echt gesprek.
-
-## Hulp
-
-Onder **Hulp** in de zijbalk, met de **?** rechtsboven op elk scherm of met ⌘?: doorzoekbare hulp bij elk onderdeel
-van de app, in het Nederlands en het Engels.
-
-## Installeren
-
-```sh
-brew install cmake
-./scripts/build_engine.sh     # llama.cpp ophalen, patchen en bouwen met Metal
-./scripts/make_app.sh         # dist/MacAIMagic.app bouwen
-open dist/MacAIMagic.app
-```
-
-Of gebruik de kant-en-klare build. Die is ondertekend met een Developer ID en door Apple genotariseerd, dus hij opent
-zonder waarschuwing. Download de zip, pak hem uit en zet `MacAIMagic.app` in `/Applications`. Of installeer hem vanuit
-Terminal:
-
-```sh
-curl -L https://github.com/mfidder2026/MacAIMagic/releases/latest/download/MacAIMagic-macOS-arm64.zip -o /tmp/MacAIMagic.zip && ditto -x -k /tmp/MacAIMagic.zip /Applications && open /Applications/MacAIMagic.app
-```
-
-Download modellen in de app (Modellen → **Download**), met `tools/download_model.sh <model-id>`, of met de hand via de
-links in [`tools/models.json`](../tools/models.json). Elk model staat in een eigen map met zijn id als naam; de
-vision-bestanden staan in `vision/`.
-
-## Claude Code met het lokale model
-
-```sh
-ANTHROPIC_BASE_URL=http://127.0.0.1:8080 claude
-```
+- **Alles draait op deze Mac.** Gesprekken, bestanden, opnames en documenten gaan niet naar een AI-dienst. Wel naar buiten gaan zoekvragen en webpagina's
+  (als Web aan staat), downloads die jij start, connectors op internet, en Telegram als je dat gebruikt.
+- **Jij beslist.** Een wijziging komt eerst op een kaart met het hele commando. Versturen, kopen en verwijderen vragen elke keer.
+- **Commando's zijn afgeschermd**, en wijzigingen in bestanden kun je terugzetten.
+- **Wachtwoorden** vraagt de app nooit; dat doet macOS zelf. Tokens staan in de sleutelhanger.
+- **Als er iets misgaat**: onder **Logging** in de zijbalk staan alle logs, en **Bewaar alle logs…** zet ze in één zip.
 
 ## Licenties
 
-MacAIMagic: MIT. llama.cpp: MIT. DeepSeek-V4.1-Flash-1017, DeepSeek-V4.1-Flash-1214 en GLM-5.3-Flash (en hun gequantiseerde bestanden): MIT. Qwen3.8-Flash-Next: Qwen-licentie.
+MacAIMagic: MIT. llama.cpp: MIT. Elk model heeft een eigen licentie; de lijst staat in de Engelse [README](../README.md#credits-and-licenses).
+Let op bij Mistral 5: wie het model als dienst verkoopt, of een bedrijf met meer dan 1 miljard dollar omzet heeft, heeft een licentie van Mistral nodig.
