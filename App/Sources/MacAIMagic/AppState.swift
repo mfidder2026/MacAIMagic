@@ -139,7 +139,9 @@ final class AppState: ObservableObject {
             return try await self.meetingWriter()
         }
         LocalModel.metrics = metrics
-        engine.onStateChange = { [weak metrics] state in
+        engine.onStateChange = { [weak self, weak metrics] state in
+            // not during a measurement: it wants the engine for itself
+            if state == .running, let self, self.bench.running == nil { self.chat.prepareStart() }
             switch state {
             case .running, .starting: metrics?.fast = true
             default: metrics?.fast = false

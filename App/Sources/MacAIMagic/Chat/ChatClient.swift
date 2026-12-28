@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Talks to the local engine's OpenAI-compatible endpoint: streams answers and thinking, and runs the tool loop
@@ -51,6 +52,12 @@ final class ChatClient: ObservableObject {
         WebTools.names.contains(name) || WorkspaceTools.names.contains(name) || name == Skills.toolName
             || name == WorkSteps.toolName || BrowserTools.shared.names.contains(name)
     }
+    /// Building the start of a conversation that does not exist yet (`newStart`).
+    @TaskLocal static var runNew = false
+    /// Off only to measure the difference (KeptStartMeasurement).
+    static var keepsStarts = true
+    /// Who has the model while the start of a conversation is read and kept (`keepStart`).
+    static let startOwner = UUID()
     /// Starts and waits for the Studio's agents (start_agent, wait_for_agents).
     weak var studio: StudioHandling?
     /// The engine's context in tokens (set when it starts).
@@ -324,6 +331,7 @@ final class ChatClient: ObservableObject {
             // the answer is done: its place in the engine goes to the SSD now, not only when another conversation
             // takes the model or the app quits (a quit that does not get that far would lose it)
             if gate.holder == nil, slots?.current == conversation { await slots?.saveCurrent() }
+            let missing = slots?.missing
             // what the model asked to do in the app once its answer was done (stop the engine, a new model)
             appControl?.answerDone(conversation)
             running.remove(conversation)
@@ -331,6 +339,8 @@ final class ChatClient: ObservableObject {
             loaded[conversation] = nil
             store.save()
             onFinished?(conversation)
+            // this conversation's start was not kept yet: now, so the next new conversation begins at once
+            if let missing { keepStart(missing) }
             // "Nu sturen": the model has stopped, what the user typed goes now
             if sendingNow.remove(conversation) != nil {
                 let (text, attachments) = Self.joined(takeQueued(conversation))
@@ -1281,6 +1291,7 @@ final class ChatClient: ObservableObject {
     /// The memory as this conversation got it at its start: nothing for one that began while it was off, whatever the
     /// setting is now, so the start of a prompt the engine has read never changes. After a summary it is read anew.
     private var memorySection: String? {
+        if Self.runNew { return Settings.shared.memory ? Memory.promptSection(Memory.all()) : nil }
         guard !Self.runWeb, Self.runStudio == nil, let id = Self.runConversation,
               let c = runStore?.conversations.first(where: { $0.id == id }), Memory.belongs(to: c) else { return nil }
         if c.notes?["memory"] == nil {
@@ -1573,10 +1584,56 @@ final class ChatClient: ObservableObject {
         return kwargs
     }
 
-    private func stream(history: [ChatMessage], summary: String? = nil, keepThinking: Bool = false, baseURL: URL, thinkingBudget: Int? = nil,
-                        onDelta: (Delta) -> Void) async throws -> StreamResult {
+    // MARK: - the start of a new conversation
+
+    /// The start of the prompt in this request: the instructions, the tools and the settings of the model's template, with a
+    /// question of one character after them. Every first question with the same start begins with the same tokens.
+    static func promptStart(of body: [String: Any]) -> SlotKeeper.Start? {
+        guard let system = (body["messages"] as? [[String: Any]])?.first, system["role"] as? String == "system" else { return nil }
+        var start: [String: Any] = ["messages": [system, ["role": "user", "content": "."]], "stream": false]
+        for k in ["tools", "chat_template_kwargs"] { if let v = body[k] { start[k] = v } }
+        guard let same = try? JSONSerialization.data(withJSONObject: start, options: .sortedKeys) else { return nil }
+        start["max_tokens"] = 1
+        guard let data = try? JSONSerialization.data(withJSONObject: start, options: .sortedKeys) else { return nil }
+        let id = SHA256.hash(data: same).prefix(8).map { String(format: "%02x", $0) }.joined()
+        return SlotKeeper.Start(id: id, body: data)
+    }
+
+    /// The start a new conversation would have now: today, the folder chosen last, the settings, skills, memory and
+    /// connectors as they are.
+    func newStart() async -> SlotKeeper.Start? {
+        await MCPManager.shared.ensureRunning([])
+        return WorkspaceTools.$current.withValue(Settings.shared.workspace) {
+            Self.$runNew.withValue(true) {
+                // a folder without notes gets its MACAIMAGIC.md at the first question, not here: loading a model writes nothing there
+                Self.promptStart(of: requestBody(history: [], budget: Settings.shared.thinkingBudgetNow))
+            }
+        }
+    }
+
+    /// The engine has just loaded: reads the start of a new conversation while the user still types, unless it is kept
+    /// already. Not when a question waits: that one reads its own start.
+    func prepareStart() {
+        guard Self.keepsStarts, slots?.takesStarts == true, Settings.shared.keepEngineMemory else { return }
+        Task {
+            guard running.isEmpty, let start = await newStart(), running.isEmpty else { return }
+            keepStart(start)
+        }
+    }
+
+    /// Reads and keeps a start, when nobody has or wants the model.
+    private func keepStart(_ start: SlotKeeper.Start) {
+        guard let slots, !slots.hasStart(start), gate.capacity == 1, gate.holder == nil, gate.waiting.isEmpty else { return }
+        Task {
+            guard await gate.acquire(Self.startOwner) else { return }
+            defer { gate.release(Self.startOwner) }
+            await slots.keep(start)
+        }
+    }
+
+    /// One answer's request: the conversation, the tools and how the model samples and thinks.
+    private func requestBody(history: [ChatMessage], summary: String? = nil, keepThinking: Bool = false, budget: Int) -> [String: Any] {
         let s = Settings.shared
-        let budget = thinkingBudget ?? s.thinkingBudgetNow
         // no model name: each engine of the app serves one model; llama-server ignores it, Splash refuses a name it does not know
         var body: [String: Any] = [
             "messages": requestMessages(history, summary: summary, keepThinking: keepThinking),
@@ -1619,6 +1676,13 @@ final class ChatClient: ObservableObject {
         }
         let tools = currentTools
         if !tools.isEmpty { body["tools"] = tools }
+        return body
+    }
+
+    private func stream(history: [ChatMessage], summary: String? = nil, keepThinking: Bool = false, baseURL: URL, thinkingBudget: Int? = nil,
+                        onDelta: (Delta) -> Void) async throws -> StreamResult {
+        let s = Settings.shared
+        let body = requestBody(history: history, summary: summary, keepThinking: keepThinking, budget: thinkingBudget ?? s.thinkingBudgetNow)
 
         var req = URLRequest(url: baseURL.appendingPathComponent("v1/chat/completions"))
         req.httpMethod = "POST"
@@ -1632,7 +1696,11 @@ final class ChatClient: ObservableObject {
         let gate = activeGate
         guard await gate.acquire(owner) else { throw CancellationError() }
         defer { gate.release(owner) }
-        if Self.runEngine == nil { await slots?.enter(owner) }
+        if Self.runEngine == nil {
+            // the first question of a conversation: its start may be kept
+            let first = Self.keepsStarts && summary == nil && Self.runStudio == nil && !history.contains { $0.role == .assistant }
+            await slots?.enter(owner, start: first ? Self.promptStart(of: body) : nil)
+        }
         let (bytes, resp) = try await URLSession.shared.bytes(for: req)
         if let http = resp as? HTTPURLResponse, http.statusCode != 200 {
             var msg = ""

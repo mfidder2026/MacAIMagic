@@ -351,7 +351,8 @@ final class EngineController: ObservableObject {
         process = p
         launched = p.arguments ?? []
         preventSleep(true)
-        slots.stopped()        // Splash has no slots: it keeps shared starts itself (memory, SSD, --persistent-cache)
+        // Splash has no slots: it keeps shared starts itself (memory, SSD, --persistent-cache)
+        if Settings.shared.keepEngineMemory && !leaveNothing { slots.reads(baseURL: baseURL) } else { slots.stopped() }
         loadProgress = 0
         logTail = ["$ splash " + p.arguments!.dropFirst(3).joined(separator: " ")]
         state = .starting(L("Splash bereidt het model voor…"))

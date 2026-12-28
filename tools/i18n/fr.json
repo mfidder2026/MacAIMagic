@@ -1694,5 +1694,6 @@
  "Elke keer wordt het een gesprek dat je hieronder terugvindt. Een wijziging vraagt eerst jouw goedkeuring; je krijgt dan een melding.": "Chaque exécution devient une conversation que vous retrouvez ci-dessous. Une modification demande d'abord votre accord ; vous recevez alors une notification.",
  "Wat het model doet, en wanneer.": "Ce que fait le modèle, et quand.",
  "Bijvoorbeeld: zoek het nieuws over ons vakgebied en vat het samen in vijf punten.": "Par exemple : cherche l'actualité de notre domaine et résume-la en cinq points.",
- "Wat de app, de engines en de connectors deden, om te zien wat er misging.": "Ce que l'app, les moteurs et les Connectors ont fait, pour voir ce qui n'a pas marché."
+ "Wat de app, de engines en de connectors deden, om te zien wat er misging.": "Ce que l'app, les moteurs et les Connectors ont fait, pour voir ce qui n'a pas marché.",
+ "Het model leest eerst zijn instructies. Daarna is dit gesprek aan de beurt.": "Le modèle lit d'abord ses instructions. Ensuite, c'est le tour de cette conversation."
 }

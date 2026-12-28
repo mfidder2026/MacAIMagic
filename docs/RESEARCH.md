@@ -2702,3 +2702,40 @@ in a full stop with the day after it.
 (numbers, no text) and the load times. No word of the conversations was found in it.
 
 **Not measured:** a real recording with its hearing mistakes, other models, the app's own engine (which gets a schema), a Mac with less memory, other languages.
+
+## 67. The start of a conversation, read once (2026-12-28, M4 Max 128 GB)
+
+Every new conversation begins with the same text: the instructions and the tools, with a work folder and the web about 5,150 tokens. The engine read it
+again after every start, and with a hybrid model (Qwen) also for a new conversation after another one: it can only go back to a context checkpoint. Now
+that start is read as soon as the model is loaded, kept on the SSD beside the conversations, and given back to each first question.
+
+Measured through the app's own chat client (`KeptStartMeasurement.swift`), with a data folder of its own: 64K context, thinking on, temperature 0, two
+rounds each, the engine started anew for every round. Seconds from sending until the first word:
+
+| Own engine | Qwen4-35B-A3B Q4 | Qwen3.8-Flash-Next Q4 |
+|---|---|---|
+| first question after loading, before | 4.89 / 4.57 | 10.16 / 10.03 |
+| first question after loading, now | 0.16 / 0.22 | 0.27 / 0.34 |
+| a new conversation after one of four questions, before | 1.06 / 1.05 | 2.46 / 2.53 |
+| a new conversation after one of four questions, now | 0.19 / 0.20 | 0.34 / 0.34 |
+| reading the start beforehand, once a day | 4.6 | 10.7 |
+| the file on the SSD | 431 MB | 681 MB |
+
+The reading itself is not faster: it happens while the user still types. Who sends a question right after loading waits as long as before.
+
+| Splash 1.9.1 | Qwen4-35B-A3B Q4 | Qwen3.8-Flash-Next Q4 |
+|---|---|---|
+| first question ever with this start, before | 2.54 | 5.78 |
+| the same, now (read beforehand in 2.6 and 5.7 s) | 0.09 | 0.11 |
+| after a restart, before | 0.12 | 0.21 |
+| after a restart, now | 0.10 | 0.10 |
+| a new conversation, before / now | 0.06-0.07 / 0.06-0.08 | 0.08-0.10 / 0.09-0.11 |
+
+Splash keeps shared starts itself, so there only the first question of the day gains. "Before" on Splash was measured with a cache that did not have this
+start yet, "now" with an emptied one.
+
+**The answers.** On the own engine each way gives the same text in both rounds, but with and without the kept start the texts differ in wording ("Appel,
+banaan, kers" and "appel, peer, banaan"), also at temperature 0. The likely cause is that the prompt is computed in other batches; that was not proven.
+
+**Not measured:** other models (DeepSeek reads slowest, so it should gain most), a Mac with less memory, a cluster (nothing is kept there), the quality of
+long answers with and without.

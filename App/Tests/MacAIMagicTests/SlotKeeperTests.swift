@@ -35,9 +35,11 @@ final class SlotKeeperTests: XCTestCase {
 
     private var url: URL { URL(string: "http://127.0.0.1:\(port)")! }
 
+    /// The saves and restores of conversations; the start of a prompt has its own tests (KeptStartTests).
     private func slotCalls() async throws -> [String] {
         let (data, _) = try await URLSession.shared.data(from: url.appendingPathComponent("stats"))
-        return (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["slots"] as? [String] ?? []
+        let all = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["slots"] as? [String] ?? []
+        return all.filter { !$0.contains(" start-") }
     }
 
     func testAConversationThatComesBackIsRestored() async throws {

@@ -286,7 +286,8 @@ private struct GateBanner: View {
     var body: some View {
         if gate.waiting.contains(conversationID), let other = gate.holder, other != conversationID {
             let title = store.conversations.first { $0.id == other }?.displayTitle ?? ""
-            Label(L("Wacht op het model: het schrijft nu in '\(title)'. Daarna is dit gesprek aan de beurt."), systemImage: "hourglass")
+            Label(other == ChatClient.startOwner ? L("Het model leest eerst zijn instructies. Daarna is dit gesprek aan de beurt.")
+                  : L("Wacht op het model: het schrijft nu in '\(title)'. Daarna is dit gesprek aan de beurt."), systemImage: "hourglass")
                 .font(.callout).foregroundStyle(Theme.amber)
                 .padding(.horizontal, 20).padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)

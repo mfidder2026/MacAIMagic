@@ -1694,5 +1694,6 @@
  "Elke keer wordt het een gesprek dat je hieronder terugvindt. Een wijziging vraagt eerst jouw goedkeuring; je krijgt dan een melding.": "Each run becomes a conversation you find below. A change asks for your approval first; you then get a notification.",
  "Wat het model doet, en wanneer.": "What the model does, and when.",
  "Bijvoorbeeld: zoek het nieuws over ons vakgebied en vat het samen in vijf punten.": "For example: find the news about our field and sum it up in five points.",
- "Wat de app, de engines en de connectors deden, om te zien wat er misging.": "What the app, the engines and the connectors did, to see what went wrong."
+ "Wat de app, de engines en de connectors deden, om te zien wat er misging.": "What the app, the engines and the connectors did, to see what went wrong.",
+ "Het model leest eerst zijn instructies. Daarna is dit gesprek aan de beurt.": "The model reads its instructions first. Then it is this conversation's turn."
 }
