@@ -139,4 +139,137 @@ final class ReadmeShotsTests: XCTestCase {
             w.close()
         }
     }
+
+    /// Live and the chat, with a model that really answers: MACAIMAGIC_CHAT_SHOTS=<model id>, on Splash where the app would take
+    /// it. One question to the web, one about a picture (docs/screenshots/c64-game.png), and a bug to repair in a folder made here.
+    func testTakeTheChat() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let model = env["MACAIMAGIC_CHAT_SHOTS"] else { throw XCTSkip("no model") }
+        // before a model is loaded: a locked screen gives no picture of a window
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        guard session?["CGSSessionScreenIsLocked"] as? Bool != true else { return XCTFail("the screen is locked: unlock it first") }
+        let language = env["MACAIMAGIC_SHOT_LANGUAGE"] ?? "en", nl = language == "nl"
+        let before = SettingsBefore()
+        defer { before.restore() }
+        let s = Settings.shared
+        s.language = language
+        (s.systemCheckSeen, s.port, s.splash, s.contextSize) = (true, 8110, true, 65_536)
+        (s.rightRead, s.rightWrite, s.rightRun, s.learnFromChats, s.webSearch, s.workspaceTools) = ("allow", "allow", "allow", false, true, true)
+        (s.thinking, s.reasoningEffort) = (true, "low")
+        NSApplication.shared.setActivationPolicy(.regular)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("shots-\(UUID().uuidString)")
+        let shop = root.appendingPathComponent(nl ? "webwinkel" : "webshop")
+        try FileManager.default.createDirectory(at: shop, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try """
+        def total(lines, discount=0):
+            \"""The price of an order in cents. discount: a percentage, from 100 euros.\"""
+            amount = sum(price * count for price, count in lines)
+            if amount > 10000:
+                amount -= amount * discount / 100
+            return amount
+
+
+        def shipping(amount):
+            return 0 if amount >= 5000 else 495
+
+        """.write(to: shop.appendingPathComponent("order.py"), atomically: true, encoding: .utf8)
+        try """
+        import unittest
+        from order import total, shipping
+
+
+        class OrderTests(unittest.TestCase):
+            def test_total(self):
+                self.assertEqual(total([(1250, 2), (999, 1)]), 3499)
+
+            def test_discount_from_100_euros(self):
+                self.assertEqual(total([(5000, 2)], discount=10), 9000)
+
+            def test_discount_is_whole_cents(self):
+                self.assertIsInstance(total([(3333, 5)], discount=7), int)
+
+            def test_shipping(self):
+                self.assertEqual(shipping(4999), 495)
+
+
+        if __name__ == "__main__":
+            unittest.main()
+
+        """.write(to: shop.appendingPathComponent("test_order.py"), atomically: true, encoding: .utf8)
+
+        s.workspace = ""
+        let app = AppState(), chosen = app.selectedModelID
+        app.selectedModelID = model
+        defer { app.engine.stop(); app.selectedModelID = chosen }
+        XCTAssertEqual(Locale.current.language.languageCode?.identifier, language, "the dates would be in another language")
+        let w = window(app, language)
+        w.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        try await Task.sleep(for: .seconds(4))
+        for _ in 0..<100 where !app.canStart { try await Task.sleep(for: .milliseconds(100)) }
+        app.startEngine()
+        try await waitUntil(300) { app.engine.state == .running }
+
+        func ask(_ text: String, folder: URL? = nil, image: URL? = nil) async throws -> Conversation.ID {
+            var c = Conversation()
+            c.workspace = folder?.path ?? ""
+            app.store.conversations.insert(c, at: 0)
+            app.store.selection = c.id
+            AppNavigator.shared.pane = .chat(c.id)
+            let picture = try image.map { try XCTUnwrap(ImageAttachment.make(from: $0)) }
+            app.chat.send(text: text, attachments: picture.map { [$0] } ?? [], in: c.id, store: app.store, baseURL: app.engine.baseURL)
+            try await waitUntil(240) { !app.chat.isBusy(c.id) }
+            try await Task.sleep(for: .seconds(3))
+            let m = app.store.conversations.first { $0.id == c.id }!.messages
+            print("SHOT \(text)\n" + m.filter { $0.role == .assistant }.map { "  " + $0.toolCalls.map { $0.name + $0.arguments }.joined(separator: " ; ") + " | " + $0.text }.joined(separator: "\n"))
+            return c.id
+        }
+        let pictures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../docs/screenshots").standardizedFileURL
+        app.store.conversations = []
+        _ = try await ask(nl ? "Zoek het laatste nieuws over llama.cpp en vat het samen in een paar punten."
+                             : "Look up the latest news about llama.cpp and sum it up in a few points.")
+        scrollToTop(w)
+        try await Task.sleep(for: .seconds(1))
+        try take(w, "chat-search-\(language)")
+        _ = try await ask(nl ? "Wat laat deze afbeelding zien, en wat kan de speler nu doen?" : "What does this picture show, and what can the player do now?",
+                          image: pictures.appendingPathComponent("c64-game.png"))
+        scrollToTop(w)
+        try await Task.sleep(for: .seconds(1))
+        try take(w, "chat-image-\(language)")
+        _ = try await ask(nl ? "De tests in deze map falen. Zoek uit waarom, herstel het en draai ze opnieuw."
+                             : "The tests in this folder fail. Find out why, repair it and run them again.", folder: shop)
+        scrollToTop(w)
+        try await Task.sleep(for: .seconds(1))
+        try take(w, "chat-work-\(language)")
+        // the line "Gedachtegang en … stappen" under the question
+        click(w, x: CGFloat(Double(env["MACAIMAGIC_FOLD_X"] ?? "") ?? 372), y: CGFloat(Double(env["MACAIMAGIC_FOLD_Y"] ?? "") ?? 196))
+        try await Task.sleep(for: .seconds(2))
+        scrollToTop(w)
+        try await Task.sleep(for: .seconds(1))
+        try take(w, "chat-steps-\(language)")
+
+        // Live while it writes
+        var c = Conversation()
+        c.workspace = ""
+        app.store.conversations.insert(c, at: 0)
+        AppNavigator.shared.pane = .live
+        app.chat.send(text: nl ? "Leg in ongeveer 900 woorden uit hoe een taalmodel werkt." : "Explain in about 900 words how a language model works.",
+                      attachments: [], in: c.id, store: app.store, baseURL: app.engine.baseURL)
+        try await Task.sleep(for: .seconds(14))
+        XCTAssertTrue(app.chat.isBusy(c.id), "it still writes")
+        try take(w, "live-\(language)")
+        app.chat.stop(c.id)
+        try await waitUntil { !app.chat.isBusy(c.id) }
+        w.close()
+        await app.engine.stopAndWait()
+    }
+
+    private func scrollToTop(_ w: NSWindow) {
+        func all(_ v: NSView) -> [NSScrollView] { ((v as? NSScrollView).map { [$0] } ?? []) + v.subviews.flatMap(all) }
+        for v in all(w.contentView!) where v.frame.width > 500 && v.frame.height > 300 {
+            v.contentView.scroll(to: .zero)
+            v.reflectScrolledClipView(v.contentView)
+        }
+    }
 }

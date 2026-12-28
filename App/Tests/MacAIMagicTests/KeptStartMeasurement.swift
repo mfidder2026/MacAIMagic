@@ -1,6 +1,14 @@
 import XCTest
 @testable import MacAIMagic
 
+/// The test program's settings as they were, given back after a run that changes many of them (other tests count on theirs).
+struct SettingsBefore {
+    private let domain = Bundle.main.bundleIdentifier ?? "xctest"
+    private let values: [String: Any]
+    init() { values = UserDefaults.standard.persistentDomain(forName: domain) ?? [:] }
+    func restore() { UserDefaults.standard.setPersistentDomain(values, forName: domain) }
+}
+
 /// How long the first question of a new conversation waits for its first word, without and with the kept start of the
 /// prompt, on the app's own engine or on Splash (which keeps the start itself: empty its Library folder for a first time). With the app's whole prompt and tools and a work folder:
 ///   MACAIMAGIC_START_MODEL=<model id> MACAIMAGIC_DATA=<a data folder of its own, with models/ cloned from the app's>
@@ -11,6 +19,8 @@ final class KeptStartMeasurement: XCTestCase {
         let env = ProcessInfo.processInfo.environment
         guard let model = env["MACAIMAGIC_START_MODEL"], let data = env["MACAIMAGIC_DATA"] else { throw XCTSkip("no model") }
         let splash = env["MACAIMAGIC_START_SPLASH"] == "1"
+        let before = SettingsBefore()
+        defer { before.restore() }
         let s = Settings.shared
         s.port = 8110
         s.splash = splash
