@@ -65,6 +65,27 @@ final class ScreenSnapshotTests: XCTestCase {
         try save(bar, "studio-bar")
     }
 
+    /// More conversations than fit: the list ends above the card with the meters, whose glass is see-through.
+    func testTheConversationsEndAboveTheMeters() async throws {
+        let app = AppState(), kept = app.store.conversations
+        defer { app.store.conversations = kept }
+        app.store.conversations = (1...30).map { n in
+            var c = Conversation()
+            c.title = "Gesprek \(n)"
+            return c
+        }
+        let w = host(Sidebar(pane: .constant(.live)), app, size: NSSize(width: 250, height: 700))
+        try await settle(w)
+        func all(_ v: NSView) -> [NSScrollView] { ((v as? NSScrollView).map { [$0] } ?? []) + v.subviews.flatMap(all) }
+        let content = try XCTUnwrap(w.contentView)
+        let list = try XCTUnwrap(all(content).max { $0.frame.height < $1.frame.height })
+        let frame = list.convert(list.bounds, to: nil)
+        XCTAssertGreaterThan(list.documentView?.frame.height ?? 0, list.frame.height, "there is something to scroll")
+        // the card: a gauge of 50, four rows and its padding
+        XCTAssertGreaterThan(frame.minY, 120)
+        if folder != nil { try save(w, "sidebar-full") }
+    }
+
     func testDrawTheSplashScreens() async throws {
         guard folder != nil else { throw XCTSkip("MACAIMAGIC_SNAPSHOT not set") }
         let app = AppState()

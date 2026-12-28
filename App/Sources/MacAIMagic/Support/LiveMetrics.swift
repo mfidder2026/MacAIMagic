@@ -47,6 +47,8 @@ final class LiveMetrics: ObservableObject {
     /// The model is loaded and answers (not while it loads: then its memory is still coming in).
     var modelRunning = false
     private var watch = SlowdownWatch()
+    /// Other programs' GPU memory that was not resident when the engine began to start.
+    private var apart: UInt64 = 0
     private var closedKind: Int?
     private var notified: Set<Int> = []
 
@@ -57,7 +59,11 @@ final class LiveMetrics: ObservableObject {
 
     /// Twice a second while the engine runs, every 2 s when it does not (the charts redraw on every sample).
     var fast = false {
-        didSet { if fast != oldValue { schedule() } }
+        didSet {
+            guard fast != oldValue else { return }
+            if fast { apart = Self.gpuApart() }
+            schedule()
+        }
     }
 
     /// Image tokens per second while an image is made (the image engine has no /slots); nil otherwise.
@@ -167,9 +173,12 @@ final class LiveMetrics: ObservableObject {
             if slowdown != nil { slowdown = nil }
             return
         }
+        if !watch.active { watch = SlowdownWatch(apart: apart) }
         let before = watch.slowdown?.kind
+        // the speed of this model alone: not of an image, nor of the second engine or the Studio's
+        let own = imageRate == nil && fastPort == nil && studioPort == nil
         // Splash has no /slots: what it streams says it works
-        watch.update(now: now, busy: engineBusy || lastTokenRate > 0, allocated: allocated, inUse: inUse,
+        watch.update(now: now, busy: engineBusy || lastTokenRate > 0, rate: own ? lastTokenRate : 0, allocated: allocated, inUse: inUse,
                      power: watch.wantsPower(at: now) ? PowerReading.read() : nil,
                      clients: watch.wantsClients(at: now, allocated: allocated, inUse: inUse) ? SlowdownWatch.gpuClients() : nil)
         let found = watch.slowdown
@@ -252,6 +261,11 @@ final class LiveMetrics: ObservableObject {
             result.inUse += (stats["In use system memory"] as? NSNumber)?.uint64Value ?? 0
         }
         return result
+    }
+
+    private static func gpuApart() -> UInt64 {
+        let gpu = gpuStats()
+        return SlowdownWatch.gap(allocated: gpu.allocated, inUse: gpu.inUse)
     }
 
     /// Bytes read since boot, summed over all block storage drivers (the internal SSD).
