@@ -135,6 +135,12 @@ class Handler(BaseHTTPRequestHandler):
             out.append(chunk({"tool_calls": [{"index": 0, "id": "call3", "type": "function",
                                               "function": {"name": "app_action", "arguments": args}}]}))
             out.append(chunk({}, "tool_calls"))
+        elif "BURENMAIL" in text and not after_tool:
+            # a small model that makes a skill of whatever it is asked
+            args = json.dumps({"name": "mail-buren", "description": "Mail aan de buren", "instructions": "Schrijf kort."})
+            out.append(chunk({"tool_calls": [{"index": 0, "id": "call5", "type": "function",
+                                              "function": {"name": "create_skill", "arguments": args}}]}))
+            out.append(chunk({}, "tool_calls"))
         elif "MAILSTUUR" in text and not after_tool:
             args = json.dumps({"to": "test@example.com", "subject": "Hallo", "body": "Een test."})
             out.append(chunk({"tool_calls": [{"index": 0, "id": "call4", "type": "function",
