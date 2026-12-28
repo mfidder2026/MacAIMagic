@@ -1802,7 +1802,7 @@ layers, load 7 s (the files were in the page cache from the run below).
 | Arrival time, with thinking | 76 | – | 21.7 | 17:42, right |
 | Weather in two towns, with a tool | 306 | 111 tok/s | 24.0 | two tool calls at once |
 | The same, after the tool results | 32 | – | 23.2 | right town, right temperatures |
-| What the screenshot shows (`docs/screenshots/live.png`) | 975 | 129 | 22.4 | right: version 1.14.5, the model, 25.8 tok/s, the menu |
+| What the screenshot shows (`docs/screenshots/live.png` of then) | 975 | 129 | 22.4 | right: version 1.14.5, the model, 25.8 tok/s, the menu |
 | Longest common subsequence in Python, three asserts | 34 | – | 23.6 | **wrong**: returns the length (typed `str`), and the asserts sit inside the function |
 | Summary of 16,000 characters of llama.cpp's README | 2,133 | 166 | 23.9 | right |
 

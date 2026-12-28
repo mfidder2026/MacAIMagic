@@ -39,7 +39,7 @@ project to a team of agents, plan tasks, and reach it all from your phone, or fr
 ## Screenshots
 
 > The answers and measurements are real, on a MacBook Pro M3 Max or M4 Max (128 GB). The recordings, documents and tasks are
-> invented. The pictures of Live, the chat and the C64 game are of older versions (1.14.5 and before); the others of 1.14.60.
+> invented. The pictures are of 1.14.60; those of Live and the chat of the code just after it, and those of the C64 game of 1.14.5 or before.
 
 **A recorded conversation** opens with a picture of the main points, then the report and the full transcript. This is an
 invented Dutch conversation; a model on the Mac wrote the report.
@@ -60,10 +60,10 @@ invented Dutch conversation; a model on the Mac wrote the report.
 |---|---|
 | ![Chat with web search](docs/screenshots/chat-search.png) | ![The model reads a screenshot](docs/screenshots/chat-image.png) |
 
-**An answer is one card.** Qwen3.8-Flash-Next tests a Commodore 64 game in its work folder: it loads the C64 skill by
-itself, runs the game in the VICE emulator, types the commands and reports each screen. It also found that the game
-clears its "that is not here" message before anyone can read it. Folded, the work shows as one line, "Gedachtegang en
-13 stappen" (thinking and 13 steps); opened, every thought, command and text stands in the order it came.
+**An answer is one card.** The tests of a small Python shop fail. Qwen3.8-Flash-Next reads the files in its work folder,
+runs the tests, finds the two bugs, repairs them and runs the tests again: all four pass. Folded, the work shows as one line,
+"Reasoning and 6 steps"; opened, every thought, command and text stands in the order it came. "Put everything back" undoes
+the changes to the files.
 
 | The answer | Its thinking and steps, opened |
 |---|---|

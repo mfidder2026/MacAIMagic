@@ -8,7 +8,7 @@ Chat met een model, laat het op het web zoeken en in een map werken, neem een ge
 afbeeldingen, geef een project aan een team van agents en plan taken. Je bereikt het ook vanaf je telefoon, en andere programma's gebruiken het
 via een OpenAI- en Anthropic-compatibele API.
 
-![Live-dashboard](screenshots/live.png)
+![Live-dashboard](screenshots/live-nl.png)
 
 Dit is een samenvatting; de Engelse [README](../README.md) is de volledige versie, met alle metingen en de techniek. De app spreekt
 Nederlands, Engels, Duits en Frans (Instellingen → Taal).
@@ -32,19 +32,25 @@ Nederlands, Engels, Duits en Frans (Instellingen → Taal).
 |---|---|
 | ![Een concept in Documenten](screenshots/documents-nl.png) | ![Geplande taken](screenshots/tasks-nl.png) |
 
+| Zoeken op het web | Het model leest een afbeelding |
+|---|---|
+| ![Een antwoord met nieuws van het web](screenshots/chat-search-nl.png) | ![Het model leest een schermafbeelding](screenshots/chat-image-nl.png) |
+
 | Een antwoord op één kaart | De gedachten en stappen, opengeklapt |
 |---|---|
-| ![Een antwoord met ingeklapt werk](screenshots/chat-work.png) | ![De gedachten en stappen op volgorde](screenshots/chat-steps.png) |
+| ![Een antwoord met ingeklapt werk](screenshots/chat-work-nl.png) | ![De gedachten en stappen op volgorde](screenshots/chat-steps-nl.png) |
 
-In de laatste twee test Qwen3.8-Flash-Next een Commodore 64-spel in zijn werkmap. Het spel zelf schreef DeepSeek-V4.1-Flash, in BASIC V2, met
-een spook-sprite en muziek in de intro:
+In de laatste twee falen de tests van een kleine webwinkel in Python. Qwen3.8-Flash-Next leest de bestanden in zijn werkmap, draait de tests,
+vindt de twee fouten, herstelt ze en draait de tests opnieuw: ze slagen alle vier. Met "Zet alles terug" maak je de wijzigingen ongedaan.
+
+Dit Commodore 64-spel schreef DeepSeek-V4.1-Flash, in BASIC V2, met een spook-sprite en muziek in de intro:
 
 | Intro | In het spel |
 |---|---|
 | ![De intro van het C64-spel](screenshots/c64-intro.png) | ![Een kamer in het C64-spel](screenshots/c64-game.png) |
 
 De antwoorden en metingen zijn echt (M3 Max en M4 Max, 128 GB). De opnames, documenten en taken zijn verzonnen; het verslag schreef een model op
-de Mac. De afbeeldingen van Live, de chat en het spel zijn van een oudere versie (1.14.5), de andere van 1.14.60.
+de Mac. De afbeeldingen zijn van 1.14.60; die van Live en de chat van de code vlak daarna, die van het spel van 1.14.5 of ouder.
 
 ## Modellen
 

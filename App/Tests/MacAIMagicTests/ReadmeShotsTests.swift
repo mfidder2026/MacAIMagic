@@ -157,7 +157,9 @@ final class ReadmeShotsTests: XCTestCase {
         (s.rightRead, s.rightWrite, s.rightRun, s.learnFromChats, s.webSearch, s.workspaceTools) = ("allow", "allow", "allow", false, true, true)
         (s.thinking, s.reasoningEffort) = (true, "low")
         NSApplication.shared.setActivationPolicy(.regular)
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("shots-\(UUID().uuidString)")
+        // a short path: it is in the picture
+        let root = URL(fileURLWithPath: "/private/tmp/projects")
+        guard !FileManager.default.fileExists(atPath: root.path) else { return XCTFail("\(root.path) exists already") }
         let shop = root.appendingPathComponent(nl ? "webwinkel" : "webshop")
         try FileManager.default.createDirectory(at: shop, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -204,6 +206,9 @@ final class ReadmeShotsTests: XCTestCase {
         defer { app.engine.stop(); app.selectedModelID = chosen }
         XCTAssertEqual(Locale.current.language.languageCode?.identifier, language, "the dates would be in another language")
         let w = window(app, language)
+        // high enough for four conversations above the card with the meters
+        w.setContentSize(NSSize(width: 1180, height: 900))
+        w.center()
         w.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         try await Task.sleep(for: .seconds(4))
@@ -225,26 +230,32 @@ final class ReadmeShotsTests: XCTestCase {
             print("SHOT \(text)\n" + m.filter { $0.role == .assistant }.map { "  " + $0.toolCalls.map { $0.name + $0.arguments }.joined(separator: " ; ") + " | " + $0.text }.joined(separator: "\n"))
             return c.id
         }
+        // the notice about the GPU, closed as the user closes it; closing it once more would bring it back
+        func closeNotice() { if app.metrics.slowdown != nil { app.metrics.closeSlowdown() } }
         let pictures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../docs/screenshots").standardizedFileURL
         app.store.conversations = []
         _ = try await ask(nl ? "Zoek het laatste nieuws over llama.cpp en vat het samen in een paar punten."
                              : "Look up the latest news about llama.cpp and sum it up in a few points.")
+        closeNotice()
         scrollToTop(w)
         try await Task.sleep(for: .seconds(1))
         try take(w, "chat-search-\(language)")
         _ = try await ask(nl ? "Wat laat deze afbeelding zien, en wat kan de speler nu doen?" : "What does this picture show, and what can the player do now?",
                           image: pictures.appendingPathComponent("c64-game.png"))
+        closeNotice()
         scrollToTop(w)
         try await Task.sleep(for: .seconds(1))
         try take(w, "chat-image-\(language)")
         _ = try await ask(nl ? "De tests in deze map falen. Zoek uit waarom, herstel het en draai ze opnieuw."
                              : "The tests in this folder fail. Find out why, repair it and run them again.", folder: shop)
+        closeNotice()
         scrollToTop(w)
         try await Task.sleep(for: .seconds(1))
         try take(w, "chat-work-\(language)")
-        // the line "Gedachtegang en … stappen" under the question
-        click(w, x: CGFloat(Double(env["MACAIMAGIC_FOLD_X"] ?? "") ?? 372), y: CGFloat(Double(env["MACAIMAGIC_FOLD_Y"] ?? "") ?? 196))
+        // the arrow before "Gedachtegang en … stappen": the text itself does not open it
+        click(w, x: CGFloat(Double(env["MACAIMAGIC_FOLD_X"] ?? "") ?? 352), y: CGFloat(Double(env["MACAIMAGIC_FOLD_Y"] ?? "") ?? 198))
         try await Task.sleep(for: .seconds(2))
+        closeNotice()
         scrollToTop(w)
         try await Task.sleep(for: .seconds(1))
         try take(w, "chat-steps-\(language)")
@@ -256,9 +267,13 @@ final class ReadmeShotsTests: XCTestCase {
         AppNavigator.shared.pane = .live
         app.chat.send(text: nl ? "Leg in ongeveer 900 woorden uit hoe een taalmodel werkt." : "Explain in about 900 words how a language model works.",
                       attachments: [], in: c.id, store: app.store, baseURL: app.engine.baseURL)
-        try await Task.sleep(for: .seconds(14))
+        try await Task.sleep(for: .seconds(8))
         XCTAssertTrue(app.chat.isBusy(c.id), "it still writes")
-        try take(w, "live-\(language)")
+        // the digits roll with every sample: several pictures, each at another moment of it, to choose a sharp one
+        for i in 1...8 {
+            try take(w, "live-\(language)-\(i)")
+            try await Task.sleep(for: .milliseconds(1000 + 70 * i))
+        }
         app.chat.stop(c.id)
         try await waitUntil { !app.chat.isBusy(c.id) }
         w.close()
