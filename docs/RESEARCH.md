@@ -2833,3 +2833,43 @@ changed for it. The Dutch has a few wrong words on both ("klimde", "elektrisitei
 **Not measured:** Nano on a Mac with less than 128 GB (the catalog offers it Splash there as well), more than 64K context, 1.9.3 against 1.9.1 on the
 Heretic, Flash-Next, the 27B and Glimmer BF16 (only that they work), temperature 0.6, long agent tasks, the encrypted cache across restarts, and the
 automatic upgrade in the installed app.
+
+## 70. MacSeek next to our engine on DeepSeek-V4.1-Flash-1214 (2026-12-29, M4 Max 128 GB, on battery)
+
+**Not finished: one round of two.** The Mac ran on its battery (65% at the start, 20% at the end) and measuring stopped there. Still to do: the round
+in reverse order, a larger expert cache, and MacSeek without speculation.
+
+The owner asked to try MacSeek (github.com/arnavprabhu/MacSeek, MIT, commit `0704967`), an engine written for this one model on a 64 GB Mac. It keeps
+the experts used most in a cache on the GPU and reads the others from the SSD. Nothing of it is in the app. Both engines ran the catalog's
+`deepseek-v4.1-flash-1214-compact`, text only, 64K context, temperature 0, each freshly started (`tools/macseek_compare.py`). Our engine got the app's
+arguments with 4 expert layers on the processor (section 45).
+
+| | own engine | MacSeek, 45.4 GiB cache (its default) | MacSeek, 77.1 GiB cache |
+|---|---|---|---|
+| story, tok/s | 22.6 | 23.1 | 23.3 |
+| code | 23.7 | 20.8 | 21.4 |
+| changing code | 50.9 | 27.7 | 33.3 |
+| explanation | 22.8 | 19.2 | 21.6 |
+| thinking | 22.4 | 20.0 | 21.8 |
+| writing after 35,775 tokens | 18.8 | 18.8 | 20.5 |
+| reading those tokens | 142 tok/s (252 s) | 172 tok/s (208 s) | 170 tok/s (210 s) |
+| first word, question of 22 tokens, just started | 1.2 s | 5.0 s | 7.2 s |
+| first word, 750 tokens | 4.9 s | 9.8 s | 9.6 s |
+| first word, next question in the long conversation | 0.6 s | 1.5 s | 1.3 s |
+| start | 59 s | 4.5 s | 5.0 s |
+| highest wired memory of the Mac | 119.7 GB | 63.9 GB | 97.8 GB |
+| lowest free memory | 5.9 GB | 34.6 GB | 17.7 GB |
+
+No swap and normal memory pressure in all three. A cache of 88 GiB was asked for the last column; MacSeek took 77.1, what was free at its start.
+
+**The text is right.** Both found the hidden word, answered the sum with 46 and called the weather tool with the right town; the Dutch stories and explanations
+are fluent and do not repeat. The two engines' texts part after a few dozen words. MacSeek's own two runs were the same in nine of eleven texts; the long
+text and its follow-up differ because every run puts a new number at the top of the long text.
+
+**The M5 path.** All 52 of its tests pass here. MacSeek sees at its start that the M4's matrix layout is not the one it expects and takes its ordinary kernels, so
+`MACSEEK_MOEP_PATH` 1 and 0 gave the same text and the same reading speed (161.0 and 159.6 tok/s over 4,295 tokens). The wrong results that the fork
+DebuggingMySanity/macseek-m-series reports for an M2 Max were not seen.
+
+**What its maker says, not measured here:** on an M5 Pro with 64 GB 499 tok/s reading 16K tokens and 25-45 tok/s writing.
+
+**Not measured:** images, MacSeek on a Mac with 64 GB, conversations over 36,000 tokens, saving a conversation, mains power.
