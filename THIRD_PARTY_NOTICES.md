@@ -56,6 +56,13 @@ Under the Apache License 2.0 (the full text is at https://www.apache.org/license
   the file), which follows the example code of [supertonic](https://github.com/supertone-inc/supertonic), MIT License,
   Copyright (c) 2025 Supertone Inc.
 
+- Recording the sound of other apps (`App/Sources/MacAIMagic/Meetings/MacSound.swift`) is adapted from `SystemAudioTap.swift` and
+  `MicActivityMonitor.swift` of [Kleoth](https://github.com/ofcRS/kleoth) by ofcRS, and the list of apps and the rules for offering to
+  record (`CallApps.swift`) follow its `MeetingAppCatalog.swift` and `MeetingDetector.swift`; read at commit `46c3ea4`, changed and
+  shortened (what was changed stands at the top of each file). Two tracks on one time line (`MeetingClock.swift`) and not
+  crediting the user with what loudspeakers put back into the microphone (`MeetingEcho.swift`) follow its idea, without its code.
+  Kleoth has no NOTICE file. Its licence text: `licenses/Kleoth.txt`.
+
 The voice model Supertonic 3 is not included. When the user asks for it, and after agreeing to its licence, the app
 downloads the Core ML files of `FluidInference/supertonic-3-coreml`, made from `Supertone/supertonic-3`. The model is under
 the BigScience Open RAIL-M License (`licenses/Supertonic-3.txt`), whose restrictions on use (paragraph 5 and Attachment A)

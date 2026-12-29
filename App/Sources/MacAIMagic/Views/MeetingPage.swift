@@ -147,7 +147,7 @@ struct MeetingPage: View {
         }
         .frame(maxWidth: 1240)
         .frame(maxWidth: .infinity)
-        .onAppear { title = meeting.title; player.open(store.audio(meeting.id)) }
+        .onAppear { title = meeting.title; player.open(store.audio(meeting.id), with: store.others(meeting.id)) }
         .task {
             guard let goTo else { return }
             // the list has to be there first
@@ -156,7 +156,7 @@ struct MeetingPage: View {
             doc.jump.send(goTo)
         }
         .onDisappear { doc.stopAsking(); store.rename(meeting.id, to: title); player.close() }
-        .onChange(of: work.finished) { doc.load(); player.open(store.audio(meeting.id)) }
+        .onChange(of: work.finished) { doc.load(); player.open(store.audio(meeting.id), with: store.others(meeting.id)) }
         .confirmationDialog(L("Opnieuw een transcript maken?"), isPresented: $again) {
             Button(L("Opnieuw maken"), role: .destructive) { work.transcribe(meeting.id, again: true) }
             Button(L("Annuleer"), role: .cancel) {}
@@ -183,7 +183,8 @@ struct MeetingPage: View {
                 Menu {
                     if doc.transcript != nil {
                         Picker(L("Soort gesprek"), selection: MeetingStart.kind(meeting, store)) { MeetingStart.kindChoices }
-                        Picker(L("Aantal sprekers"), selection: people) { MeetingStart.peopleChoices }
+                        Picker(hasOthers ? L("Aantal anderen") : L("Aantal sprekers"), selection: people) { MeetingStart.peopleChoices }
+                        if hasOthers { Toggle(L("Meer mensen aan deze kant"), isOn: MeetingStart.crowd(meeting, store)) }
                         Button(L("Opnieuw een transcript maken…")) { again = true }.disabled(work.isBusy(meeting.id) || store.audio(meeting.id) == nil)
                         Divider()
                     }
@@ -200,17 +201,19 @@ struct MeetingPage: View {
     }
 
     private func export(_ f: MeetingExport.Format) {
-        let sound = store.audio(meeting.id), kept = sound?.pathExtension ?? "m4a"
+        let sound = store.audio(meeting.id), others = store.others(meeting.id), kept = sound?.pathExtension ?? "m4a"
         guard let url = MeetingExport.place(title.isEmpty ? meeting.title : title, f == .sound && kept != "caf" ? kept : f.ending) else { return }
         exporting = true
         var m = meeting
         if !title.isEmpty { m.title = title }
         Task {
-            do { try await MeetingExport.write(f, m, report: doc.report, transcript: doc.transcript, sound: sound, to: url); doc.problem = nil }
+            do { try await MeetingExport.write(f, m, report: doc.report, transcript: doc.transcript, sound: sound, others: others, to: url); doc.problem = nil }
             catch { doc.problem = error.localizedDescription }
             exporting = false
         }
     }
+
+    private var hasOthers: Bool { store.others(meeting.id) != nil }
 
     private var people: Binding<Int> {
         Binding(get: { meeting.people ?? 0 }, set: { n in store.update(meeting.id) { $0.people = n == 0 ? nil : n } })
@@ -219,6 +222,9 @@ struct MeetingPage: View {
     private var facts: String {
         var o = [meeting.date.formatted(date: .complete, time: .shortened), MeetingPlayer.clock(meeting.duration)]
         if let mic = meeting.microphone { o.append(mic) }
+        if meeting.online == true {
+            o.append(hasOthers ? L("geluid van \(meeting.app ?? L("alle apps"))") : L("alleen je microfoon: van de anderen kwam geen geluid binnen"))
+        }
         if meeting.informed == true { o.append(L("deelnemers geïnformeerd")) }
         return o.joined(separator: " · ")
     }
@@ -242,6 +248,10 @@ struct MeetingStart: View {
     @ViewBuilder static var kindChoices: some View {
         Text(L("Automatisch")).tag(MeetingReport.Kind?.none)
         ForEach(MeetingReport.Kind.allCases, id: \.self) { Text($0.name).tag(MeetingReport.Kind?.some($0)) }
+    }
+
+    static func crowd(_ m: Meeting, _ store: MeetingStore) -> Binding<Bool> {
+        Binding(get: { m.crowd == true }, set: { on in store.update(m.id) { $0.crowd = on ? true : nil } })
     }
 
     static func kind(_ m: Meeting, _ store: MeetingStore) -> Binding<MeetingReport.Kind?> {
@@ -293,11 +303,15 @@ struct MeetingStart: View {
                     ForEach(FluidEars.languages, id: \.self) { Text(Self.name($0)).tag($0) }
                 }
                 .fixedSize()
-                Picker(L("Aantal sprekers"), selection: Binding(get: { meeting.people ?? 0 },
+                Picker(store.others(meeting.id) != nil ? L("Aantal anderen") : L("Aantal sprekers"), selection: Binding(get: { meeting.people ?? 0 },
                                                                 set: { n in store.update(meeting.id) { $0.people = n == 0 ? nil : n } })) { Self.peopleChoices }
                     .fixedSize().help(L("Weet je hoeveel mensen er praten, kies het dan: dat houdt ze beter uit elkaar."))
             }
             Picker(L("Soort gesprek"), selection: Self.kind(meeting, store)) { Self.kindChoices }.fixedSize()
+        }
+        if !hasText, store.others(meeting.id) != nil {
+            Toggle(L("Meer mensen aan deze kant"), isOn: Self.crowd(meeting, store)).toggleStyle(.checkbox)
+                .help(L("Uit: wat de microfoon hoorde, ben jij (\"Ik\"). Aan: ook aan jouw kant worden de stemmen uit elkaar gehouden."))
         }
         TextField(L("Namen en vaktermen, bijvoorbeeld: Jansen, Zwolle, stellingen"), text: $terms).textFieldStyle(.roundedBorder).onSubmit(keepTerms)
             .help(L("Zo schrijft het verslag namen goed die de app verkeerd verstond."))
@@ -526,7 +540,7 @@ struct MeetingSide: View {
                         Button { go(m) } label: { Label(MeetingPlayer.clock(m), systemImage: "bookmark.fill") }.buttonStyle(.link)
                     }
                     ForEach(meeting.gaps, id: \.self) { g in
-                        Label(L("Op \(MeetingPlayer.clock(g.at)) ontbreekt \(MeetingPlayer.clock(g.seconds)): de Mac sliep of de microfoon was weg."), systemImage: "waveform.slash")
+                        Label(g.words, systemImage: "waveform.slash")
                             .font(.caption).foregroundStyle(Theme.amber)
                     }
                 }

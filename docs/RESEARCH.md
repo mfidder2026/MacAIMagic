@@ -2739,3 +2739,27 @@ banaan, kers" and "appel, peer, banaan"), also at temperature 0. The likely caus
 
 **Not measured:** other models (DeepSeek reads slowest, so it should gain most), a Mac with less memory, a cluster (nothing is kept there), the quality of
 long answers with and without.
+
+## 68. An online conversation on two tracks (2026-12-29, M4 Max 128 GB, macOS 27.2.1)
+
+Nieuwe opname → Online gesprek records the microphone and the sound of the meeting app as two files on one clock. Tried with invented conversations only: no
+microphone and no sound of the Mac was recorded. Creating a process tap makes macOS ask the user, so the tap itself (`MacSound.swift`) has not run yet.
+
+**On the clock** (`MeetingOnlineTests`). A device that is 100 or 300 parts in a million fast or slow stays within 7 ms over two hours (calculated for every
+buffer of 4,096); without the correction 100 parts are 0.7 s. In 60 s of real files with devices 2,000 parts off, all clicks are within 12 ms of their place. After
+compressing to AAC the two tracks are still within 30 ms.
+
+**Who said what** (`testAnOnlineConversationWithTheRealModels`). Ten lines of three Dutch computer voices (Xander, Ellen, and Ellen made deeper) in 47 s, through the
+recorder, Parakeet Ultra and the speaker model. Mine: 40 words, the others: 70. The echo is the other track 90 ms later with one reflection.
+
+| Microphone hears the others | words on the microphone track | mine lost | words of the others under "Ik" | speakers found |
+|---|---|---|---|---|
+| no (headphones) | 40 | 0 | 0 | 2 of 2 |
+| at a quarter | 108 | 0 | 0 | 2 of 2 |
+| at 0.7 | 108 | 0 | 0 | 2 of 2 |
+| at 0.4, and twice 1.7 s of talking at once | 103 | 0 | 2 loose ("vergroot", "12") | 2 of 2 |
+
+Those two loose words are misheard echo. They stay on purpose: a word the others did not say in that place is never taken away.
+
+**Not measured:** a real call in Teams, Zoom, Webex, FaceTime or a browser, the permission of macOS, real rooms and loudspeakers, a headset that takes over on the
+way, noise, languages other than Dutch, a conversation of hours.

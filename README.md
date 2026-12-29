@@ -312,11 +312,14 @@ program's environment. Snapshots skip files above 50 MB and folders a build make
 
 ## Recordings
 
-**Recordings** in the sidebar: record a conversation with the microphone, or import an m4a, mp3 or wav file, and get
+**Recordings** in the sidebar: record a conversation in the room, record an online one (Teams, Zoom, a browser), or import an m4a, mp3 or wav file, and get
 a transcript with speakers and a report. Everything happens on this Mac. Pictures of it are under [Screenshots](#screenshots).
 
 - **Transcript**: who said what, and when. Parakeet Ultra and a speaker model do this; the app downloads them when you ask
   (654 MB, sha256-checked). You name the speakers, correct a text and listen from any time.
+- **Online conversation** (macOS 14.4 or later): your microphone and the sound of the meeting app, as two tracks. You are "Me", the
+  others are told apart, and what loudspeakers put back into the microphone is taken out. If you want, the app asks whether to
+  record when a call starts; it never starts by itself.
 - **Report**: the language model you chose writes an introduction, chapters, decisions, actions per person and open questions.
   Every point has the time where it was said; what the app does not find back in the conversation says so.
 - **The page** opens with a picture of the main points, drawn by the app itself, then the report, then the full transcript.
@@ -325,11 +328,11 @@ a transcript with speakers and a report. Everything happens on this Mac. Picture
 - **Closed**: the model's tools, the phone, Telegram and the shared chat cannot reach the recordings. The app refuses a model that
   runs on more computers or an engine that the network can reach.
 
-Tell everybody in the conversation that you record it. The app records the microphone only: it does not take the sound of Teams
-or Zoom. Recordings stay until you delete them; without FileVault they are not encrypted on the disk.
+Tell everybody in the conversation that you record it. Teams and Zoom do not show it.
+Recordings stay until you delete them; without FileVault they are not encrypted on the disk.
 
-Tested with invented conversations in synthetic voices ([RESEARCH](docs/RESEARCH.md), sections 64 and 65). Not tried yet: a
-recording with a real microphone, and a real conversation. Check names, numbers and agreements.
+Tested with invented conversations in synthetic voices ([RESEARCH](docs/RESEARCH.md), sections 64, 65 and 68). Not tried yet:
+a recording with a real microphone, the sound of a real Teams or Zoom call, and a real conversation. Check names, numbers and agreements.
 
 ## Documents and images
 
@@ -725,6 +728,7 @@ MacAIMagic is MIT-licensed (see [LICENSE](LICENSE)). It builds on:
 - [Qwen3.6-35B-A3B Heretic](https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved-GGUF), Qwen3.6-35B-A3B with its refusals removed by llmfan46 (Apache 2.0)
 - [Splash](https://github.com/incoai/splash) (Apache 2.0), by incoAI: the second engine, downloaded on request, with
   its DFlash2 drafts from [incoai](https://huggingface.co/incoai) on Hugging Face (not bundled)
+- [Kleoth](https://github.com/ofcRS/kleoth) (Apache 2.0): recording the sound of other apps and noticing a call follow its code
 - [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0), by FluidInference: speech to text and speakers, built into the app
 - [Parakeet Ultra](https://huggingface.co/FluidInference/parakeet-ultra-coreml), by NVIDIA, and the
   [speaker model](https://huggingface.co/FluidInference/speaker-diarization-coreml), from pyannote, WeSpeaker and BUT Speech@FIT (both CC BY 4.0),

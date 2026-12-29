@@ -44,9 +44,24 @@ enum MeetingAudio {
 
     struct Broken: LocalizedError { let errorDescription: String? }
 
-    /// AAC at 64 kbit/s, one channel. Throws when the result is not as long as what went in.
-    static func compress(_ from: URL, to: URL) throws {
+    /// Whether a file holds nothing but zeros: macOS gives those when an app may not hear the other apps.
+    static func silent(_ url: URL) -> Bool {
+        guard let f = try? AVAudioFile(forReading: url), let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: 262_144) else { return true }
+        while f.framePosition < f.length, (try? f.read(into: b)) != nil, b.frameLength > 0 {
+            var most: Float = 0
+            if let s = b.floatChannelData?[0] { vDSP_maxmgv(s, 1, &most, vDSP_Length(b.frameLength)) }
+            if most > 0 { return false }
+        }
+        return true
+    }
+
+    /// AAC at 64 kbit/s, one channel; `with`: a second track that sounds at the same time. Throws when the result is not as
+    /// long as what went in.
+    static func compress(_ from: URL, with second: URL? = nil, to: URL) throws {
         let input = try AVAudioFile(forReading: from), format = input.processingFormat
+        let other = try second.map { try AVAudioFile(forReading: $0) }
+        if let other, other.processingFormat != format { throw Broken(errorDescription: "the tracks differ") }
+        let extra = other.flatMap { AVAudioPCMBuffer(pcmFormat: $0.processingFormat, frameCapacity: 65_536) }
         try? FileManager.default.removeItem(at: to)
         do {
             let output = try AVAudioFile(forWriting: to, settings: [
@@ -59,6 +74,11 @@ enum MeetingAudio {
             while input.framePosition < input.length {
                 try input.read(into: b)
                 guard b.frameLength > 0 else { break }
+                if let other, let extra, other.framePosition < other.length, let s = b.floatChannelData?[0], let o = extra.floatChannelData?[0] {
+                    try other.read(into: extra, frameCount: b.frameLength)
+                    vDSP_vadd(s, 1, o, 1, s, 1, vDSP_Length(min(b.frameLength, extra.frameLength)))
+                    vDSP_vclip(s, 1, [-1], [1], s, 1, vDSP_Length(b.frameLength))
+                }
                 try output.write(from: b)
             }
         }
@@ -126,6 +146,11 @@ enum MeetingAudio {
         return out
     }
 
+    /// Two tracks in one drawing: the loudest of the two.
+    static func both(_ a: [Float], _ b: [Float]) -> [Float] {
+        (0..<max(a.count, b.count)).map { max(a.indices.contains($0) ? a[$0] : 0, b.indices.contains($0) ? b[$0] : 0) }
+    }
+
     /// As few numbers as fit the drawing, the loudest of each stretch.
     static func shrink(_ all: [Float], to count: Int = 240) -> [Float] {
         guard all.count > count else { return all }
@@ -135,6 +160,8 @@ enum MeetingAudio {
 
 /// Writes what the microphone gives to disk, away from the main thread, as it comes in: at most the last moment is lost
 /// when the app stops. Any format the microphone has becomes one channel at 48 kHz, also when it changes on the way.
+/// With a clock (an online recording) every piece goes to its own moment: missing sound becomes silence, and a device whose
+/// clock runs a little differently is brought back a few samples at a time.
 final class MeetingAudioWriter: @unchecked Sendable {
     private let queue = DispatchQueue(label: "MacAIMagic.meeting-audio", qos: .userInitiated)
     private let lock = NSLock()
@@ -148,8 +175,11 @@ final class MeetingAudioWriter: @unchecked Sendable {
     private var levels: [Float] = []
     private var levelNow: Float = 0
     private var trouble: Error?
+    private var most: Float = 0
+    private let clock: MeetingClock?
 
-    init(_ url: URL) throws {
+    init(_ url: URL, clock: MeetingClock? = nil) throws {
+        self.clock = clock
         guard FileManager.default.createFile(atPath: url.path, contents: MeetingAudio.header(), attributes: [.posixPermissions: 0o600]) else {
             throw CocoaError(.fileWriteUnknown)
         }
@@ -164,6 +194,8 @@ final class MeetingAudioWriter: @unchecked Sendable {
     var gaps: [Meeting.Gap] { locked { foundGaps } }
     var peaks: [Float] { locked { MeetingAudio.shrink(levels) } }
     var failure: Error? { locked { trouble } }
+    /// Something else than zeros came in.
+    var heard: Bool { locked { most > 0 } }
     /// When the last sound came in; nil while paused.
     var lastSound: Date? { locked { last } }
 
@@ -171,51 +203,77 @@ final class MeetingAudioWriter: @unchecked Sendable {
     func pause() { queue.sync { locked { last = nil; levelNow = 0 } } }
 
     /// From the audio thread: the sound is copied at once (the buffer is used again), the rest happens on the queue.
-    func append(_ buffer: AVAudioPCMBuffer, now: Date = Date()) {
-        let n = Int(buffer.frameLength), channels = Int(buffer.format.channelCount)
+    /// `host`: when it began, in seconds of the Mac's clock.
+    func append(_ buffer: AVAudioPCMBuffer, host: Double? = nil, now: Date = Date()) {
+        let n = buffer.frameLength, channels = Int(buffer.format.channelCount)
         guard n > 0, channels > 0, let from = buffer.floatChannelData,
               let one = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: buffer.format.sampleRate, channels: 1, interleaved: false),
-              let mono = AVAudioPCMBuffer(pcmFormat: one, frameCapacity: buffer.frameLength), let to = mono.floatChannelData?[0] else { return }
+              let mono = AVAudioPCMBuffer(pcmFormat: one, frameCapacity: n), let to = mono.floatChannelData?[0] else { return }
         let step = buffer.stride
-        for i in 0..<n {
-            var sum: Float = 0
-            for c in 0..<channels { sum += from[c][i * step] }
-            to[i] = sum / Float(channels)
-        }
-        mono.frameLength = buffer.frameLength
-        queue.async { self.write(mono, now: now) }
+        vDSP_vclr(to, 1, vDSP_Length(n))
+        for c in 0..<channels { vDSP_vadd(from[c], step, to, 1, to, 1, vDSP_Length(n)) }
+        var share = 1 / Float(channels)
+        vDSP_vsmul(to, 1, &share, to, 1, vDSP_Length(n))
+        mono.frameLength = n
+        let moment = clock?.moment(host, seconds: Double(n) / buffer.format.sampleRate)
+        queue.async { self.write(mono, moment: moment, now: now) }
     }
 
-    private func write(_ mono: AVAudioPCMBuffer, now: Date) {
+    /// Silence up to here, for the time a track had no sound. The file grows without a write: such a stretch takes no room.
+    func fill(to seconds: Double) { queue.sync { self.silence(Int64((seconds * MeetingAudio.rate).rounded()) - self.frames) } }
+
+    private func silence(_ count: Int64) {
+        guard count > 0, failure == nil else { return }
+        do {
+            let end = UInt64(MeetingAudio.headerBytes) + UInt64(frames + count) * UInt64(MeetingAudio.bytesPerFrame)
+            try handle.truncate(atOffset: end)
+            try handle.seek(toOffset: end)
+        } catch { return locked { trouble = error } }
+        locked { frames += count; draw(0) }
+    }
+
+    /// Four a second is plenty for a drawing. (Locked.)
+    private func draw(_ level: Float) {
+        let place = Int(Double(frames) / MeetingAudio.rate * 4)
+        if place < levels.count { levels[levels.count - 1] = max(levels.last ?? 0, level) }
+        else { while levels.count <= place { levels.append(level) } }
+    }
+
+    private func write(_ mono: AVAudioPCMBuffer, moment: Double?, now: Date) {
         guard failure == nil, let ready = convert(mono), let s = ready.floatChannelData?[0], ready.frameLength > 0 else { return }
-        let n = Int(ready.frameLength)
-        var sum: Float = 0
-        var out = [Int16](repeating: 0, count: n)
-        for i in 0..<n {
-            let v = min(max(s[i], -1), 1)
-            sum += v * v
-            out[i] = Int16(v * 32_767).littleEndian
+        let came = Int(ready.frameLength), length = Double(came) / MeetingAudio.rate
+        // the time between two pieces of sound, less what this piece itself holds
+        locked {
+            if let last, now.timeIntervalSince(last) - length > 1.5 {
+                foundGaps.append(.init(at: Double(frames) / MeetingAudio.rate, seconds: now.timeIntervalSince(last) - length))
+            }
+            last = now
         }
+        var sound = Array(UnsafeBufferPointer(start: s, count: came))
+        if let moment, let place = clock?.place(moment) {
+            var behind = place * MeetingAudio.rate - Double(frames)
+            if behind > MeetingClock.hole * MeetingAudio.rate { silence(Int64(behind)); behind = 0 }
+            sound = MeetingClock.stretch(s, count: came, by: MeetingClock.correction(behind: behind, count: came))
+        }
+        let n = sound.count, size = vDSP_Length(n)
+        var rms: Float = 0, loudest: Float = 0, full: Float = 32_767, out = [Int16](repeating: 0, count: n)
+        vDSP_vclip(sound, 1, [-1], [1], &sound, 1, size)
+        vDSP_rmsqv(sound, 1, &rms, size)
+        vDSP_maxmgv(sound, 1, &loudest, size)
+        vDSP_vsmul(sound, 1, &full, &sound, 1, size)
+        vDSP_vfix16(sound, 1, &out, 1, size)          // (every Mac is little-endian, as the file is)
         do {
             try out.withUnsafeBytes { try handle.write(contentsOf: Data($0)) }
         } catch {
             locked { trouble = error }
             return
         }
-        let level = MeetingAudio.level(rms: (sum / Float(n)).squareRoot())
-        let length = Double(n) / MeetingAudio.rate
+        let level = MeetingAudio.level(rms: rms)
         let sync: Bool = locked {
-            // the time between two pieces of sound, less what this piece itself holds
-            if let last, now.timeIntervalSince(last) - length > 1.5 {
-                foundGaps.append(.init(at: Double(frames) / MeetingAudio.rate, seconds: now.timeIntervalSince(last) - length))
-            }
-            last = now
             frames += Int64(n)
             levelNow = level
-            // four a second is plenty for a drawing
-            let place = Int(Double(frames) / MeetingAudio.rate * 4)
-            if place < levels.count { levels[levels.count - 1] = max(levels.last ?? 0, level) }
-            else { while levels.count <= place { levels.append(level) } }
+            most = max(most, loudest)
+            draw(level)
             guard Double(frames - lastSync) > 10 * MeetingAudio.rate else { return false }
             lastSync = frames
             return true

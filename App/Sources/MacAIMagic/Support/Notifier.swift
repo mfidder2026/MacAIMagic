@@ -14,17 +14,40 @@ final class Notifier: NSObject, ObservableObject, UNUserNotificationCenterDelega
 
     func setUp() {
         guard available else { return }
-        UNUserNotificationCenter.current().delegate = self
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        func action(_ a: CallOffers.Answer, _ title: String) -> UNNotificationAction { UNNotificationAction(identifier: a.rawValue, title: title) }
+        center.setNotificationCategories([
+            UNNotificationCategory(identifier: Question.start.rawValue, actions: [action(.yes, L("Opnemen")), action(.no, L("Niet nu")), action(.never, L("Nooit voor deze app"))], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Question.stop.rawValue, actions: [action(.yes, L("Stop de opname")), action(.no, L("Ga door"))], intentIdentifiers: []),
+        ])
     }
 
-    func post(title: String, body: String, conversation: UUID?, id: String = UUID().uuidString) {
+    /// A question about a call: record it, or stop. Without a sound; the buttons answer it.
+    enum Question: String { case start = "call-start", stop = "call-stop" }
+    var answered: ((CallOffers.Answer) -> Void)?
+
+    func ask(_ q: Question, title: String, body: String, id: String) { post(title: title, body: body, conversation: nil, id: id, question: q) }
+
+    func withdraw(_ id: String) {
+        guard available else { return }
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [id])
+    }
+
+    /// Asks macOS now, when the user turns on something that will notify.
+    func permit() {
+        guard available else { return }
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    func post(title: String, body: String, conversation: UUID?, id: String = UUID().uuidString, question: Question? = nil) {
         guard available else { return }
         let center = UNUserNotificationCenter.current()
         let send = {
             let content = UNMutableNotificationContent()
             content.title = title
             content.body = String(body.prefix(240))
-            content.sound = .default
+            if let question { content.categoryIdentifier = question.rawValue } else { content.sound = .default }
             if let conversation { content.userInfo = ["conversation": conversation.uuidString] }
             center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
         }
@@ -38,7 +61,13 @@ final class Notifier: NSObject, ObservableObject, UNUserNotificationCenterDelega
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler done: @escaping () -> Void) {
         let id = (response.notification.request.content.userInfo["conversation"] as? String).flatMap(UUID.init(uuidString:))
+        let question = Question(rawValue: response.notification.request.content.categoryIdentifier), answer = CallOffers.Answer(rawValue: response.actionIdentifier)
         Task { @MainActor in
+            if question != nil {
+                if let answer { self.answered?(answer); return }
+                // a click beside the buttons: the card on the page asks the same
+                AppNavigator.shared.pane = .meetings
+            }
             NSApp.activate(ignoringOtherApps: true)
             for w in NSApp.windows where w.canBecomeMain { w.makeKeyAndOrderFront(nil) }
             if let id { self.openRequest = id }

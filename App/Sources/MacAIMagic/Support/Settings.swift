@@ -177,6 +177,9 @@ final class Settings: ObservableObject {
     @AppStorage("meetingsInBackup") var meetingsInBackup = false
     /// A recording that stops becomes a text and a report by itself; that starts the language model.
     @AppStorage("meetingsAuto") var meetingsAuto = false
+    /// Offer to record when Teams, Zoom or a browser starts to use the microphone, and the apps never to ask about (ids, one per line).
+    @AppStorage("meetingsOffer") var meetingsOffer = false
+    @AppStorage("meetingsNever") var meetingsNever = ""
     /// Said once: without FileVault the recordings are not encrypted on the disk.
     @AppStorage("meetingsFileVaultSeen") var meetingsFileVaultSeen = false
     // Instellingen → Telegram

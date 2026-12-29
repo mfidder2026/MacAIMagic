@@ -46,7 +46,7 @@ final class MeetingSnapshotTests: XCTestCase {
         let input = MeetingTests.FakeInput()
         let r = MeetingRecorder(store: app.meetings, input: { input }, mayListen: { true }, freeDisk: { .max })
         await r.start()
-        input.onSound?(MeetingTests.tone(8, volume: 0.1))
+        input.onSound?(MeetingTests.tone(8, volume: 0.1), nil)
         r.mark()
         r.tick()
         try shot(RecordingCard(recorder: r, meter: r.meter) { _ in }.padding(28), app, "meetings-recording", size: NSSize(width: 1000, height: 380))
@@ -88,6 +88,48 @@ final class MeetingSnapshotTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         print("two hours, \(t.segments.count) paragraphs, laid out in \(Date().timeIntervalSince(start)) s")
         XCTAssertLessThan(Date().timeIntervalSince(start), 1.5)
+    }
+
+    /// An online conversation: the card while it records, with what can be wrong, the questions, the settings, the page.
+    func testDrawAnOnlineConversation() async throws {
+        let app = AppState(), before = Settings.shared.meetingsNever
+        defer { try? FileManager.default.removeItem(at: app.meetings.root.deletingLastPathComponent()); Settings.shared.meetingsNever = before }
+        let mic = MeetingTests.FakeInput(), others = MeetingOnlineTests.FakeOthers()
+        let r = MeetingRecorder(store: app.meetings, input: { mic }, others: { _ in others }, listening: { [] }, mayListen: { true }, freeDisk: { .max })
+        await r.start(online: true, app: CallApp.all[0])
+        mic.onSound?(MeetingTests.tone(8, volume: 0.1), nil)
+        others.onSound?(MeetingTests.tone(8, volume: 0.3), nil)
+        for _ in 0..<20 { r.tick(); try await Task.sleep(for: .milliseconds(10)) }
+        try shot(RecordingCard(recorder: r, meter: r.meter) { _ in }.padding(28), app, "online-recording", size: NSSize(width: 1000, height: 420))
+        r.stop()
+        await r.start(online: true, app: CallApp.all[0])
+        mic.onSound?(MeetingTests.tone(8, volume: 0.1), nil)
+        others.onSound?(MeetingTests.tone(8, volume: 0), nil)
+        for i in 0..<61 { r.tick(now: Date() + Double(i) / 2) }
+        try shot(RecordingCard(recorder: r, meter: r.meter) { _ in }.padding(28), app, "online-silent", size: NSSize(width: 1000, height: 460))
+        r.stop()
+        Settings.shared.meetingsNever = CallApp.all[1].id
+        try shot(VStack(spacing: 20) {
+            CallOfferCard(offer: .start(CallApp.all[0])) { _ in }
+            CallOfferCard(offer: .stop(CallApp.all[0])) { _ in }
+            MeetingSettings().background(Color(nsColor: .controlBackgroundColor))
+        }.padding(28), app, "online-questions", size: NSSize(width: 900, height: 760))
+        var m = Meeting(title: "Weekstart met de leverancier", date: Date() - 86_400, duration: 3_725, gaps: [.init(at: 1_800, seconds: 95, others: true)],
+                        microphone: "MacBook Pro-microfoon", informed: true, peaks: Self.peaks)
+        m.stage = .recorded
+        m.online = true
+        m.app = "Teams"
+        try app.meetings.save(m)
+        for name in [MeetingStore.recordingName, MeetingStore.othersName] {
+            let w = try MeetingAudioWriter(app.meetings.file(m.id, name))
+            w.append(MeetingTests.tone(5))
+            w.finish(app.meetings.file(m.id, name))
+        }
+        try shot(MeetingPage(meeting: m, store: app.meetings, back: {}, delete: {}), app, "online-start", size: NSSize(width: 1180, height: 420))
+        let t = MeetingTranscript(mine: MeetingTranscriptTests.say("Goedemorgen, ik heb de planning erbij.", at: 5), theirs: MeetingTranscriptTests.say("Goedemorgen allemaal. De levering komt een week later.", at: 0),
+                                  turns: [.init(speaker: "a", start: 0, end: 9)], language: "nl", alone: false)
+        try app.meetings.write(t, m.id, MeetingStore.transcriptName)
+        try shot(MeetingPage(meeting: m, store: app.meetings, tab: .text, back: {}, delete: {}), app, "online-transcript")
     }
 
     /// MEETING_LONG=1: two hours of sound through the recorder's writer, nothing lost.

@@ -267,7 +267,7 @@ enum MeetingExport {
                                      yes: L("Toch bewaren"), destructive: false)
     }
 
-    @MainActor static func write(_ format: Format, _ m: Meeting, report r: MeetingReport?, transcript t: MeetingTranscript?, sound: URL?, to url: URL) async throws {
+    @MainActor static func write(_ format: Format, _ m: Meeting, report r: MeetingReport?, transcript t: MeetingTranscript?, sound: URL?, others: URL? = nil, to url: URL) async throws {
         func put(_ data: Data?) throws {
             guard let data else { throw MeetingStore.ImportError(errorDescription: L("Het bestand kon niet worden gemaakt.")) }
             try data.write(to: url, options: .atomic)
@@ -287,7 +287,7 @@ enum MeetingExport {
                 // beside it first: what stood there goes only when the new one is whole
                 let part = url.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString)." + url.pathExtension)
                 defer { try? FileManager.default.removeItem(at: part) }
-                if sound.pathExtension == "caf" { try MeetingAudio.compress(sound, to: part) } else { try FileManager.default.copyItem(at: sound, to: part) }
+                if sound.pathExtension == "caf" || others != nil { try MeetingAudio.compress(sound, with: others, to: part) } else { try FileManager.default.copyItem(at: sound, to: part) }
                 if FileManager.default.fileExists(atPath: url.path) { _ = try FileManager.default.replaceItemAt(url, withItemAt: part) }
                 else { try FileManager.default.moveItem(at: part, to: url) }
             }.value
