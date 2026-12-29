@@ -90,7 +90,7 @@ private struct ShareSettingsBody: View {
                 }
 
                 Section(L("Gedeelde mappen")) {
-                    Text(L("Een gesprek op de chatpagina kan in een van deze mappen werken (of in een map erin): bestanden lezen, schrijven en commando's uitvoeren. Elke wijziging en elk commando keurt de collega eerst goed in de browser. Commando's draaien als jouw gebruiker op deze Mac, dus deel alleen mappen en geef de code alleen aan mensen die je vertrouwt. De mail, apps, systeeminstellingen, taken en connectors blijven van jou."))
+                    Text(L("Een gesprek op de chatpagina kan in een van deze mappen werken (of in een map erin): bestanden lezen en schrijven. Elke wijziging keurt de collega eerst goed in de browser. Commando's uitvoeren kan daar niet. Wie de code heeft, kan alles in deze mappen lezen en wijzigen: geef hem alleen aan mensen die je vertrouwt, en kijk een script uit zo'n map na voordat je het start. De mail, apps, systeeminstellingen, taken en connectors blijven van jou."))
                         .font(.caption).foregroundStyle(.secondary)
                     ForEach(folders, id: \.self) { f in
                         HStack {

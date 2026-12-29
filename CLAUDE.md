@@ -35,8 +35,8 @@ says "skill", and the prompt first says what the model is for. The Mac's prompt 
   (a picture from elsewhere on the share page) was closed here by 747fa95.
 - `aa98729`, two of its three: the shared /v1 refuses pictures by address, and the networks the Mac is on now count as its own.
 - `9f12195`: a most for each list of a recording's report. Its change of speaker near the end of a sentence was not seen here with Parakeet.
-- **Still open:** checking the address again as the connection is made (`aa98729`); `b9192a2`, no commands at all in the shared chat, is the owner's
-  choice here; `f0aafae`, Looped-Qwen3.8-Flash-Next on Splash, needs a download and a measurement.
+- **Still open:** checking the address again as the connection is made (`aa98729`); `f0aafae`, Looped-Qwen3.8-Flash-Next on Splash, needs a download and a measurement.
+- `b9192a2`, adapted (the owner's choice, 2026-12-29): no commands at all in the shared chat, and never a write in .git there.
 - Not needed: `97babc7`, `6869621`, `d5c501c` (they take over the Mac's own work), `15ea0b4`, `5ff89fa` (versions), and the Windows docs.
 
 **Taken over from `64431fd` … `2eb139f` (2026-12-07, on the M4 Max with 128 GB):**

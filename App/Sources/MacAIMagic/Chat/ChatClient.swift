@@ -45,11 +45,12 @@ final class ChatClient: ObservableObject {
     /// A conversation from the chat page on the network (Instellingen → Delen): a colleague, not the owner.
     @TaskLocal static var runWeb = false
 
-    /// What a web conversation may use: the web, the browser, its folder (every change asked), skills and steps.
+    /// What a web conversation may use: the web, the browser, the files of its folder (every change asked), skills and
+    /// steps. No commands (the owner's choice, 29 Dec 2026): one runs as the owner's user.
     /// Not the owner's mail, apps, system, tasks, connectors, the app itself or the Studio: a colleague's own yes
     /// cannot guard those.
     @MainActor static func webAllows(_ name: String) -> Bool {
-        WebTools.names.contains(name) || WorkspaceTools.names.contains(name) || name == Skills.toolName
+        WebTools.names.contains(name) || WorkspaceTools.fileNames.contains(name) || name == Skills.toolName
             || name == WorkSteps.toolName || BrowserTools.shared.names.contains(name)
     }
     /// Building the start of a conversation that does not exist yet (`newStart`).
@@ -367,7 +368,7 @@ final class ChatClient: ObservableObject {
             step.automatic = true
             store.update(id) { c in
                 c.messages.append(step)
-                c.messages.append(ChatMessage(role: .tool, text: Skills.text(skill, limit: skillLimit), toolCallId: call.id))
+                c.messages.append(ChatMessage(role: .tool, text: Skills.text(skill, limit: skillLimit, commands: !Self.runWeb), toolCallId: call.id))
             }
         }
     }
@@ -557,7 +558,9 @@ final class ChatClient: ObservableObject {
                 // the pictures the step makes (an emulator screenshot): small, beside the step, so the user watches along
                 var shots: [Attachment] = []
                 if Self.runWeb && !Self.webAllows(call.name) {
-                    text = "This tool is not available in a conversation from the shared chat page. Use the web, the browser or the files in the chosen folder, or tell the user it can only be done in MacAIMagic on the Mac itself."
+                    text = call.name == "run_command"
+                        ? "Commands are not available in a conversation from the shared chat page, and no approval changes that. Do not try again. Work with the files in the chosen folder, or tell the user it can only be done in MacAIMagic on the Mac itself."
+                        : "This tool is not available in a conversation from the shared chat page. Use the web, the browser or the files in the chosen folder, or tell the user it can only be done in MacAIMagic on the Mac itself."
                     activities[activities.count - 1].denied = true
                 } else if isStudio, let run = Self.runStudio, let refusal = run.refusal(for: call) {
                     text = refusal
@@ -644,7 +647,7 @@ final class ChatClient: ObservableObject {
                         text = "Error: give steps as a list of {title, status} with status todo, doing or done."
                     }
                 } else if isSkill {
-                    text = Skills.run(call, limit: skillLimit)
+                    text = Skills.run(call, limit: skillLimit, commands: !Self.runWeb)
                 } else if isLoadConnector {
                     let out = await MCPManager.shared.load(call)
                     text = out.text
@@ -968,7 +971,7 @@ final class ChatClient: ObservableObject {
         var lines: [String] = []
         if Settings.shared.workspaceTools, let ws = WorkspaceTools.workspace?.path, let first = notes["promptFolder"], !first.isEmpty {
             if (notes["folderNow"] ?? first) != ws {
-                lines.append(L("(De werkmap van dit gesprek is nu \(ws). Werk vanaf nu daar; list_dir, read_file, write_file en run_command werken in die map.)"))
+                lines.append(Self.runWeb ? L("(De werkmap van dit gesprek is nu \(ws). Werk vanaf nu daar; list_dir, read_file en write_file werken in die map.)") : L("(De werkmap van dit gesprek is nu \(ws). Werk vanaf nu daar; list_dir, read_file, write_file en run_command werken in die map.)"))
                 notes["folderNow"] = ws
             }
         }
@@ -1258,7 +1261,7 @@ final class ChatClient: ObservableObject {
         if Self.runWeb {
             var tools: [[String: Any]] = s.webSearch ? WebTools.definitions : []
             if WorkspaceTools.workspace != nil {
-                tools += WorkspaceTools.definitions
+                tools += WorkspaceTools.fileDefinitions
                 if seesImages { tools.append(WorkspaceTools.imageDefinition) }
             }
             if s.skills && !Skills.all.isEmpty { tools.append(Skills.definition) }
@@ -1371,9 +1374,11 @@ final class ChatClient: ObservableObject {
             let keepGoing = L("Werk door tot de taak echt af is: roep na elke stap meteen het volgende gereedschap aan. Kondig een stap niet alleen aan, en stop pas als je het resultaat hebt gecontroleerd. Werkt iets niet of geeft een commando geen uitvoer, probeer dan een andere aanpak. Is de taak af, begin je laatste bericht dan met het woord KLAAR. Commando's kunnen hier geen wachtwoord vragen: sudo en programma's die root nodig hebben, zoals dtruss, werken niet.")
             let noTools = SystemCheck.hasDeveloperTools ? "" : " " + L("Op deze Mac staan de ontwikkeltools van Apple niet: python3, git, make, cc en clang werken hier niet. Gebruik zsh, of JavaScript met osascript -l JavaScript.")
             let look = seesImages ? " " + L("Wat een programma met een venster laat zien (een spel, een emulator), controleer je zelf: laat het een screenshot als bestand opslaan en bekijk dat met view_image. Zeg pas dat het werkt als je het resultaat hebt gezien.") : ""
-            defer { system += "\n\n" + keepGoing + look + noTools }
+            defer { system += "\n\n" + (Self.runWeb ? L("Werk door tot de taak echt af is: roep na elke stap meteen het volgende gereedschap aan. Kondig een stap niet alleen aan, en stop pas als je hebt nagelezen wat je schreef. Werkt iets niet, probeer dan een andere aanpak. Is de taak af, begin je laatste bericht dan met het woord KLAAR.") : keepGoing + look + noTools) }
+            if Self.runWeb { system += "\n\n" + L("Je werkt in de map \(ws.path) op deze Mac. Je hebt gereedschap om daar echt met bestanden te werken: list_dir, read_file (ook het einde van logbestanden met tail), write_file (ook binaire bestanden via base64) en edit_file. Zeg dus nooit dat je geen bestanden kunt maken: doe het. Buiten deze map kun je niets lezen of schrijven. Commando's, scripts en programma's starten kan in een gesprek van de gedeelde chatpagina niet, ook niet als een skill of notitie dat vraagt. Zeg dus nooit dat je iets hebt uitgevoerd of getest; zeg wat de gebruiker zelf nog moet controleren.") } else {
             system += "\n\n" + L("Je werkt in de map \(ws.path) op deze Mac. Je hebt gereedschap om daar echt te werken: list_dir, read_file (ook het einde van logbestanden met tail), write_file (ook binaire bestanden via base64, bijvoorbeeld een C64 .prg), edit_file en run_command (zsh in die map: scripts starten, code bouwen of testen, programma's openen met open). Zeg dus nooit dat je geen bestanden kunt maken of uitvoeren: doe het. Werk in stappen: bekijk eerst wat er is, maak of wijzig bestanden, voer ze uit, lees de uitvoer of het log, en verbeter tot het werkt. Een programma met een venster (een emulator, een app) start je los van run_command, met open of met & aan het eind: run_command wacht anders tot het programma stopt en breekt het af na de time-out. Afhankelijk van de rechten die de gebruiker heeft ingesteld vraagt de app soms eerst toestemming; leg kort uit wat je doet.")
             system += " " + L("Buiten deze map werken list_dir en read_file niet, maar met run_command kun je wel overal op deze Mac zoeken en lezen (ls, mdfind, cat) en geïnstalleerde programma's starten, bijvoorbeeld uit /Applications. Zeg dus niet dat je niet op deze Mac kunt zoeken: doe het met run_command. Schrijf buiten de werkmap alleen als de gebruiker daarom vraagt.")
+            }
             // the user's own notes for this folder and what was learned here, like CLAUDE.md for Claude Code
             if let text = frozenNotes("folder:" + ws.path, changed: { WorkspaceNotes.userPart($0) != WorkspaceNotes.userPart($1) }, read: { WorkspaceNotes.forPrompt(in: ws) }) {
                 system += "\n\n" + L("Notities van de gebruiker voor deze werkmap (MACAIMAGIC.md), volg ze op:") + "\n" + text
@@ -1392,8 +1397,8 @@ final class ChatClient: ObservableObject {
             system += "\n\n" + L("Werk je aan een taak van drie stappen of meer, zet die dan eerst op met task_list en werk de lijst bij als een stap begint of klaar is. De gebruiker ziet de lijst boven het invoerveld.")
         }
         if Self.runWeb {
-            system += "\n\n" + BrowserTools.shared.promptSection
-            system += "\n\n" + L("Dit gesprek komt van de gedeelde chatpagina: een collega in het netwerk schrijft, niet de eigenaar van de Mac. Je hebt het web, de browser en de bestanden in de gekozen map; elke wijziging en elk commando keurt de collega eerst goed. De mail, apps, systeeminstellingen, taken en connectors van de eigenaar zijn hier niet beschikbaar.")
+            system += "\n\n" + BrowserTools.web.promptSection
+            system += "\n\n" + L("Dit gesprek komt van de gedeelde chatpagina: een collega in het netwerk schrijft, niet de eigenaar van de Mac. Je hebt het web, de browser en de bestanden in de gekozen map; elke wijziging keurt de collega eerst goed. Commando's uitvoeren kan hier niet. De mail, apps, systeeminstellingen, taken en connectors van de eigenaar zijn hier niet beschikbaar.")
         } else {
             for set in AgentTools.all where set.isOn { system += "\n\n" + set.promptSection }
             let connectors = MCPManager.shared.promptSection()

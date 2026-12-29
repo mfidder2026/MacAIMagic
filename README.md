@@ -522,9 +522,10 @@ The phone page was tested in a browser at phone size, not yet with a real phone.
 
 - **A chat page** at `http://<your-mac>.local:8090` (the settings show the addresses), for colleagues in any browser.
   Its conversations are real MacAIMagic conversations, run by the app itself: the model searches the web, reads pages,
-  uses the browser and skills, and works in a folder on the Mac that you share (**Shared folders**; a colleague picks
-  one of them or a folder inside one). Every file it writes and every command it runs shows an Allow/Deny card in the
-  browser first, even where you allow it for yourself. Your mail, apps, system settings, tasks, connectors and the
+  uses the browser and skills, and works with the files in a folder on the Mac that you share (**Shared folders**; a colleague picks
+  one of them or a folder inside one). Every file it writes shows an Allow/Deny card in the
+  browser first, even where you allow it for yourself. Commands cannot be run there; look at a script from a shared
+  folder before you start it yourself. Your mail, apps, system settings, tasks, connectors and the
   Studio are not available there. The page shows the steps as they happen, the thinking folded away, code blocks with a
   copy button, tables, sources, files and images. Each browser sees only its own conversations; you see them all in
   the app's sidebar, with a globe.
@@ -607,7 +608,7 @@ uses RDMA; otherwise it is TCP over the cable.
 - **Commands are fenced in** by macOS's sandbox, and file changes can be put back ([Work in a folder](#work-in-a-folder)).
 - **Passwords**: the app never asks for yours; macOS does when one is needed. Tokens are in the Keychain.
 - **Closed by default**: the API listens on this Mac only. Sharing, the phone, Telegram, mail, the browser, app control, speech and the memory are
-  off until you turn them on. Shared chats cannot reach your own network.
+  off until you turn them on. Shared chats cannot reach your own network and cannot run commands.
 - **When something goes wrong**: **Logging** in the sidebar holds the app's log and every engine's; **Save all logs…** puts them in one zip.
 
 ## How it works

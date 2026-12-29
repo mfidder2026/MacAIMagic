@@ -82,9 +82,9 @@ enum Skills {
             + "\n" + skills.map { "- \($0.name): \($0.description)" }.joined(separator: "\n")
     }
 
-    static func run(_ call: ToolCall, skills: [Skill] = all, limit: Int? = nil) -> String {
+    static func run(_ call: ToolCall, skills: [Skill] = all, limit: Int? = nil, commands: Bool = true) -> String {
         let name = (WorkspaceTools.args(call)["name"] as? String ?? "").trimmingCharacters(in: .whitespaces).lowercased()
-        if let s = skills.first(where: { $0.name.lowercased() == name }) { return text(s, limit: limit) }
+        if let s = skills.first(where: { $0.name.lowercased() == name }) { return text(s, limit: limit, commands: commands) }
         return "There is no skill named \"\(name)\". Available: " + skills.map(\.name).joined(separator: ", ")
     }
 
@@ -93,10 +93,13 @@ enum Skills {
     /// `limit`: the most characters of the body the conversation can take. A longer skill keeps its start, then gets the
     /// headings of the rest and where its file is, so the model reads the parts it needs (a 71 KB C64 skill did not fit
     /// next to a question in the 24-32K context of a Mac with 32 GB: the engine refused the whole request).
-    static func text(_ s: Skill, limit: Int? = nil) -> String {
+    /// `commands`: false on the shared chat page, where none can be run and nothing outside the folder is read.
+    static func text(_ s: Skill, limit: Int? = nil, commands: Bool = true) -> String {
         var body = s.body
         var head = "# Skill: \(s.name)\n\n"
-        if let folder = s.folder {
+        if !commands {
+            head += "Commands cannot be run in this conversation: use what this skill explains, skip its commands and scripts, and never say you ran one.\n\n"
+        } else if let folder = s.folder {
             // %LOCALAPPDATA%\WinAIMagic\Skills\c64_basic, $env:LOCALAPPDATA\... and C:\Users\x\AppData\Local\...: this folder
             body = body.replacingOccurrences(of: #"(%LOCALAPPDATA%|\$env:LOCALAPPDATA|[A-Za-z]:\\Users\\[^\\\s"'`]+\\AppData\\Local)\\WinAIMagic\\Skills\\[^\\\s"'`]+"#,
                                               with: NSRegularExpression.escapedTemplate(for: folder.path), options: .regularExpression)
@@ -109,7 +112,7 @@ enum Skills {
             }
             head += "\n"
         }
-        if let limit, body.count > limit { body = shortened(body, to: limit, file: s.folder?.appendingPathComponent("SKILL.md")) }
+        if let limit, body.count > limit { body = shortened(body, to: limit, file: commands ? s.folder?.appendingPathComponent("SKILL.md") : nil) }
         return head + body
     }
 

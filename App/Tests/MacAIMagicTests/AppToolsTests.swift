@@ -133,6 +133,61 @@ final class AppToolsTests: XCTestCase {
         XCTAssertTrue(prompt.hasPrefix(L("Je bent een assistent voor alles: vragen beantwoorden, uitleggen, meedenken en teksten schrijven, zoals een e-mail, een brief of een recept. Dat doe je meteen zelf, in je antwoord, en daar heb je geen gereedschap, skill of toestemming voor nodig.")))
     }
 
+    /// A colleague on the shared chat page has the files of the folder and no commands: not offered, not in the prompt, and
+    /// refused without a question when the model asks for one anyway, whatever the owner allows for himself.
+    func testTheSharedChatRunsNoCommands() async throws {
+        let (engine, base) = try fakeEngine()
+        defer { engine.terminate() }
+        let s = Settings.shared, saved = (s.workspaceTools, s.rightRun, s.sandboxCommands)
+        defer { (s.workspaceTools, s.rightRun, s.sandboxCommands) = saved }
+        (s.workspaceTools, s.rightRun, s.sandboxCommands) = (true, "allow", false)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("shared-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent(".git/hooks"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        func start(web: Bool) -> (tools: [String], prompt: String) {
+            ChatClient.$runWeb.withValue(web) {
+                WorkspaceTools.$current.withValue(folder.path) {
+                    let chat = ChatClient()
+                    return (chat.currentTools.compactMap { ($0["function"] as? [String: Any])?["name"] as? String },
+                            chat.requestMessages([ChatMessage(role: .user, text: "hoi")])[0]["content"] as? String ?? "")
+                }
+            }
+        }
+        let own = start(web: false), shared = start(web: true)
+        XCTAssertTrue(own.tools.contains("run_command") && own.prompt.contains("run_command"))
+        XCTAssertFalse(shared.tools.contains("run_command") || shared.prompt.contains("run_command"))
+        for t in ["list_dir", "read_file", "write_file", "edit_file"] { XCTAssertTrue(shared.tools.contains(t), t) }
+
+        for k in Skills.all { XCTAssertTrue(Skills.text(k, limit: 500, commands: false).contains("Commands cannot be run"), k.name) }
+
+        // the owner goes on in the colleague's conversation: the same
+        let store = ConversationStore(file: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json"))
+        var c = Conversation()
+        c.web = "collega"
+        c.workspace = folder.path
+        store.conversations = [c]
+        let chat = ChatClient()
+        chat.send(text: "BOUWFOUT", attachments: [], in: c.id, store: store, baseURL: base)
+        for _ in 0..<1500 where chat.isBusy(c.id) {
+            if let a = chat.approvals[c.id] { XCTFail("asked for \(a.title)"); chat.answer(a, allow: true) }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let results = store.conversations[0].messages.filter { $0.role == .tool }
+        XCTAssertFalse(results.isEmpty)
+        for r in results { XCTAssertTrue(r.text.contains("Commands are not available"), r.text) }
+
+        // a hook of git would be a command after all, also with the fence off
+        try WorkspaceTools.$current.withValue(folder.path) {
+            XCTAssertNoThrow(try WorkspaceTools.resolveForWriting(".git/hooks/pre-commit"))
+            try ChatClient.$runWeb.withValue(true) {
+                XCTAssertThrowsError(try WorkspaceTools.resolveForWriting(".GIT/hooks/pre-commit"))
+                XCTAssertThrowsError(try WorkspaceTools.resolve("/etc/hosts")) { XCTAssertFalse($0.localizedDescription.contains("run_command")) }
+                XCTAssertNoThrow(try WorkspaceTools.resolveForWriting("a.txt"))
+            }
+        }
+    }
+
     /// The director's KLAAR goes out of its answer, so it is kept with the project; the next question makes it open again.
     func testAProjectOfTheStudioStaysDone() async throws {
         let (engine, base) = try fakeEngine()

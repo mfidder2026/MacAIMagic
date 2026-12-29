@@ -289,7 +289,7 @@ Alles hieronder staat uit tot je het aanzet, onder Instellingen → **Delen**.
   ook onderweg. Klik **Koppel een telefoon…** en scan de QR-code. Het kan ook via je eigen wifi, maar dan gaat de sleutel onversleuteld over dat
   netwerk. Getest in een browser op telefoonformaat, nog niet met een echte telefoon.
 - **Collega's** krijgen een chatpagina op `http://<jouw-mac>.local:8090`, met een toegangscode en een eigen naam en logo. Het model kan daar werken in
-  de mappen die jij deelt, en vraagt voor elke wijziging toestemming. Je mail, apps, taken en connectors zijn er niet beschikbaar.
+  de mappen die jij deelt, en vraagt voor elke wijziging toestemming. Commando's uitvoeren kan daar niet. Je mail, apps, taken en connectors zijn er niet beschikbaar.
 - **VS Code** en andere programma's gebruiken `http://<jouw-mac>.local:8090/v1` met dezelfde code.
 - **Wie er verbonden is**, zie je aan het groene teken naast de naam van de app.
 

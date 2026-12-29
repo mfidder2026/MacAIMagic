@@ -53,6 +53,10 @@ enum WorkspaceTools {
                  required: ["command"]),
     ]
 
+    /// For the shared chat page: the files, without commands.
+    static let fileNames = names.subtracting(["run_command"])
+    static let fileDefinitions = definitions.filter { (($0["function"] as? [String: Any])?["name"] as? String) != "run_command" }
+
     static let imageDefinition = function(imageTool, "Look at an image file in the workspace (PNG, JPEG, GIF, TIFF): you get to see the picture itself. Use it to check what a program with a window shows, for example an emulator screenshot saved to a file, a chart or a rendered page.",
                                           ["path": ["type": "string", "description": "Image file, relative to the workspace"]], required: ["path"])
 
@@ -77,12 +81,13 @@ enum WorkspaceTools {
     // MARK: - paths
 
     enum ToolError: LocalizedError {
-        case noWorkspace, meeting, notThere, gitSettings(String), outside(String), notFound(String), notUnique(Int), tooBig(String), badBase64, notImage(String)
+        case noWorkspace, meeting, notThere, gitSettings(String), outside(String), notFound(String), notUnique(Int), tooBig(String), badBase64, notImage(String), outsideShared(String)
         var errorDescription: String? {
             switch self {
             case .noWorkspace: return "No workspace folder is set. Ask the user to choose one (Werkmap in the chat)."
             case .meeting: return "Recorded conversations (Opnames) are closed to every tool. Do not try another way; the user reads them in the app."
             case .gitSettings(let p): return "\(p) belongs to git's own settings or hooks, which git runs outside the sandbox, so this tool does not write it. Tell the user what you wanted to change."
+            case .outsideShared(let p): return "\(p) is outside the shared folder, and nothing outside it is open to this conversation. Do not try another way."
             case .outside(let p): return "\(p) is outside the workspace; this tool only works inside it. Elsewhere on this Mac, use run_command (ls, mdfind, cat)."
             case .notFound(let p): return "\(p) does not exist."
             case .notThere: return "old_text is not in the file. It must match exactly, spaces and line ends too: read the file again and copy it from there (without the line numbers)."
@@ -149,16 +154,17 @@ enum WorkspaceTools {
         let url = expanded.hasPrefix("/") ? URL(fileURLWithPath: expanded) : root.appendingPathComponent(expanded)
         let resolved = resolvingExisting(url.standardizedFileURL)
         let rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
-        guard resolved.path == root.path || resolved.path.hasPrefix(rootPath) else { throw ToolError.outside(path) }
+        guard resolved.path == root.path || resolved.path.hasPrefix(rootPath) else { throw ChatClient.runWeb ? ToolError.outsideShared(path) : ToolError.outside(path) }
         guard !Paths.isMeeting(resolved) else { throw ToolError.meeting }
         return resolved
     }
 
-    /// The same for a file the model writes: git's settings and hooks are closed, as for a command (GitGuard).
+    /// The same for a file the model writes: git's settings and hooks are closed, as for a command (GitGuard). For the
+    /// shared chat page always: a hook would be a command after all.
     @MainActor static func resolveForWriting(_ path: String) throws -> URL {
         let url = try resolve(path)
         let parts = url.pathComponents.map { $0.lowercased() }
-        if Settings.shared.sandboxCommands, parts.contains(".git") { throw ToolError.gitSettings(path) }
+        if Settings.shared.sandboxCommands || ChatClient.runWeb, parts.contains(".git") { throw ToolError.gitSettings(path) }
         return url
     }
 
