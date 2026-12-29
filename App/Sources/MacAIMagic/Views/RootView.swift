@@ -430,6 +430,7 @@ struct ModelMenu: View {
                 Button(role: .destructive) { if app.mayStopModel() { engine.stop() } } label: { Label(L("Stop model"), systemImage: "stop.fill") }
             }
             Divider()
+            if case .failed = engine.state { Button(L("Waarom? Bekijk de logging")) { pane = .logs } }
             Button(L("Modellen…")) { pane = .models }
             Button(L("Live-dashboard")) { pane = .live }
         } label: {
@@ -450,6 +451,13 @@ struct EngineStatusPill: View {
     var body: some View {
         PillBody(engine: app.engine, fast: app.documentEngines.fast, images: app.images, all: all)
     }
+
+    /// The first sentence, as far as the pill has room; its tip holds the rest.
+    static func gist(_ why: String) -> String {
+        let line = why.split(separator: "\n").first.map(String.init) ?? why
+        let first = line.range(of: ". ").map { String(line[..<$0.lowerBound]) } ?? line
+        return first.count > 60 ? first.prefix(58).trimmingCharacters(in: .whitespaces) + "…" : first
+    }
 }
 
 /// Every model that is in memory, with what it does: the chat engine (Zwaar), the second engine (Snel) and the image model
@@ -461,14 +469,14 @@ private struct PillBody: View {
     let all: Bool
     @EnvironmentObject var app: AppState
 
-    private struct Part { let text: String; let color: Color; let rank: Int }
+    private struct Part { let text: String; let color: Color; let rank: Int; var why: String? = nil }
 
     private func part(_ e: EngineController, role: String?) -> Part? {
         let name = e.model?.shortName ?? L("Model")
         switch e.state {
         case .running: return Part(text: role.map { L("\(name) actief (\($0))") } ?? L("\(name) actief"), color: Theme.mint, rank: 1)
         case .starting: return Part(text: role.map { L("\(name) laden… (\($0))") } ?? L("\(name) laden…"), color: Theme.amber, rank: 2)
-        case .failed: return Part(text: L("\(name): fout"), color: .red, rank: 3)
+        case .failed(let why): return Part(text: L("\(name): fout") + " · " + EngineStatusPill.gist(why), color: .red, rank: 3, why: why)
         case .stopping: return Part(text: role.map { L("\(name) ontladen… (\($0))") } ?? L("\(name) ontladen…"), color: Theme.status(.stopping), rank: 2)
         case .stopped: return nil
         }
@@ -502,7 +510,7 @@ private struct PillBody: View {
         .padding(.horizontal, 11).padding(.vertical, 5)
         .background(Theme.glass, in: Capsule())
         .overlay(Capsule().stroke(color.opacity(0.4), lineWidth: 1))
-        .help(L("Welk model er draait. Klik om een model te starten of te stoppen."))
+        .help(list.compactMap(\.why).first ?? L("Welk model er draait. Klik om een model te starten of te stoppen."))
     }
 }
 

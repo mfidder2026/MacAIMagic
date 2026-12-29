@@ -1727,5 +1727,7 @@
  "Zij zien in Teams of Zoom niet dat je opneemt: zeg het zelf, ook tegen wie later binnenkomt. Bij sommige bedrijven mag het niet.": "Teams or Zoom does not show them that you record: say it yourself, also to those who join later. Some companies do not allow it.",
  "Zodra Teams, Zoom, Webex, FaceTime of een browser de microfoon gebruikt, krijg je een stille melding. Opnemen begint nooit vanzelf. De app leest geen venstertitels en blijft in de menubalk staan.": "As soon as Teams, Zoom, Webex, FaceTime or a browser uses the microphone, you get a silent notification. Recording never starts by itself. The app reads no window titles and stays in the menu bar.",
  "alleen je microfoon: van de anderen kwam geen geluid binnen": "only your microphone: no sound of the others came in",
- "macOS gaf het geluid van andere apps niet (%@, fout %@).": "macOS did not give the sound of other apps (%@, error %@)."
+ "macOS gaf het geluid van andere apps niet (%@, fout %@).": "macOS did not give the sound of other apps (%@, error %@).",
+ "macOS vraagt of MacAIMagic het geluid van andere apps mag opnemen. Tot je daar antwoord geeft, staat alleen je microfoon in de opname.": "macOS asks whether MacAIMagic may record the sound of other apps. Until you answer, only your microphone is in the recording.",
+ "Waarom? Bekijk de logging": "Why? See the logs"
 }

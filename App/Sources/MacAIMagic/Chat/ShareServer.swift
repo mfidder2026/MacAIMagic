@@ -243,6 +243,10 @@ final class ShareServer: ObservableObject {
 
     private func proxy(_ r: HTTPRequest, path: String, writes: Bool, on conn: NWConnection, client: String) async {
         guard let app else { return }
+        if writes, !Self.bringsItsOwnMedia(r.body) {
+            await HTTPResponse.json(conn, status: 400, ["error": ["message": "Stuur een afbeelding, video of geluid mee in het verzoek zelf (data:…;base64), niet als adres: de Mac haalt niets op voor een ander."]])
+            return
+        }
         let began = Date()
         if writes || !(app.engine.state.isRunning) {
             let byTasks = app.modelStartedByTasks
@@ -272,6 +276,24 @@ final class ShareServer: ObservableObject {
         let seconds = String(format: "%.1f", Date().timeIntervalSince(began))
         if status == 200 { AppLog.info("Delen", "\(client) \(path) \(seconds) s") }
         else { AppLog.error("Delen", "\(client) \(path): status \(status) na \(seconds) s") }
+    }
+
+    /// No picture, video or sound that is named by an address: the engine would fetch it itself, from this Mac, also inside
+    /// the owner's network. False for what is no JSON too: the engine has nothing to do with that.
+    nonisolated static func bringsItsOwnMedia(_ body: Data) -> Bool {
+        guard let json = try? JSONSerialization.jsonObject(with: body, options: .fragmentsAllowed) else { return false }
+        let media: Set = ["image_url", "video_url", "audio_url", "input_image", "input_video", "input_audio", "source"]
+        func fine(_ v: Any, media inside: Bool) -> Bool {
+            switch v {
+            case let s as String:
+                let start = s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                return !inside || !["http:", "https:", "file:"].contains(where: start.hasPrefix)
+            case let a as [Any]: return a.allSatisfy { fine($0, media: inside) }
+            case let d as [String: Any]: return d.allSatisfy { fine($1, media: inside || media.contains($0)) }
+            default: return true
+            }
+        }
+        return fine(json, media: false)
     }
 
     /// Sends the engine's answer on as it comes (an answer streams word by word); a client that goes away stops it.

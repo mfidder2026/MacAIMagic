@@ -2861,7 +2861,10 @@ automatic upgrade in the installed app.
 ## 70. An online conversation on two tracks (2026-12-29, M4 Max 128 GB, macOS 27.2.1)
 
 Nieuwe opname → Online gesprek records the microphone and the sound of the meeting app as two files on one clock. Tried with invented conversations only: no
-microphone and no sound of the Mac was recorded. Creating a process tap makes macOS ask the user, so the tap itself (`MacSound.swift`) has not run yet.
+microphone and no sound of the Mac was recorded. Creating a process tap makes macOS ask the user, so no sound of another app was
+recorded yet. A trial app with `MacSound.swift` showed what happens until the user answers: `AudioDeviceCreateIOProcIDWithBlock` does not return (still waiting
+after 25 s). On the main thread that would have frozen the window, so the app starts the tap aside; the main thread then never waited longer than 0.06 s, a
+stop returned at once, and the page says that macOS asks.
 
 **On the clock** (`MeetingOnlineTests`). A device that is 100 or 300 parts in a million fast or slow stays within 7 ms over two hours (calculated for every
 buffer of 4,096); without the correction 100 parts are 0.7 s. In 60 s of real files with devices 2,000 parts off, all clicks are within 12 ms of their place. After

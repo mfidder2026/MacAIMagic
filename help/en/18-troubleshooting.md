@@ -4,6 +4,7 @@ icon: wrench.and.screwdriver
 keywords: problem error not working slow does not start stuck memory download failed quarantine password
 ---
 ## The engine does not start
+- At the top, behind the model's name, stands briefly why. Hold the pointer on it for the whole message, or click it and choose **Why? See the logs**.
 - Open **System** and see what is orange; there is usually a button next to it.
 - Close large programs: a compact model needs 110–120 GB.
 - Choose a smaller model, or one whose card says it "fits".

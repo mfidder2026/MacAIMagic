@@ -12,11 +12,15 @@ protocol MeetingInput: AnyObject {
     func refresh()
     /// Something plays that should be heard.
     var playing: Bool { get }
+    /// Starts without holding up the caller: macOS may ask the user first, and gives nothing back until they answer.
+    /// `done` comes on the main thread, and not at all after a `stop`. False: use `start`, which is ready at once.
+    func startAside(onSound: @escaping (AVAudioPCMBuffer, Double?) -> Void, onLost: @escaping () -> Void, done: @escaping @MainActor (Error?) -> Void) -> Bool
 }
 
 extension MeetingInput {
     func refresh() {}
     var playing: Bool { false }
+    func startAside(onSound: @escaping (AVAudioPCMBuffer, Double?) -> Void, onLost: @escaping () -> Void, done: @escaping @MainActor (Error?) -> Void) -> Bool { false }
 }
 
 /// The Mac's chosen microphone, on an engine of its own (Voice has another). Made new at every start, so a headset that
@@ -77,7 +81,7 @@ final class MeetingRecorder: ObservableObject {
     @Published private(set) var warning: String?
     /// Whose sound is the second track ("Teams", "alle apps"), and what is wrong with it.
     @Published private(set) var othersFrom = ""
-    enum Trouble: Equatable { case failed(String), silent(String) }
+    enum Trouble: Equatable { case failed(String), silent(String), asking }
     @Published private(set) var trouble: Trouble?
     let meter = MeetingMeter()
     /// A recording is ready. Not when the app quits.
@@ -99,6 +103,8 @@ final class MeetingRecorder: ObservableObject {
     @Published private(set) var app: CallApp?
     private var chosen = false
     private var othersTried = Date.distantPast
+    /// macOS did not answer yet (it asks the user the first time): which app was asked for.
+    private var asking: (app: CallApp?, since: Date)?
     /// Since when something plays while only zeros come in; and since when the second track does not run.
     private var zerosSince: Date?
     private var goneSince: Date?
@@ -224,27 +230,60 @@ final class MeetingRecorder: ObservableObject {
 
     /// Starts the second track, or starts it again. When it fails the microphone goes on, and it is tried again.
     private func listenToOthers(now: Date = Date()) {
-        guard state == .recording, let writer = othersWriter else { return }
+        // (while macOS asks there is nothing to stop or to start: what changed is seen when the answer comes)
+        guard state == .recording, asking == nil, let writer = othersWriter else { return }
         others?.stop()
         othersTried = now
+        let onSound: (AVAudioPCMBuffer, Double?) -> Void = { [weak writer] in writer?.append($0, host: $1) }
+        let onLost: () -> Void = { [weak self] in Task { @MainActor in self?.listenToOthers() } }
         do {
             guard let input = makeOthers(app) else { throw MeetingSpeech.Failure(errorDescription: L("Dit kan vanaf macOS 14.4.")) }
             others = input
-            try input.start(onSound: { [weak writer] in writer?.append($0, host: $1) }, onLost: { [weak self] in
-                Task { @MainActor in self?.listenToOthers() }
-            })
-            othersFrom = input.name
-            if let from = goneSince, now.timeIntervalSince(from) > 1.5 {
-                let long = now.timeIntervalSince(from)
-                othersGaps.append(.init(at: max(seconds - long, 0), seconds: long, others: true))
+            asking = (app, now)
+            let aside = input.startAside(onSound: onSound, onLost: onLost) { [weak self, weak input] problem in
+                guard let self, let input, self.others === input, let asked = self.asking else { return }
+                self.asking = nil
+                if self.trouble == .asking { self.trouble = nil }
+                self.othersTried = Date()
+                if let problem { self.othersFailed(problem) } else { self.othersStarted(input) }
+                // another app was chosen, or found, meanwhile
+                if self.app != asked.app { self.listenToOthers() }
             }
-            goneSince = nil
-            if case .failed = trouble { trouble = nil }
-            if meeting?.app != app?.name { meeting?.app = app?.name; keep() }
+            if aside {
+                if goneSince == nil { goneSince = now }
+                return
+            }
+            asking = nil
+            try input.start(onSound: onSound, onLost: onLost)
+            othersStarted(input, now: now)
         } catch {
-            if goneSince == nil { goneSince = now; AppLog.error("gesprekken", "the sound of the Mac does not start: \(error.localizedDescription)") }
-            trouble = .failed(error.localizedDescription)
+            asking = nil
+            othersFailed(error, now: now)
         }
+    }
+
+    private func othersStarted(_ input: MeetingInput, now: Date = Date()) {
+        othersFrom = input.name
+        if let from = goneSince, now.timeIntervalSince(from) > 1.5 {
+            let long = now.timeIntervalSince(from)
+            othersGaps.append(.init(at: max(seconds - long, 0), seconds: long, others: true))
+        }
+        goneSince = nil
+        if case .failed = trouble { trouble = nil }
+        if meeting?.app != app?.name { meeting?.app = app?.name; keep() }
+    }
+
+    private func othersFailed(_ error: Error, now: Date = Date()) {
+        if case .failed = trouble {} else { AppLog.error("gesprekken", "the sound of the Mac does not start: \(error.localizedDescription)") }
+        if goneSince == nil { goneSince = now }
+        trouble = .failed(error.localizedDescription)
+    }
+
+    /// The second track stops, also while macOS still asks.
+    private func leaveOthers() {
+        asking = nil
+        if trouble == .asking { trouble = nil }
+        others?.stop()
     }
 
     /// The user says whose sound it is; nil: every app's.
@@ -260,6 +299,10 @@ final class MeetingRecorder: ObservableObject {
     /// Every other second.
     private func watchOthers(_ now: Date) {
         guard let writer = othersWriter, state == .recording else { return }
+        if let asking {
+            if trouble != .asking, now.timeIntervalSince(asking.since) > 1 { trouble = .asking }
+            return
+        }
         if goneSince != nil {
             if now.timeIntervalSince(othersTried) > 5 { listenToOthers(now: now) }
             return
@@ -315,7 +358,7 @@ final class MeetingRecorder: ObservableObject {
     func pause() {
         guard state == .recording else { return }
         input?.stop()
-        others?.stop()
+        leaveOthers()
         writer?.pause()
         othersWriter?.pause()
         even()
@@ -369,7 +412,7 @@ final class MeetingRecorder: ObservableObject {
         clock?.invalidate()
         clock = nil
         input?.stop()
-        others?.stop()
+        leaveOthers()
         writer.pause()
         othersWriter?.pause()
         even()

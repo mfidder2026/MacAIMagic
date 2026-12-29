@@ -21,7 +21,7 @@ Under **Recordings** you record a conversation and find it back later. Everythin
 For a conversation in Teams, Zoom, Webex, FaceTime or a browser. This needs macOS 14.4 or later.
 
 1. Tell the others: Teams and Zoom do not show that you record.
-2. Click **New recording** and choose **Online conversation**. The first time, macOS asks whether the app may also record the sound of other apps.
+2. Click **New recording** and choose **Online conversation**. The first time, macOS asks whether the app may also record the sound of other apps. Until you answer, only your microphone is in the recording, so do a short trial first.
 3. Check that both rows of bars move: your microphone above, the others below.
 4. Click **Stop** when the conversation is over.
 

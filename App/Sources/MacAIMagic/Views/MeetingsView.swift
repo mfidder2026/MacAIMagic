@@ -363,6 +363,9 @@ struct RecordingCard: View {
                 Spacer(minLength: 8)
                 Button(L("Open instellingen")) { NSWorkspace.shared.open(Self.permission) }
             }
+        case .asking:
+            Label(L("macOS vraagt of MacAIMagic het geluid van andere apps mag opnemen. Tot je daar antwoord geeft, staat alleen je microfoon in de opname."),
+                  systemImage: "questionmark.circle.fill").foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
         case nil: EmptyView()
         }
     }

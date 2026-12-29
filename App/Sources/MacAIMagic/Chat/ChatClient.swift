@@ -297,6 +297,7 @@ final class ChatClient: ObservableObject {
         guard !running.contains(conversation) else { return }
         store.update(conversation) { c in
             c.messages.append(ChatMessage(role: .user, text: text, attachments: attachments))
+            c.studioDone = nil
             if c.steps?.allSatisfy(\.isDone) == true { c.steps = nil }
             if c.title == "Nieuw gesprek" {
                 let t = text.isEmpty ? (attachments.first?.filename ?? "Afbeelding") : text
@@ -467,7 +468,12 @@ final class ChatClient: ObservableObject {
                                            working: workspaceActive || tookSteps || !activities.isEmpty, tookSteps: changedFiles) else {
                     // KLAAR is a word for the app, not for the user; the task is done, so are its steps
                     store.update(id) { c in
-                        if let i = c.messages.lastIndex(where: { $0.id == reply.id }) { c.messages[i].text = Self.withoutDoneWord(c.messages[i].text) }
+                        if let i = c.messages.lastIndex(where: { $0.id == reply.id }) {
+                            let said = c.messages[i].text, shown = Self.withoutDoneWord(said)
+                            // a project of the Studio is done when its director says so; the word itself goes
+                            if c.studioRole == StudioDefaults.lead, c.studioLead == nil { c.studioDone = shown != said || said.hasPrefix("KLAAR") }
+                            c.messages[i].text = shown
+                        }
                         c.steps = WorkSteps.finished(c.steps)
                     }
                     return
@@ -895,7 +901,8 @@ final class ChatClient: ObservableObject {
     /// conversation itself, so the engine reuses everything it already has in memory, whatever the model's speed.
     /// Not after a task that read the web: a page must not be able to put instructions in the notes.
     private func learn(_ id: Conversation.ID, store: ConversationStore, baseURL: URL) async {
-        guard keepsNotes, !Task.isCancelled, let ws = WorkspaceTools.workspace,
+        // nor for a colleague on the shared page: every change there is asked first, and this would not be
+        guard keepsNotes, !Self.runWeb, !Task.isCancelled, let ws = WorkspaceTools.workspace,
               let c = store.conversations.first(where: { $0.id == id }), c.messages.last?.error == nil,
               let start = c.messages.lastIndex(where: { $0.role == .user && $0.automatic != true }) else { return }
         let calls = c.messages[start...].flatMap(\.toolCalls)

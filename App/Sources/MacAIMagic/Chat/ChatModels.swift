@@ -115,6 +115,8 @@ struct Conversation: Codable, Identifiable, Hashable {
     var studioAttempt: String? = nil
     /// What became of an attempt: "chosen" (merged into the project) or "dropped".
     var studioOutcome: String? = nil
+    /// The director said that the project is done; until the next question.
+    var studioDone: Bool? = nil
     /// The project's fixed check (the director's conversation): a command the harness runs after each agent.
     var studioCheck: String? = nil
 

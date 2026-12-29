@@ -21,7 +21,7 @@ Bij **Opnames** neem je een gesprek op en vind je het later terug. Alles blijft 
 Voor een gesprek in Teams, Zoom, Webex, FaceTime of een browser. Dit kan vanaf macOS 14.4.
 
 1. Vertel het de anderen: Teams en Zoom laten niet zien dat je opneemt.
-2. Klik op **Nieuwe opname** en kies **Online gesprek**. De eerste keer vraagt macOS of de app ook het geluid van andere apps mag opnemen.
+2. Klik op **Nieuwe opname** en kies **Online gesprek**. De eerste keer vraagt macOS of de app ook het geluid van andere apps mag opnemen. Tot je antwoord geeft, staat alleen je microfoon in de opname; doe dus eerst een korte proef.
 3. Kijk of beide rijen balkjes bewegen: boven je microfoon, onder de anderen.
 4. Klik op **Stop** als het gesprek klaar is.
 

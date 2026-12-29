@@ -210,11 +210,13 @@ enum WebTools {
         guard let host = url.host?.trimmingCharacters(in: CharacterSet(charactersIn: "[]")), !host.isEmpty else { return true }
         if host.lowercased() == "localhost" || host.lowercased().hasSuffix(".local") { return true }
         return await Task.detached {
+            let own = ownNetworks()
             var hints = addrinfo(), list: UnsafeMutablePointer<addrinfo>?
             hints.ai_socktype = SOCK_STREAM
             guard getaddrinfo(host, nil, &hints, &list) == 0, let first = list else { return false }   // no such name: the fetch says so
             defer { freeaddrinfo(list) }
             return sequence(first: first, next: { $0.pointee.ai_next }).contains { p in
+                if let b = bytes(p.pointee.ai_addr), own.contains(where: { $0.holds(b) }) { return true }
                 switch p.pointee.ai_family {
                 case AF_INET:
                     return p.pointee.ai_addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { isPrivate(v4: UInt32(bigEndian: $0.pointee.sin_addr.s_addr)) }
@@ -230,6 +232,38 @@ enum WebTools {
                 }
             }
         }.value
+    }
+
+    /// A network this Mac is on now. At home IPv6 gives every device a public address, and in some offices IPv4 does too.
+    struct Network: Equatable {
+        let start: [UInt8], mask: [UInt8]
+        init(_ address: [UInt8], mask given: [UInt8]) {
+            // a VPN may call half the internet its network: then only this Mac's own address counts
+            let bits = given.reduce(0) { $0 + $1.nonzeroBitCount }
+            mask = given.count == address.count && bits >= address.count * 2 ? given : [UInt8](repeating: 0xFF, count: address.count)
+            start = zip(address, mask).map { $0 & $1 }
+        }
+        func holds(_ a: [UInt8]) -> Bool { a.count == start.count && zip(a, mask).map { $0 & $1 } == start }
+    }
+
+    static func ownNetworks() -> [Network] {
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0, let first = list else { return [] }
+        defer { freeifaddrs(list) }
+        return sequence(first: first, next: { $0.pointee.ifa_next }).compactMap { p in
+            guard let a = bytes(p.pointee.ifa_addr) else { return nil }
+            return Network(a, mask: bytes(p.pointee.ifa_netmask, family: p.pointee.ifa_addr.pointee.sa_family) ?? [])
+        }
+    }
+
+    /// The 4 or 16 bytes of an address. (A netmask does not always say what it is of.)
+    private static func bytes(_ a: UnsafeMutablePointer<sockaddr>?, family: sa_family_t? = nil) -> [UInt8]? {
+        guard let a else { return nil }
+        switch Int32(family ?? a.pointee.sa_family) {
+        case AF_INET: return a.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { withUnsafeBytes(of: $0.pointee.sin_addr) { Array($0) } }
+        case AF_INET6: return a.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { withUnsafeBytes(of: $0.pointee.sin6_addr) { Array($0) } }
+        default: return nil
+        }
     }
 
     static func isPrivate(v4 a: UInt32) -> Bool {

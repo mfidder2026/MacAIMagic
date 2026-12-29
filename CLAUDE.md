@@ -21,11 +21,23 @@ Commit on `main` and push: the other machine only sees `main`.
 
 ### Taking over from Windows
 
-**Last WinAIMagic commit taken over: `2eb139f`** (2026-12-07: WinAIMagic 1.14.21 published; considered 2026-12-07). Everything after it has not been considered for the Mac yet.
+**Last WinAIMagic commit taken over: `58b19b8`** (2026-12-28: WinAIMagic 1.14.61 published; considered 2026-12-29). Everything after it has not been considered for the Mac yet.
 
 **Taken over ahead of the rest (2026-12-28, on the owner's request):** `e941707` (WinAIMagic 1.14.61), adapted: create_skill goes along only once the user
 says "skill", and the prompt first says what the model is for. The Mac's prompt also names create_skill from that moment: without that line Ling missed
-3 of 24 real requests here (RESEARCH §66). The commits between `2eb139f` and `e941707` are still to be considered, so the marker stays.
+3 of 24 real requests here (RESEARCH §66).
+
+**Taken over from `5c3000b` … `58b19b8` (2026-12-29):**
+- `0f4f924`, adapted: the pill at the top says why a model did not start, its tip holds the whole message and its menu leads to Logging (that page
+  was here already). Not the Windows crash codes.
+- `286ab8d`, three of its four remarks: no lessons in MACAIMAGIC.md from a colleague's conversation, "Klaar" of a Studio project is kept
+  (`studioDone`; the word itself was gone before the page looked), and text for a director whose engine cannot start goes back to the field. The fourth
+  (a picture from elsewhere on the share page) was closed here by 747fa95.
+- `aa98729`, two of its three: the shared /v1 refuses pictures by address, and the networks the Mac is on now count as its own.
+- `9f12195`: a most for each list of a recording's report. Its change of speaker near the end of a sentence was not seen here with Parakeet.
+- **Still open:** checking the address again as the connection is made (`aa98729`); `b9192a2`, no commands at all in the shared chat, is the owner's
+  choice here; `f0aafae`, Looped-Qwen3.8-Flash-Next on Splash, needs a download and a measurement.
+- Not needed: `97babc7`, `6869621`, `d5c501c` (they take over the Mac's own work), `15ea0b4`, `5ff89fa` (versions), and the Windows docs.
 
 **Taken over from `64431fd` … `2eb139f` (2026-12-07, on the M4 Max with 128 GB):**
 - `6afe5fa`, adapted: Qwen4-35B-A3B Q4 in the catalog (same files and hashes, vision `qwen4`, not recommended), patch

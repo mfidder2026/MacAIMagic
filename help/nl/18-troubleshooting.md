@@ -4,6 +4,7 @@ icon: wrench.and.screwdriver
 keywords: probleem fout werkt niet traag start niet vastgelopen geheugen download mislukt quarantaine wachtwoord
 ---
 ## De engine start niet
+- Bovenaan staat achter de naam van het model kort waarom. Houd de muis erop voor de hele melding, of klik en kies **Waarom? Bekijk de logging**.
 - Open **Systeem** en kijk wat er oranje staat; meestal staat er een knop bij.
 - Sluit grote programma's: een compact model heeft 110–120 GB nodig.
 - Kies een kleiner model, of een model dat op de kaart "past" zegt.

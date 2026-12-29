@@ -97,17 +97,18 @@ struct MeetingReporter: Sendable {
     }
 
     static let schema: MeetingWriter.Schema = {
-        let s = #"{"type":"string"}"#, src = #"{"type":"array","items":{"type":"integer"}}"#
+        let s = #"{"type":"string"}"#, src = #"{"type":"array","maxItems":8,"items":{"type":"integer"}}"#
+        // a most for each list, far above a good report: a small model can go on filling one until its answer is cut off (seen on Windows)
         let point = #"{"type":"object","properties":{"lead":\#(s),"text":\#(s),"sources":\#(src)},"required":["lead","text","sources"]}"#
         let action = #"{"type":"object","properties":{"text":\#(s),"owner":\#(s),"due":\#(s),"sources":\#(src)},"required":["text","owner","due","sources"]}"#
         let question = #"{"type":"object","properties":{"text":\#(s),"sources":\#(src)},"required":["text","sources"]}"#
         let icons = MeetingIcon.allCases.map { "\"\($0.rawValue)\"" }.joined(separator: ",")
         let fact = #"{"type":"object","properties":{"value":\#(s),"label":\#(s),"sources":\#(src)},"required":["value","label","sources"]}"#
-        let chapter = #"{"type":"object","properties":{"title":\#(s),"icon":{"type":"string","enum":[\#(icons)]},"points":{"type":"array","items":\#(point)}},"required":["title","icon","points"]}"#
+        let chapter = #"{"type":"object","properties":{"title":\#(s),"icon":{"type":"string","enum":[\#(icons)]},"points":{"type":"array","maxItems":10,"items":\#(point)}},"required":["title","icon","points"]}"#
         return .init(name: "report", json: #"""
             {"type":"object","properties":{"title":\#(s),"kind":{"type":"string","enum":["meeting","client","interview","talk"]},"outcome":\#(s),"intro":\#(s),
-            "chapters":{"type":"array","items":\#(chapter)},"decisions":{"type":"array","items":\#(point)},"actions":{"type":"array","items":\#(action)},
-            "openQuestions":{"type":"array","items":\#(question)},"facts":{"type":"array","items":\#(fact)},"quote":\#(s)},
+            "chapters":{"type":"array","maxItems":12,"items":\#(chapter)},"decisions":{"type":"array","maxItems":20,"items":\#(point)},"actions":{"type":"array","maxItems":40,"items":\#(action)},
+            "openQuestions":{"type":"array","maxItems":15,"items":\#(question)},"facts":{"type":"array","maxItems":4,"items":\#(fact)},"quote":\#(s)},
             "required":["title","kind","outcome","intro","chapters","decisions","actions","openQuestions","facts","quote"]}
             """#)
     }()

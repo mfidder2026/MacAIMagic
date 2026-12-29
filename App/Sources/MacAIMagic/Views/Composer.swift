@@ -230,9 +230,12 @@ struct Composer: View {
             // a director goes on as the Studio's director: its tools, its rules and both engines. Sent as a plain chat
             // it had none of them, and wrote main.asm itself (RIVER, 13 Dec 2026)
             let said = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let images = attachments
             text = ""
             attachments = []
-            Task { await app.studio.resume(conversationID, text: said) }
+            Task {
+                if await !app.studio.resume(conversationID, text: said), text.isEmpty, attachments.isEmpty { (text, attachments) = (said, images) }
+            }
             return
         }
         guard engine.state.isRunning else {

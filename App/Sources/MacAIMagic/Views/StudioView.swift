@@ -220,8 +220,7 @@ private struct StudioProjectCard: View {
     private var working: Bool { chat.isBusy(project.id) || agents.contains { chat.isBusy($0.id) } }
     private var waiting: Bool { chat.approvals[project.id] != nil || agents.contains { chat.approvals[$0.id] != nil } }
     private var finished: Bool {
-        project.messages.last(where: { $0.role == .assistant && !$0.text.isEmpty })?.text
-            .trimmingCharacters(in: .whitespacesAndNewlines).uppercased().hasPrefix("KLAAR") == true
+        project.studioDone == true && project.messages.last?.role == .assistant
     }
 
     var body: some View {

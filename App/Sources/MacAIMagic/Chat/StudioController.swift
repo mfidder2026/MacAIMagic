@@ -147,14 +147,17 @@ final class StudioController: ObservableObject, StudioHandling {
     }
 
     /// Goes on with a project after a stop or a restart of the app: the director reads where it was.
-    func resume(_ lead: Conversation.ID, text: String = L("Ga door waar je was. Kijk eerst met wait_for_agents of list_dir wat er al klaar is.")) async {
+    /// False: it did not start, and `problem` says why; what the user typed goes back to the field then.
+    @discardableResult
+    func resume(_ lead: Conversation.ID, text: String = L("Ga door waar je was. Kijk eerst met wait_for_agents of list_dir wat er al klaar is.")) async -> Bool {
         roles = withChoices(StudioRoles.load(folder: rolesFolder))
-        guard let leadRole = roles.first(where: { $0.id == StudioDefaults.lead }), !app.chat.isBusy(lead) else { return }
-        do { try await prepareEngines() } catch { problem = error.localizedDescription; return }
+        guard let leadRole = roles.first(where: { $0.id == StudioDefaults.lead }), !app.chat.isBusy(lead) else { return false }
+        do { try await prepareEngines() } catch { problem = error.localizedDescription; return false }
         if autonomous { app.chat.trust(lead) }
         let (base, engine) = leadEngine(leadRole)
         app.chat.send(text: text, attachments: [], in: lead, store: app.store, baseURL: base, engine: engine,
                       studio: leadRun(leadRole, lead: lead))
+        return true
     }
 
     func stopAll(_ lead: Conversation.ID) {

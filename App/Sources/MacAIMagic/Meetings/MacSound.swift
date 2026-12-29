@@ -98,9 +98,30 @@ final class MacSoundInput: MeetingInput {
     private(set) var playing = false
     /// The chosen app has no sound yet, so everything is taken meanwhile.
     private var everything = false
+    /// Core Audio holds up whoever makes the tap until the user has answered macOS's question (seen with a trial app: the
+    /// call did not return while the question stood there). So that happens here, and never on the main thread.
+    private let work = DispatchQueue(label: "MacAIMagic.mac-sound.start", qos: .userInitiated)
+    private let lock = NSLock()
+    private var waiting = false, dropped = false
 
     init(app: CallApp?) { self.app = app }
-    deinit { stop() }
+    deinit { takeDown() }
+
+    func startAside(onSound: @escaping (AVAudioPCMBuffer, Double?) -> Void, onLost: @escaping () -> Void, done: @escaping @MainActor (Error?) -> Void) -> Bool {
+        lock.withLock { waiting = true; dropped = false }
+        work.async { [self] in
+            var problem: Error?
+            // sound that comes after a stop is not handed over
+            do { try start(onSound: { [weak self] in if self?.isDropped == false { onSound($0, $1) } }, onLost: onLost) } catch { problem = error }
+            let gone = lock.withLock { waiting = false; return dropped }
+            if gone { return takeDown() }
+            let found = problem
+            DispatchQueue.main.async { if !self.isDropped { MainActor.assumeIsolated { done(found) } } }
+        }
+        return true
+    }
+
+    private var isDropped: Bool { lock.withLock { dropped } }
 
     var name: String { app.map(\.name).flatMap { everything ? nil : $0 } ?? L("alle apps") }
 
@@ -119,7 +140,7 @@ final class MacSoundInput: MeetingInput {
     }
 
     func start(onSound: @escaping (AVAudioPCMBuffer, Double?) -> Void, onLost: @escaping () -> Void) throws {
-        stop()
+        takeDown()
         self.onLost = onLost
         let t = targets(), d = t.all ? CATapDescription(monoGlobalTapButExcludeProcesses: t.objects) : CATapDescription(monoMixdownOfProcesses: t.objects)
         everything = t.all
@@ -147,7 +168,7 @@ final class MacSoundInput: MeetingInput {
             guard status == noErr, let proc else { throw Failure(step: "proc", status: status) }
             status = AudioDeviceStart(device, proc)
             guard status == noErr else { throw Failure(step: "start", status: status) }
-        } catch { stop(); throw error }
+        } catch { takeDown(); throw error }
     }
 
     /// Every other second: another output device, or a helper of the app that came or went.
@@ -162,8 +183,14 @@ final class MacSoundInput: MeetingInput {
         if status != noErr { onLost?() }
     }
 
-    /// In this order: no sound any more, then the device, then the tap.
+    /// Never waits for the user: while macOS still asks, the start itself cleans up when the answer comes.
     func stop() {
+        let still = lock.withLock { dropped = true; return waiting }
+        if !still { takeDown() }
+    }
+
+    /// In this order: no sound any more, then the device, then the tap.
+    private func takeDown() {
         if let proc {
             AudioDeviceStop(device, proc)
             AudioDeviceDestroyIOProcID(device, proc)

@@ -133,6 +133,31 @@ final class AppToolsTests: XCTestCase {
         XCTAssertTrue(prompt.hasPrefix(L("Je bent een assistent voor alles: vragen beantwoorden, uitleggen, meedenken en teksten schrijven, zoals een e-mail, een brief of een recept. Dat doe je meteen zelf, in je antwoord, en daar heb je geen gereedschap, skill of toestemming voor nodig.")))
     }
 
+    /// The director's KLAAR goes out of its answer, so it is kept with the project; the next question makes it open again.
+    func testAProjectOfTheStudioStaysDone() async throws {
+        let (engine, base) = try fakeEngine()
+        defer { engine.terminate() }
+        let s = Settings.shared, saved = (s.appTools, s.skills)
+        defer { (s.appTools, s.skills) = saved }
+        (s.appTools, s.skills) = (true, true)
+        let store = ConversationStore(file: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json"))
+        var c = Conversation()
+        c.studioRole = StudioDefaults.lead
+        store.conversations = [c]
+        let chat = ChatClient()
+        chat.appControl = FakeApp()
+        func run(_ text: String) async throws {
+            chat.send(text: text, attachments: [], in: c.id, store: store, baseURL: base)
+            XCTAssertNil(store.conversations[0].studioDone)
+            for _ in 0..<1000 where chat.isBusy(c.id) { try await Task.sleep(for: .milliseconds(20)) }
+        }
+        try await run("BURENMAIL")
+        XCTAssertEqual(store.conversations[0].messages.last?.text, "Geschreven.")
+        XCTAssertEqual(store.conversations[0].studioDone, true)
+        try await run("en nu?")
+        XCTAssertEqual(store.conversations[0].studioDone, false)
+    }
+
     /// A model that makes a skill of a plain question gets no card, only the word to answer; asked for one, the card comes.
     func testNoSkillForAPlainQuestion() async throws {
         let (engine, base) = try fakeEngine()

@@ -18,7 +18,16 @@ final class MeetingOnlineTests: XCTestCase {
             starts += 1
             self.onSound = onSound
         }
-        func stop() { onSound = nil }
+        func stop() { onSound = nil; answer = nil }
+        /// As macOS does the first time: nothing comes back until the user has answered.
+        var asks = false
+        var answer: (@MainActor (Error?) -> Void)?
+        func startAside(onSound: @escaping (AVAudioPCMBuffer, Double?) -> Void, onLost: @escaping () -> Void, done: @escaping @MainActor (Error?) -> Void) -> Bool {
+            guard asks else { return false }
+            starts += 1
+            answer = { [weak self] in if $0 == nil { self?.onSound = onSound }; done($0) }
+            return true
+        }
     }
     /// The Mac's clock, in the hands of the test.
     final class Hands: @unchecked Sendable { var now = 1_000.0 }
@@ -173,6 +182,43 @@ final class MeetingOnlineTests: XCTestCase {
         XCTAssertEqual(old.state, .recording)
         second(mic, nil)
         XCTAssertNil(s.others(try XCTUnwrap(old.stop()).id))
+    }
+
+    /// macOS asks the user the first time, and holds up whoever waits for it: the recording goes on, the page says why the others are
+    /// not heard, and pause, another app and stop do not wait either.
+    func testTheRecordingGoesOnWhileMacOSAsks() async throws {
+        let s = store(), mic = MeetingTests.FakeInput(), others = FakeOthers(), r = recorder(s, mic, others)
+        others.asks = true
+        await r.start(online: true, app: CallApp.all[0])
+        XCTAssertEqual(r.state, .recording)
+        XCTAssertNil(r.trouble, "a start of a moment is no news")
+        second(mic, nil); second(mic, nil)
+        for _ in 0..<21 { r.tick(now: Date() + 6) }
+        XCTAssertEqual(r.trouble, .asking)
+        XCTAssertEqual(others.starts, 1, "asked once, not every five seconds")
+        // another app chosen meanwhile: that one is taken after the answer
+        let zoom = try XCTUnwrap(CallApp.all.first { $0.name == "Zoom" })
+        r.take(zoom)
+        XCTAssertEqual(others.starts, 1)
+        others.asks = false
+        others.answer?(nil)
+        XCTAssertNil(r.trouble)
+        XCTAssertEqual(r.othersFrom, "Zoom")
+        XCTAssertEqual(others.starts, 2)
+        second(mic, others)
+        // an answer after a pause is for nobody
+        others.asks = true
+        r.pause(); r.resume()
+        let late = others.answer
+        r.pause()
+        late?(nil)
+        XCTAssertEqual(r.state, .paused)
+        XCTAssertNil(r.trouble)
+        r.resume()
+        let m = try XCTUnwrap(r.stop())
+        XCTAssertEqual(m.duration, 3, accuracy: 0.02)
+        XCTAssertNotNil(s.others(m.id))
+        XCTAssertEqual(r.state, .idle)
     }
 
     func testOnlyZerosAreSaidAndNotKept() async throws {
