@@ -185,7 +185,7 @@ def speed(cfg):
 
 def last_answer(t):
     found = re.findall(r"ANTWOORD\W*[:：]\W*(.+)", t, re.I)
-    t = re.sub(r"\\d?frac\{(\d+)\}\{(\d+)\}", r"\1/\2", found[-1]) if found else ""
+    t = re.sub(r"\\?d?frac\{(\d+)\}\{(\d+)\}", r"\1/\2", found[-1]) if found else ""
     return re.sub(r"[*`$\\{}]", "", t).strip().rstrip(".") if found else ""
 
 
