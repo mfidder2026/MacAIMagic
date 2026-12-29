@@ -2739,3 +2739,77 @@ banaan, kers" and "appel, peer, banaan"), also at temperature 0. The likely caus
 
 **Not measured:** other models (DeepSeek reads slowest, so it should gain most), a Mac with less memory, a cluster (nothing is kept there), the quality of
 long answers with and without.
+
+## 68. Splash 1.9.3, and Mistral 5 Nano on Splash (2026-12-29, M4 Max 128 GB)
+
+The catalog names Splash 1.9.3 (`splash-1.9.3-arm64-macos26.tar.gz`, 130,530,151 bytes; the sha256 of the downloaded file is the catalog's) instead of 1.9.1.
+Version 1.9.3 also runs Mistral 5 Nano, which until now had the own engine only.
+
+**Circumstances.** Mains power, battery at 100%, no other engine or build, no swap to speak of, memory pressure 1 all the time. A data folder of its own with
+copies (APFS clones) of the models and of 1.9.1, and an empty Splash `home`: the first start of 1.9.3 removes the unencrypted SSD caches of earlier versions
+there, so the app's own folder was left alone. `tools/engine_compare.py`, temperature 0, 64K context, text only, each engine started anew per round, a forward
+and a reverse round. The script now asks Glimmer and Mistral 5 for a short thought instead of none, as the app does: 1.9.3 treats `none` as low for these
+two, so with `none` the versions might not have done the same.
+
+**1.9.1 against 1.9.3** (tok/s, average of two rounds, each round's value in brackets):
+
+| Task | Qwen4 Q4: 1.9.1 | 1.9.3 | | Glimmer Q4: 1.9.1 | 1.9.3 | |
+|---|---|---|---|---|---|---|
+| Story | 90.4 (91.0 / 89.8) | 97.0 (97.0 / 97.0) | ×1.07 | 29.0 (27.8 / 30.1) | 32.3 (30.9 / 33.7) | ×1.12 |
+| Code | 147.6 (143.6 / 151.7) | 162.9 (161.8 / 164.1) | ×1.10 | 58.1 (57.9 / 58.3) | 58.6 (62.9 / 54.3) | ×1.01 |
+| Changing code | 281.5 (299.3 / 263.7) | 618.2 (593.4 / 643.1) | ×2.20 | 83.6 (81.7 / 85.4) | 84.6 (84.7 / 84.5) | ×1.01 |
+| Explanation | 94.2 (93.4 / 95.0) | 93.0 (90.9 / 95.0) | ×0.99 | 44.8 (45.7 / 43.9) | 37.0 (38.9 / 35.1) | ×0.83 |
+| Thinking | 236.1 (236.7 / 235.5) | 244.1 (234.2 / 253.9) | ×1.03 | 63.5 (64.2 / 62.8) | 64.0 (64.0 / 63.9) | ×1.01 |
+| Writing after a long text | 67.3 (68.0 / 66.7) | 76.0 (75.7 / 76.2) | ×1.13 | 32.4 (31.1 / 33.6) | 32.7 (32.2 / 33.1) | ×1.01 |
+| Reading that text (39,557 / 35,368 tokens) | 1,668 | 1,696 | ×1.02 | 419 | 383 | ×0.91 |
+
+- **Qwen4 writes 7-13% faster** on the story, code and after a long text. The ×2.20 on changing code is not a gain of that size: 1.9.1 wrote 845 and 621 tokens there, 1.9.3
+  497, so they were different texts.
+- **Glimmer is about as fast, and reads 9% slower** (422 / 415 against 392 / 373 tok/s, both rounds the same way; the cause was not looked for). On
+  the explanation the versions wrote texts of different lengths (432 against 287 and 301 tokens).
+- The faster Glimmer the makers report (+42% on code, 1.9.2) is not seen here. Their figures are of an M5 Max; the log says why part of it cannot apply: on
+  this GPU both models run with `bf16 throughout`, the INT8 activations are for an M5 and later.
+- Every answer to the long text had the hidden word.
+
+**What the app reads from Splash.** Console lines now start with the date as well as the time. The app looks for the words ("Loading ·", "Weights loaded",
+"Warming up · 26 of 27 steps") and not for their place, and all three are still written in that form. `timings.prompt_n` no longer counts tokens from the cache (since 1.9.2),
+as on llama-server; the app only uses it in a log line, which is now right. Nothing had to be repaired.
+
+**Through the app's chat** (`SplashIntegrationTests`, 1.9.3): Qwen4, Flash-Next, the Heretic, the 27B, both Glimmers and Nano each answered with thinking off,
+with thinking (46, right), with a web search (Canberra) and about an image ("Rood"); none fell back to the own engine. The start took 23, 75,
+21, 68, 35, 99 and 36 s. Not on this Mac, so not run: Qwen3.6 and Inkling-2-Mini.
+
+**Mistral 5 Nano on Splash.** The file that was here already (unsloth UD-Q8_K_XL, 58 GB) starts on 1.9.3, with the draft
+`tlwu/NemoChonk-Nano-95B-A7B-DFlash2` at commit `9ab9d4a` (1,119,685,744 bytes, sha256 as Hugging Face gives it; the licence is Mistral's own, as for the model). The own engine with MTP 2
+and ngram-mod, as the app starts it; its log shows that it loads the MTP file and accepts 30-76% of the drafts. Splash keeps the conversation in 8 bits
+unless told otherwise, so it was measured with 16 bits (`bf16`, as on the own engine) as well. Tok/s, average of a forward and a reverse round:
+
+| Task | Splash, 16 bit | Splash, 8 bit | own engine | 16 bit / own |
+|---|---|---|---|---|
+| Story | 52.2 (50.7 / 53.6) | 53.5 | 36.9 (36.9 / 36.9) | ×1.41 |
+| Code | 81.2 (78.8 / 83.5) | 85.0 | 44.5 (44.4 / 44.7) | ×1.82 |
+| Changing code | 133.0 (127.5 / 138.5) | 140.4 | 81.7 (81.6 / 81.8) | ×1.63 |
+| Explanation | 67.5 (66.6 / 68.4) | 67.8 | 39.5 (39.4 / 39.5) | ×1.71 |
+| Thinking | 81.2 (82.1 / 80.4) | 81.2 | 46.8 (46.7 / 46.9) | ×1.74 |
+| Writing after a long text (35,498 tokens) | 54.9 (52.8 / 57.0) | 53.2 | 34.0 (33.1 / 34.9) | ×1.61 |
+| Reading that text | 988 | 982 | 432 | ×2.29 |
+| First word after that text | 35.9 s | 36.2 s | 82.1 s | |
+| Highest wired memory of the Mac (2.9 GB before) | 63.4 GB | 63.2 GB | 64.6 GB | |
+| Lowest free memory | 33.2 GB | 33.5 GB | 57.8 GB | |
+
+The free memory on Splash was 52 GB in the first round and 33 GB in the last; the wired memory was the same, so the difference is probably files that macOS keeps in memory (not
+looked into). 16 bits cost next to nothing at this length, and Nano is chosen for its original weights, so the catalog gives it `bf16`, as Glimmer BF16.
+
+**Its Dutch without thinking.** Nano has no off: the app lets it think at low, at most 256 tokens. Two stories and an explanation, eight times each per
+engine at the app's sampling, 16 bits on Splash. None of the 48 repeated itself
+(no five words in a row more than twice). In one of 24 answers on Splash and two of 24 on the own engine Nano went on thinking in the answer: in English, counting
+its words ("r1 bakte2 sinds3 haar4"), after its thought was cut off at 256 tokens. A trial of six before it, on Splash, had one as well. One answer on each engine had
+a stray foreign character in it. So this is Nano's own, not Splash's, and section 60's six of six was too small a number to see it; nothing was
+changed for it. The Dutch has a few wrong words on both ("klimde", "elektrisiteit").
+
+**The makers' figures, not measured here:** 202 tok/s on coding and 4,183 tok/s of reading with Nano on an M5 Max with 36 GB, with 2-bit weights
+(UD-IQ2_XXS), which is another file on another Mac.
+
+**Not measured:** Nano on a Mac with less than 128 GB (the catalog offers it Splash there as well), more than 64K context, 1.9.3 against 1.9.1 on the
+Heretic, Flash-Next, the 27B and Glimmer BF16 (only that they work), temperature 0.6, long agent tasks, the encrypted cache across restarts, and the
+automatic upgrade in the installed app.

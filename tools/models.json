@@ -632,7 +632,24 @@
       "mtp": "file",
       "memory": 58005487520,
       "dense": 10089758624,
-      "recommend": false
+      "recommend": false,
+      "splash": {
+        "draft": [
+          {
+            "local": "dflash2/config.json",
+            "size": 1234,
+            "sha256": "4503db6fc925dc2df52ffd43067e93304b526c1e0c46a9d72ca1ab7c77bba2d3",
+            "url": "https://huggingface.co/tlwu/NemoChonk-Nano-95B-A7B-DFlash2/resolve/9ab9d4aa5aa89e631f4f2e8b640e96e03943abd6/config.json"
+          },
+          {
+            "local": "dflash2/model.safetensors",
+            "size": 1119685744,
+            "sha256": "928390b772c95b052c76b27d497ac7e5ba568f4556c11dc439517a38f58bcf53",
+            "url": "https://huggingface.co/tlwu/NemoChonk-Nano-95B-A7B-DFlash2/resolve/9ab9d4aa5aa89e631f4f2e8b640e96e03943abd6/model.safetensors"
+          }
+        ],
+        "kvFormat": "bf16"
+      }
     },
     {
       "id": "inkling-2-mini-q4",

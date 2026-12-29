@@ -12,7 +12,8 @@ The second half runs in reverse order, so heat and leftovers in memory cannot fa
 While an engine runs, the lowest free memory and the highest pressure level are noted; under 9 GB free or at pressure 4 the
 engine this script started is stopped and the run ends.
 
-Usage: tools/engine_compare.py <out.json> [engines, default mtplx,splash,own; splash@<version> for an earlier Splash]
+Usage: tools/engine_compare.py <out.json> [engines, default mtplx,splash,own; splash@<version> for an earlier Splash, splash:<kv format>
+       for another way to keep the conversation than the catalog's, e.g. splash:bf16]
 Needs: the app without a running model (MACAIMAGIC_DATA=<folder> uses another data folder than the app's), MTPLX with its model in ~/.mtplx/models, Splash installed by the app.
 Results: docs/RESEARCH.md sections 35 and 50.
 """
@@ -53,12 +54,14 @@ def command(engine):
                 "--mtp", "--fan-mode", "default", "--scheduler-mode", "serial", "--context-window", "65536", "--ssd-session-cache", "off",
                 "--no-stats-footer"], env
     if engine.startswith("splash"):
+        engine, _, kv = engine.partition(":")
+        kv = kv or INFO.get("splash", {}).get("kvFormat")
         SPLASH = APP + "/Splash/" + (engine.split("@", 1)[1] if "@" in engine else SPLASH_VERSION)
         env.update(HOME=APP + "/Splash/home", PYTHONDONTWRITEBYTECODE="1", SPLASH_APP_PID=str(os.getpid()))
         return [SPLASH + "/python/bin/python3", "-B", "-u", SPLASH + "/install/launcher.py", "serve", "--model", "local/" + ID,
                 "--model-dir", FIRST, "--draft-model", MODEL + "/dflash2", "--host", "127.0.0.1", "--port", str(PORT),
                 "--max-context", "65536", "--max-memory", "116G", "--offline", "--idle-release", "off", "--language-only",
-                *(["--kv-format", INFO["splash"]["kvFormat"]] if INFO.get("splash", {}).get("kvFormat") else [])], env
+                *(["--kv-format", kv] if kv else [])], env
     return [ROOT + "/engine/bin/llama-server", "--model", FIRST, "--host", "127.0.0.1", "--port", str(PORT),
             "--ctx-size", "65536", "--n-gpu-layers", "999", "--flash-attn", "on", "--ubatch-size", "1024", "--batch-size", "2048", "--fit", "off",
             "--threads", "12", "--poll", "0", "--parallel", "1", "--jinja", "--reasoning-format", "deepseek", "--metrics", "--alias", "q",
@@ -82,10 +85,17 @@ def memory():
     return pages * size / 1e9, int(level)
 
 
+def wired():
+    """Wired memory of the whole Mac in GB: what an engine holds for the GPU, and macOS's own part."""
+    out = subprocess.run(["vm_stat"], capture_output=True, text=True).stdout
+    return int(re.search(r"Pages wired down:\s+(\d+)", out).group(1)) * int(re.search(r"page size of (\d+)", out).group(1)) / 1e9
+
+
 def guard(p, seen):
     while p.poll() is None:
         free, level = memory()
         seen["free"], seen["pressure"] = min(seen["free"], round(free, 1)), max(seen["pressure"], level)
+        seen["wired"] = max(seen["wired"], round(wired(), 1))
         if free < 9 or level >= 4:
             seen["stopped"] = True
             print(f"GUARD: {free:.1f} GB free, pressure {level}: the engine is stopped", flush=True)
@@ -101,7 +111,7 @@ def start(engine):
     log.flush()
     t = time.time()
     p = subprocess.Popen(cmd, env=env, stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
-    seen = {"free": 1e9, "pressure": 1}
+    seen = {"free": 1e9, "pressure": 1, "wired": 0, "wired_before": round(wired(), 1)}
     threading.Thread(target=guard, args=(p, seen), daemon=True).start()        # loading is watched too
     while time.time() - t < 900:
         if p.poll() is not None:
@@ -137,7 +147,13 @@ def ask(engine, prompt, think, n, sampling):
     if INFO["name"].startswith("Qwen4"):
         # Qwen4's template knows off, low, high and xhigh only, and refuses an effort beside thinking off (as ChatClient)
         body["chat_template_kwargs"]["reasoning_effort"] = "high" if think else "off"
-    if engine.startswith("splash") and not think:
+    family = INFO.get("family")
+    if family in ("glimmer", "mistral5"):
+        # no off either: without thinking the app asks a short thought (ChatClient), the same for every engine and version
+        body["chat_template_kwargs"] = {"enable_thinking": True, "reasoning_effort": ("medium" if family == "glimmer" else "high") if think else "low"}
+        if not think:
+            body.update(thinking_budget_tokens=256, thinking_token_budget=256, max_tokens=n + 256)
+    elif engine.startswith("splash") and not think:
         body["reasoning_effort"] = "none"
     if engine == "mtplx":
         body["model"] = MTPLX_MODEL
@@ -177,6 +193,8 @@ def long_text():
 
 results = []
 modes = {"temp0": {"temperature": 0}, "temp0.6": {"temperature": 0.6, "top_p": 0.95, "top_k": 20, "seed": 7}}
+if os.environ.get("MACAIMAGIC_COMPARE_MODES"):           # e.g. temp0: only that round
+    modes = {k: modes[k] for k in os.environ["MACAIMAGIC_COMPARE_MODES"].split(",")}
 for order, engines in (("forward", ENGINES), ("reverse", ENGINES[::-1])):
     for mode, sampling in modes.items():
         for engine in engines:
@@ -201,7 +219,7 @@ for order, engines in (("forward", ENGINES), ("reverse", ENGINES[::-1])):
                     print(f"{order} {mode} {engine:6} long         write {r['write']:6.1f} tok/s  first {r['first']:5.2f} s ({r['prompt_tokens']} tokens, "
                           f"~{r['read']:.0f} tok/s)  word found: {'KORENBLOEM' in r['text'].upper()}", flush=True)
                 row["memory"] = dict(seen)
-                print(f"{order} {mode} {engine:6} loaded in {load:.1f} s, lowest free memory {seen['free']} GB, pressure {seen['pressure']}", flush=True)
+                print(f"{order} {mode} {engine:6} loaded in {load:.1f} s, lowest free memory {seen['free']} GB, pressure {seen['pressure']}, wired {seen['wired_before']} -> {seen['wired']} GB", flush=True)
                 results.append(row)
                 json.dump(results, open(OUT, "w"), ensure_ascii=False, indent=1)
             finally:

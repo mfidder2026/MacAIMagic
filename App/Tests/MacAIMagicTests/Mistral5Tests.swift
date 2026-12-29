@@ -11,13 +11,26 @@ final class Mistral5Tests: XCTestCase {
             let m = try model(id)
             XCTAssertEqual(m.family, "mistral5")
             XCTAssertNotNil(c.vision(for: m))
-            XCTAssertNil(m.splash, "Splash does not know it: it runs on the own engine")
             XCTAssertTrue(AppState.readsImages(m, on: .llama))
             for gb: UInt64 in [8, 16, 24, 32, 48, 64, 96, 128] {
                 XCTAssertNotEqual(SystemCheck.recommended(c.models, physical: gb << 30)?.id, id, "\(gb) GB")
             }
         }
         for gb: UInt64 in [96, 128] { XCTAssertEqual(MemoryPlanner.fit(try model("mistral-5-nano"), physical: gb << 30), .fits, "\(gb) GB") }
+    }
+
+    /// Splash runs Nano since 1.9.3 (RESEARCH §68), with the conversation in 16 bits as on the own engine; Flash has no draft.
+    @MainActor func testNanoRunsOnSplashInFullPrecision() throws {
+        let nano = try model("mistral-5-nano")
+        XCTAssertEqual(nano.splash?.kvFormat, "bf16")
+        XCTAssertTrue(AppState.readsImages(nano, on: .splash))
+        XCTAssertNil(try model("mistral-5-flash-compact").splash)
+        let plan = MemoryPlan(physical: 128 << 30, gpuLimit: 116 << 30, suggestedWiredLimitMB: 0, dense: 10 << 30, experts: 45 << 30,
+                              engram: 0, overhead: 2 << 30, layers: 72, hostExpertLayers: [], gpuExperts: 45 << 30, cpuExperts: 0,
+                              expertCache: 0, tensorSplit: [], threads: 12, contextSize: 65_536, warnings: [])
+        let args = EngineController(port: 1).splashArguments(model: nano, shards: [URL(fileURLWithPath: "/n.gguf")], plan: plan, vision: nil,
+                                                             splashDraft: URL(fileURLWithPath: "/d"), gpuWorkingSet: 116 << 30)
+        XCTAssertEqual(args.firstIndex(of: "--kv-format").map { args[$0 + 1] }, "bf16")
     }
 
     /// Its template stops on any effort but low, high and max, also on the app's Gemiddeld.
