@@ -77,6 +77,16 @@ def kept(p):
     return [json.loads(l) for l in open(p, encoding="utf-8")] if os.path.exists(p) else []
 
 
+def lighter(cfg, times):
+    """After a stop for lack of memory: two more expert layers to the processor each time. The answers stay the same model's, only slower."""
+    c = cfg["command"]
+    if times and "--n-cpu-moe" in c:
+        i = c.index("--n-cpu-moe") + 1
+        c[i] = str(int(c[i]) + 2 * times)
+        print(f"  {c[i]} expert layers on the processor", flush=True)
+    return cfg
+
+
 def part(cfg, seed):
     """Asks what is still open; True when nothing is left."""
     done = {(r["category"], r["key"]) for r in kept(path(cfg, seed))}
@@ -84,7 +94,7 @@ def part(cfg, seed):
     if not todo: return True
     print(f"{time.strftime('%H:%M')} {cfg['id']} seed {seed}: {len(todo)} questions", flush=True)
     streams(cfg)
-    e, halt, lock = mc.Engine(cfg, PARALLEL), threading.Event(), threading.Lock()
+    e, halt, lock = mc.Engine(cfg, 2 if cfg["planGB"] > 95 else PARALLEL), threading.Event(), threading.Lock()
 
     def guard():
         while not halt.wait(2):
@@ -175,7 +185,7 @@ if __name__ == "__main__":
     seeds, names = [int(x) for x in rest[1].split(",")], rest[2:]
     os.makedirs(OUT, exist_ok=True)
     signal.signal(signal.SIGTERM, lambda *_: os._exit(1))
-    todo, failed = [(seed, n) for seed in seeds for n in names], collections.Counter()
+    todo, failed, short = [(seed, n) for seed in seeds for n in names], collections.Counter(), collections.Counter({"glm-5.3-flash-compact": 1})
     while todo:
         while app_open() or battery() < 50: time.sleep(20)
         for job in todo:
@@ -185,13 +195,15 @@ if __name__ == "__main__":
             time.sleep(60)              # still downloading
             continue
         try:
+            lighter(cfg, short[job[1]])
             if part(cfg, job[0]): todo.remove(job)
             elif not app_open() and battery() >= 35: failed[job] += 1
         except (RuntimeError, OSError) as err:
             print(f"  FAILED: {err}", flush=True)
             failed[job] += 1
-        if failed[job] == 3:
-            print(f"{time.strftime('%H:%M')} {job[1]}: given up after three tries", flush=True)
+            short[job[1]] += "lack of memory" in str(err)
+        if failed[job] == 5:
+            print(f"{time.strftime('%H:%M')} {job[1]}: given up after five tries", flush=True)
             todo.remove(job)
         time.sleep(10)
     show()
