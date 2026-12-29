@@ -19,7 +19,7 @@ final class Mistral5Tests: XCTestCase {
         for gb: UInt64 in [96, 128] { XCTAssertEqual(MemoryPlanner.fit(try model("mistral-5-nano"), physical: gb << 30), .fits, "\(gb) GB") }
     }
 
-    /// Splash runs Nano since 1.9.3 (RESEARCH §68), with the conversation in 16 bits as on the own engine; Flash has no draft.
+    /// Splash runs Nano since 1.9.3 (RESEARCH §69), with the conversation in 16 bits as on the own engine; Flash has no draft.
     @MainActor func testNanoRunsOnSplashInFullPrecision() throws {
         let nano = try model("mistral-5-nano")
         XCTAssertEqual(nano.splash?.kvFormat, "bf16")

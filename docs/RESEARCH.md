@@ -2740,7 +2740,27 @@ banaan, kers" and "appel, peer, banaan"), also at temperature 0. The likely caus
 **Not measured:** other models (DeepSeek reads slowest, so it should gain most), a Mac with less memory, a cluster (nothing is kept there), the quality of
 long answers with and without.
 
-## 68. Splash 1.9.3, and Mistral 5 Nano on Splash (2026-12-29, M4 Max 128 GB)
+## 68. The warning of section 47 came while nothing was wrong (2026-12-28, M4 Max)
+
+While the README's pictures were taken with Qwen3.8-Flash-Next, the app said that another program used the GPU, and the model wrote mostly 90-130 tokens
+a second. The GPU's memory, logged during one of those runs:
+
+| | GPU allocated / resident | Apart |
+|---|---|---|
+| no model loaded | 7.36 / 0.80 GB | 6.6 GB |
+| the model writes | 93.5-95.1 / 86.6-88.7 GB | about the same |
+
+Some forty processes used the GPU then, and what they keep there need not be resident. Section 47 took 0.7 GB for normal without a model; that holds for a
+Mac with little open. So the app now reads the gap as the engine starts, and warns at 4 GB on top of it. Programs opened later make it grow too:
+when the gap is over the limit for 3 seconds and the model still writes at half its best speed or more, that gap becomes the normal one. In section 47 a
+model that was pushed out wrote a tenth of its speed or less.
+
+What this misses: when programs that kept memory at the start have quit, a model that is pushed out by less than their share plus 4 GB gives no warning.
+What can still be wrong: programs opened after the last answer, while the model reads a long question; it goes as soon as the model writes at its speed.
+
+Tested with the numbers above in `SlowdownTests`. Not measured: the new rule in the app with a model loaded, and a real program that pushes it out.
+
+## 69. Splash 1.9.3, and Mistral 5 Nano on Splash (2026-12-29, M4 Max 128 GB)
 
 The catalog names Splash 1.9.3 (`splash-1.9.3-arm64-macos26.tar.gz`, 130,530,151 bytes; the sha256 of the downloaded file is the catalog's) instead of 1.9.1.
 Version 1.9.3 also runs Mistral 5 Nano, which until now had the own engine only.
