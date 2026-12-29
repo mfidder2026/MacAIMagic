@@ -33,6 +33,19 @@ KEY = {(c, k): check for c, k, _, check, _ in QUESTIONS}
 mc.THINK, PARALLEL, ROOM = 16_000, 3, 4_000
 
 
+def memory():
+    """Wired, and what macOS can hand out: free pages and files it only keeps in case they are read again (also the active ones, which
+    model_compare.py's count leaves out: with a download beside the measurement that was 7 GB). None left once the Mac swaps."""
+    out = subprocess.run(["vm_stat"], capture_output=True, text=True).stdout
+    get = lambda k: int(re.search(rf"{k}:\s+(\d+)", out)[1]) * 16384 / 1e9
+    swap = float(re.search(r"used = ([\d.]+)M", subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout)[1])
+    return get("Pages wired down"), 0 if swap > SWAP + 2000 else get("Pages free") + get("File-backed pages")
+
+
+SWAP = float(re.search(r"used = ([\d.]+)M", subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout)[1])
+mc.vm = memory
+
+
 def app_open():
     return subprocess.run(["pgrep", "-f", "/Applications/MacAIMagic.app/"], capture_output=True).returncode == 0
 
@@ -185,7 +198,7 @@ if __name__ == "__main__":
     seeds, names = [int(x) for x in rest[1].split(",")], rest[2:]
     os.makedirs(OUT, exist_ok=True)
     signal.signal(signal.SIGTERM, lambda *_: os._exit(1))
-    todo, failed, short = [(seed, n) for seed in seeds for n in names], collections.Counter(), collections.Counter({"glm-5.3-flash-compact": 1})
+    todo, failed, short = [(seed, n) for seed in seeds for n in names], collections.Counter(), collections.Counter({"glm-5.3-flash-compact": 2})
     while todo:
         while app_open() or battery() < 50: time.sleep(20)
         for job in todo:
