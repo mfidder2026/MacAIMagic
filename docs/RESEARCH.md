@@ -2939,3 +2939,56 @@ later and changes code slower. The larger gain is probably on a 64 GB Mac, where
 18-26 tok/s here. That is an expectation: a real 64 GB Mac was not tried, and on this Mac the files may partly have been in memory already.
 
 **Not measured:** images, a Mac with 64 GB, our engine with an expert cache of the same size, conversations over 36,000 tokens, a temperature above 0.
+
+## 72. Looped: Qwen4 with its middle layers run two or three times (2026-12-29, M4 Max 128 GB)
+
+A looped model runs its middle layers two or three times per token through a small adapter. The makers' aim is less thinking for the same answers. The question was
+whether it is worth an option in the app, for Qwen4-35B-A3B and for Qwen3.8-Flash-Next.
+
+**Qwen4: Splash 1.9.3, which the app already installs, supports it** (`--loop-adapter FOLDER`). Measured with `sliderforthewin/Looped-Qwen4-35B-A3B` (Jason Titus, MIT) at commit
+`1574631bdf25566d969a65292cc41234da4228c8`, `mlx/default_t2` and `mlx/default_t3` (24 MB each, sha256 as Hugging Face gives it), on the app's own Qwen4 Q4 with its
+draft model, 64K context, text only, at most 42 GB.
+
+**Speed** (tok/s; average of three rounds in the orders 1-2-3, 3-2-1, 2-1-3, the engine started anew each time; lowest and highest round in brackets; the app closed, 89-91 GB free):
+
+| Task | plain | 2 passes | 3 passes |
+|---|---|---|---|
+| Story | 90.9 (88.8-92.9) | 65.3 (60.2-71.5) | 56.0 (54.4-57.1) |
+| Code | 172.2 (165.5-183.5) | 112.8 (109.9-115.6) | 96.7 (92.4-103.4) |
+| Changing code | 623.8 (582.9-645.4) | 430.1 (396.0-468.1) | 319.2 (306.0-327.9) |
+| Explanation | 96.5 (93.9-99.2) | 77.1 (73.1-82.9) | 58.7 (56.2-63.4) |
+| Thinking | 240.1 (226.3-256.9) | 169.4 (164.9-175.7) | 134.2 (130.1-137.6) |
+| Writing after a long text (35,494 tokens) | 93.2 (92.7-93.7) | 71.5 (68.1-76.7) | 52.9 (50.8-55.2) |
+| First word after that text | 20.8 s | 30.7 s | 39.0 s |
+| Highest wired memory of the Mac | 27.6 GB | 28.1 GB | 28.3 GB |
+
+So two passes write 20-35% slower and three passes 38-49%, and a long text takes 1.5 and 1.9 times as long to read.
+
+**Answers.** The 22 questions of `tools/model_compare.py`, four seeds each, thinking on, 88 answers per arm, four at a time:
+
+| | plain | 2 passes | 3 passes |
+|---|---|---|---|
+| Average score | 88.3% | 89.2% | 91.5% |
+| Wholly right | 71 | 71 | 72 |
+| Tokens per answer, average / median | 1,233 / 629 | 1,165 / 634 | 1,199 / 633 |
+| Code (20 answers) | 55% | 65% | 75% |
+
+Against plain, resampling the questions: score +0.9 points (95%: -6.1 to +6.8) and +3.2 (-1.3 to +8.0); tokens -68 (-190 to +105) and -34 (-177 to +110). Nothing here is
+distinguishable from chance, the code score included: it rests on five questions.
+
+**Two earlier speed rounds were thrown out.** They ran while the owner's app was open with Mistral 5 Nano loaded but idle (about 15 GB free): plain Qwen4 gave 98 and then 202 tok/s on the
+same task. With the app closed the spread went. A remote-control program that shares the screen ran in the good rounds too, so that was not it. The cause
+was not looked for further. The questions were asked in those circumstances as well; that touches their time, which is therefore not given, not their text.
+
+**What others found.** The maker's own scorecard: accuracy equal (82.6 against 82.0%, p = 0.80), 49% less thinking on planning, 46% less on repairing bugs, none on open mathematics. An independent
+check (bojieli/looped-qwen-controlled) found no consistent gain for Qwen4, which already thinks briefly, and did for Qwen3.5 and 3.6. Our questions have no long planning or bug-repair
+tasks, so the maker's best case was not tried here.
+
+**Qwen3.8-Flash-Next: not run.** Splash 1.9.3 cannot load that adapter (alesha-pro, MIT, 268 MB); only an unmerged, unreviewed community change (Splash pull request 921) can, and it
+conflicts with the current version. Recounted from the maker's published answers (731 questions, their hardware): 619 against 626 right (p = 0.40), 34% fewer tokens, LiveCodeBench 136 against 150 of 175
+(p = 0.004; 17 of the 18 wins are where the plain model reached the token limit), HumanEval+ without thinking 138 against 131 (p = 0.04, worse). The maker's speed falls from 133 to about 91 tok/s.
+
+**Conclusion.** Not in the app. For Qwen4 it costs a fifth to half of the speed and gives nothing that could be shown here; someone who wants less thinking has the low effort. For Flash-Next
+it is worth measuring once Splash itself supports it.
+
+**Not measured:** images, Qwen3.6 with a looped adapter, long planning or repair tasks, a Mac with less memory.
