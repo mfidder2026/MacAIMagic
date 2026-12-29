@@ -23,6 +23,10 @@ Commit on `main` and push: the other machine only sees `main`.
 
 **Last WinAIMagic commit taken over: `2eb139f`** (2026-12-07: WinAIMagic 1.14.21 published; considered 2026-12-07). Everything after it has not been considered for the Mac yet.
 
+**Taken over ahead of the rest (2026-12-28, on the owner's request):** `e941707` (WinAIMagic 1.14.61), adapted: create_skill goes along only once the user
+says "skill", and the prompt first says what the model is for. The Mac's prompt also names create_skill from that moment: without that line Ling missed
+3 of 24 real requests here (RESEARCH §66). The commits between `2eb139f` and `e941707` are still to be considered, so the marker stays.
+
 **Taken over from `64431fd` … `2eb139f` (2026-12-07, on the M4 Max with 128 GB):**
 - `6afe5fa`, adapted: Qwen4-35B-A3B Q4 in the catalog (same files and hashes, vision `qwen4`, not recommended), patch
   `0003-qwen4.patch`, and Qwen4's thinking efforts (low, high, xhigh, off). Its template was read here: it refuses any

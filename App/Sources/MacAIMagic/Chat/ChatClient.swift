@@ -818,6 +818,9 @@ final class ChatClient: ObservableObject {
         case "app_status":
             return (appControl?.status() ?? "MacAIMagic \(Paths.appVersion ?? ""). No more status is available here.", false)
         case "create_skill":
+            guard let c = store.conversations.first(where: { $0.id == id }), AppTools.asksForSkill(c.messages) else {
+                return ("No skill was made: the user did not ask for one. Do not try again. Do what the user asked in their last message now, in your answer.", true)
+            }
             guard let skill = AppTools.skill(call) else {
                 return ("Error: give a name (letters, digits, hyphens) and the instructions. Call create_skill again with that fixed.", false)
             }
@@ -825,7 +828,7 @@ final class ChatClient: ObservableObject {
             let replaces = AppTools.replaces(skill.name)
             let title = replaces == "own" ? L("Skill vervangen: \(skill.name)") : replaces == "builtin" ? L("Eigen versie van een ingebouwde skill: \(skill.name)") : L("Skill maken: \(skill.name)")
             guard await ask(Approval(conversation: id, call: call, title: title, detail: skill.text)) else {
-                return ("The user did not want this skill. Ask what they want instead.", true)
+                return ("The user did not approve this skill. Do not make it again unless they ask. If their message asked for something else, answer that now; otherwise ask what they want changed.", true)
             }
             do {
                 let file = try AppTools.writeSkill(skill.name, skill.text)
@@ -1271,7 +1274,7 @@ final class ChatClient: ObservableObject {
         if agentOfStudio { tools.removeAll { ($0["function"] as? [String: Any])?["name"] as? String == TaskTool.toolName } }
         if !agentOfStudio {
             for set in AgentTools.all where set.isOn { tools += set.definitions }
-            if s.appTools, let control = appControl { tools += AppTools.definitions(skills: s.skills, settings: control.settingNames) }
+            if s.appTools, let control = appControl { tools += AppTools.definitions(skills: s.skills && speaksOfSkill, settings: control.settingNames) }
         }
         if Self.runStudio?.isLead == true { tools += StudioTools.definitions }
         else if let run = Self.runStudio {
@@ -1286,6 +1289,12 @@ final class ChatClient: ObservableObject {
             tools += mcp.definitions(loaded: loadedConnectors)
         }
         return tools
+    }
+
+    /// Making a skill is there from the moment the user speaks of one, and stays for the rest of the conversation.
+    private var speaksOfSkill: Bool {
+        guard let id = Self.runConversation, let c = runStore?.conversations.first(where: { $0.id == id }) else { return false }
+        return AppTools.asksForSkill(c.messages)
     }
 
     /// The memory as this conversation got it at its start: nothing for one that began while it was off, whatever the
@@ -1371,7 +1380,7 @@ final class ChatClient: ObservableObject {
                 system += "\n\n" + section
             }
         }
-        if s.appTools && appControl != nil && !Self.runWeb { system += "\n\n" + AppTools.promptSection(skills: s.skills) }
+        if s.appTools && appControl != nil && !Self.runWeb { system += "\n\n" + AppTools.promptSection(skill: s.skills && speaksOfSkill) }
         if Self.runWeb ? WorkspaceTools.workspace != nil : offersSteps {
             system += "\n\n" + L("Werk je aan een taak van drie stappen of meer, zet die dan eerst op met task_list en werk de lijst bij als een stap begint of klaar is. De gebruiker ziet de lijst boven het invoerveld.")
         }

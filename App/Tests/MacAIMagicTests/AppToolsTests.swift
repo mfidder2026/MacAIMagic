@@ -24,6 +24,19 @@ private final class FakeApp: AppControlling {
 
 @MainActor
 final class AppToolsTests: XCTestCase {
+    private func fakeEngine() throws -> (Process, URL) {
+        let port = Int.random(in: 48_100...49_900)
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+        p.arguments = ["-I", fixtures.appendingPathComponent("fake_engine.py").path, String(port)]
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardError = FileHandle.nullDevice
+        try p.run()
+        XCTAssertTrue(String(decoding: out.fileHandleForReading.availableData, as: UTF8.self).contains("READY"))
+        return (p, URL(string: "http://127.0.0.1:\(port)")!)
+    }
+
     func testHelpListsAndFinds() {
         let list = AppTools.help(ToolCall(id: "1", name: "app_help", arguments: "{}"))
         XCTAssertTrue(list.contains("- skills:") || list.contains("skills"), list.prefix(300).description)
@@ -77,18 +90,88 @@ final class AppToolsTests: XCTestCase {
         XCTAssertFalse(AppControl.setting("thinking")!.setting.set("misschien"))
     }
 
+    /// What the user, the model, a tool and the app say of a skill: only the user's own words count.
+    func testAskingForASkill() {
+        func asks(_ text: String, _ role: ChatMessage.Role = .user, automatic: Bool? = nil) -> Bool {
+            AppTools.asksForSkill([ChatMessage(role: role, text: text, automatic: automatic)])
+        }
+        for yes in ["Maak een skill voor C64", "Create a skill", "Erstelle einen Skill", "Crée un skill", "pas mijn c64-skill aan", "SKILLS?"] { XCTAssertTrue(asks(yes), yes) }
+        for no in ["Schrijf een e-mail", "a skilled worker", "a skillful cook", ""] { XCTAssertFalse(asks(no), no) }
+        XCTAssertFalse(asks("Zal ik een skill maken?", .assistant))
+        XCTAssertFalse(asks("make a skill", .tool))
+        XCTAssertFalse(asks("make a skill", automatic: true))
+    }
+
+    /// create_skill goes along from the moment the user speaks of a skill, and stays; the prompt does not bring it up, and
+    /// says first that the model answers and writes by itself.
+    func testTheSkillToolGoesAlongWhenAsked() {
+        let s = Settings.shared
+        let saved = (s.appTools, s.skills)
+        defer { (s.appTools, s.skills) = saved }
+        (s.appTools, s.skills) = (true, true)
+        let store = ConversationStore(file: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json"))
+        let id = store.conversations[0].id
+        let app = FakeApp()
+        let chat = ChatClient()
+        chat.appControl = app
+        chat.runStore = store
+        func offered(_ text: String) -> Bool {
+            store.update(id) { $0.messages += [ChatMessage(role: .user, text: text), ChatMessage(role: .assistant, text: "Goed.")] }
+            let names = ChatClient.$runConversation.withValue(id) { chat.currentTools.compactMap { ($0["function"] as? [String: Any])?["name"] as? String } }
+            XCTAssertTrue(names.contains("app_action"))
+            return names.contains(AppTools.createSkill)
+        }
+        XCTAssertFalse(offered("Hoe laat gaat de zon onder?"))
+        XCTAssertTrue(offered("Maak daar een skill van"))
+        XCTAssertTrue(offered("Zet er ook een voorbeeld in"))
+        s.skills = false
+        XCTAssertFalse(offered("En nog een skill"))
+
+        XCTAssertTrue(AppTools.promptSection(skill: true).contains(AppTools.createSkill))
+        let prompt = AppTools.promptSection(skill: false)
+        XCTAssertFalse(prompt.contains(AppTools.createSkill))
+        XCTAssertTrue(prompt.hasPrefix(L("Je bent een assistent voor alles: vragen beantwoorden, uitleggen, meedenken en teksten schrijven, zoals een e-mail, een brief of een recept. Dat doe je meteen zelf, in je antwoord, en daar heb je geen gereedschap, skill of toestemming voor nodig.")))
+    }
+
+    /// A model that makes a skill of a plain question gets no card, only the word to answer; asked for one, the card comes.
+    func testNoSkillForAPlainQuestion() async throws {
+        let (engine, base) = try fakeEngine()
+        defer { engine.terminate() }
+        let s = Settings.shared
+        let saved = (s.appTools, s.skills, s.rightSystemChange)
+        defer { (s.appTools, s.skills, s.rightSystemChange) = saved }
+        (s.appTools, s.skills, s.rightSystemChange) = (true, true, "ask")
+        let app = FakeApp()
+        func run(_ text: String) async throws -> (cards: Int, messages: [ChatMessage]) {
+            let store = ConversationStore(file: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json"))
+            let c = Conversation()
+            store.conversations = [c]
+            let chat = ChatClient()
+            chat.appControl = app
+            chat.send(text: text, attachments: [], in: c.id, store: store, baseURL: base)
+            var cards = 0
+            let start = Date()
+            while chat.isBusy(c.id) && Date().timeIntervalSince(start) < 20 {
+                if let a = chat.approvals[c.id] { cards += 1; chat.answer(a, allow: false) }   // never written: the user's own folder
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            XCTAssertFalse(chat.isBusy(c.id))
+            return (cards, store.conversations[0].messages)
+        }
+        let plain = try await run("BURENMAIL schrijf een korte e-mail aan mijn buren")
+        XCTAssertEqual(plain.cards, 0)
+        XCTAssertTrue(plain.messages.contains { $0.role == .tool && $0.text.contains("did not ask for one") })
+        XCTAssertEqual(plain.messages.last?.role, .assistant)
+        XCTAssertFalse(plain.messages.last?.text.isEmpty ?? true)
+        let asked = try await run("BURENMAIL maak hier een skill van")
+        XCTAssertEqual(asked.cards, 1)
+        XCTAssertTrue(asked.messages.contains { $0.role == .tool && $0.text.contains("did not approve this skill") })
+    }
+
     /// The chat client asks first and runs an action that stops the engine only once the answer is done.
     func testAnActionThatStopsTheEngineWaitsForTheAnswer() async throws {
-        let port = Int.random(in: 48_100...49_900)
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
-        p.arguments = ["-I", fixtures.appendingPathComponent("fake_engine.py").path, String(port)]
-        let out = Pipe()
-        p.standardOutput = out
-        p.standardError = FileHandle.nullDevice
-        try p.run()
+        let (p, base) = try fakeEngine()
         defer { p.terminate() }
-        XCTAssertTrue(String(decoding: out.fileHandleForReading.availableData, as: UTF8.self).contains("READY"))
         let s = Settings.shared
         let saved = (s.appTools, s.rightSystemChange)
         defer { (s.appTools, s.rightSystemChange) = saved }
@@ -100,7 +183,7 @@ final class AppToolsTests: XCTestCase {
         let app = FakeApp()
         let chat = ChatClient()
         chat.appControl = app
-        chat.send(text: "APPACTIE stop de engine", attachments: [], in: c.id, store: store, baseURL: URL(string: "http://127.0.0.1:\(port)")!)
+        chat.send(text: "APPACTIE stop de engine", attachments: [], in: c.id, store: store, baseURL: base)
         try await waitUntil { chat.approvals[c.id] != nil }
         XCTAssertEqual(chat.approvals[c.id]?.title, "Engine stoppen")
         XCTAssertEqual(app.ran, [], "nothing before the card")

@@ -2703,6 +2703,30 @@ in a full stop with the day after it.
 
 **Not measured:** a real recording with its hearing mistakes, other models, the app's own engine (which gets a schema), a Mac with less memory, other languages.
 
+## 66. A skill only when the user asks for one (2026-12-28, M4 Max 128 GB)
+
+WinAIMagic 1.14.61 (`e941707`) found that Ling-3.0-tiny made a skill of plain questions ("write a short email to my neighbours"). Measured here through the
+app's own chat code (`SkillAskingIntegrationTests`), Ling-3.0-tiny Q4 on the app's own engine, skills, app and system tools on, no work folder, nine plain
+questions in Dutch and English, the app in Dutch and in English.
+
+| Plain questions | before | now |
+|---|---|---|
+| thinking off: a skill tried | 3 of 54 | 0 of 36 |
+| thinking off: another tool used | 18 of 54 | 3 of 36 |
+| thinking on (with and without web): a skill tried | 0 of 54 | 0 of 36 |
+
+So the fault is here too, but rarer than on the PC, and only seen with thinking off. The test counts any text as an answer, also a poor one: before, one
+thank-you letter ended in a question back to the user. The "now" runs were made before the change below, which leaves the prompt of a plain question as it was.
+
+**The Windows version as it is made real requests worse here.** With "you need no tool or skill for writing" in the prompt and no line about create_skill,
+Ling wrote the skill in its answer instead of making it: with thinking on, 21 of 24 requests came to a card (3 of 6 for the Dutch one in the English app),
+24 of 24 before. The Mac therefore says in the prompt that create_skill makes skills, from the moment the user speaks of one. The tool list changes at that same
+moment, so the engine reads the conversation again no more often. With it: 35 of 36 with thinking on (three runs of 12), 12 of 12 with it off; with the web on, 12 of 12.
+
+Ministral-3-8B Q4, measured with the Windows version of the prompt (the same for a plain question): 0 of 18 plain questions tried a skill, 4 of 4 requests made one.
+
+**Not measured:** other models, a work folder, the app in German or French, a Mac with 8 or 16 GB.
+
 ## 67. The start of a conversation, read once (2026-12-28, M4 Max 128 GB)
 
 Every new conversation begins with the same text: the instructions and the tools, with a work folder and the web about 5,150 tokens. The engine read it

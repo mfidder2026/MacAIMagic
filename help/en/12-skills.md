@@ -35,4 +35,4 @@ Write the steps and commands here.
 4. A WinAIMagic skill (`platform: windows`) can go into the folder as it is: it loads anyway. The model is told where the skill's files are, and what differs on a Mac (zsh instead of PowerShell, `python3`, `$HOME`).
 
 ## Having a skill made
-Ask in the chat: *"Make a skill for programming in C64 assembler."* The model writes it, shows it on a card first, and after your approval puts it in the folder of your own skills. It is in the list from then on.
+Ask in the chat: *"Make a skill for programming in C64 assembler."* The model writes it, shows it on a card first, and after your approval puts it in the folder of your own skills. It is in the list from then on. The model does not make a skill on its own: use the word "skill" in your request.
