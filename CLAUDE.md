@@ -33,9 +33,12 @@ says "skill", and the prompt first says what the model is for. The Mac's prompt 
 - `286ab8d`, three of its four remarks: no lessons in MACAIMAGIC.md from a colleague's conversation, "Klaar" of a Studio project is kept
   (`studioDone`; the word itself was gone before the page looked), and text for a director whose engine cannot start goes back to the field. The fourth
   (a picture from elsewhere on the share page) was closed here by 747fa95.
-- `aa98729`, two of its three: the shared /v1 refuses pictures by address, and the networks the Mac is on now count as its own.
+- `aa98729`, two of its three (the third below): the shared /v1 refuses pictures by address, and the networks the Mac is on now count as its own.
 - `9f12195`: a most for each list of a recording's report. Its change of speaker near the end of a sentence was not seen here with Parakeet.
-- **Still open:** checking the address again as the connection is made (`aa98729`); `f0aafae`, Looped-Qwen3.8-Flash-Next on Splash, needs a download and a measurement.
+- `aa98729`'s check at the moment of connecting, adapted (2026-12-29): `GuestRelay`, for the guests' browser and fetch_url. macOS sends this Mac's own
+  addresses and film around any proxy, so the browser also has content rules (`BrowserTools.closedRules`). A new way to an address for a shared
+  conversation goes through the relay and gets a case in `GuestRelayTests`.
+- **Still open:** `f0aafae`, Looped-Qwen3.8-Flash-Next on Splash, needs a download and a measurement.
 - `b9192a2`, adapted (the owner's choice, 2026-12-29): no commands at all in the shared chat, and never a write in .git there.
 - Not needed: `97babc7`, `6869621`, `d5c501c` (they take over the Mac's own work), `15ea0b4`, `5ff89fa` (versions), and the Windows docs.
 

@@ -205,33 +205,45 @@ enum WebTools {
         var errorDescription: String? { "That address is inside this Mac's own network; it is not fetched." }
     }
 
-    /// An address of this Mac or its network: a page on the internet has no business there.
+    /// An address of this Mac or its network: a page on the internet has no business there. A name that does not exist is
+    /// not (the fetch says so).
     static func isPrivate(_ url: URL) async -> Bool {
         guard let host = url.host?.trimmingCharacters(in: CharacterSet(charactersIn: "[]")), !host.isEmpty else { return true }
-        if host.lowercased() == "localhost" || host.lowercased().hasSuffix(".local") { return true }
-        return await Task.detached {
-            let own = ownNetworks()
-            var hints = addrinfo(), list: UnsafeMutablePointer<addrinfo>?
-            hints.ai_socktype = SOCK_STREAM
-            guard getaddrinfo(host, nil, &hints, &list) == 0, let first = list else { return false }   // no such name: the fetch says so
-            defer { freeaddrinfo(list) }
-            return sequence(first: first, next: { $0.pointee.ai_next }).contains { p in
-                if let b = bytes(p.pointee.ai_addr), own.contains(where: { $0.holds(b) }) { return true }
-                switch p.pointee.ai_family {
-                case AF_INET:
-                    return p.pointee.ai_addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { isPrivate(v4: UInt32(bigEndian: $0.pointee.sin_addr.s_addr)) }
-                case AF_INET6:
-                    return p.pointee.ai_addr.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { a in
-                        let b = withUnsafeBytes(of: a.pointee.sin6_addr) { Array($0) }
-                        if b[0..<10].allSatisfy({ $0 == 0 }), (b[10] == 0xFF && b[11] == 0xFF) || (b[10] == 0 && b[11] == 0) {
-                            return isPrivate(v4: b[12...].reduce(0) { $0 << 8 | UInt32($1) })   // ::1, ::, and an IPv4 address in IPv6 form
-                        }
-                        return b[0] & 0xFE == 0xFC || (b[0] == 0xFE && b[1] & 0xC0 == 0x80)
-                    }
-                default: return false
-                }
-            }
-        }.value
+        if isOwnName(host) { return true }
+        let own = ownNetworks()
+        return await addresses(host).contains { isPrivate($0, own: own) }
+    }
+
+    /// Known from the name alone, without looking it up.
+    static func isOwnName(_ host: String) -> Bool {
+        let h = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        return h.isEmpty || h == "localhost" || h.hasSuffix(".localhost") || h.hasSuffix(".local")
+    }
+
+    /// Every address of a name (4 or 16 bytes), the best first; also of 127.1 and 0x7f000001. Tests put their own names here.
+    nonisolated(unsafe) static var lookup: @Sendable (String) -> [[UInt8]] = { host in
+        var hints = addrinfo(), list: UnsafeMutablePointer<addrinfo>?
+        hints.ai_socktype = SOCK_STREAM
+        guard getaddrinfo(host, nil, &hints, &list) == 0, let first = list else { return [] }
+        defer { freeaddrinfo(list) }
+        return sequence(first: first, next: { $0.pointee.ai_next }).compactMap { bytes($0.pointee.ai_addr) }
+    }
+
+    static func addresses(_ host: String) async -> [[UInt8]] {
+        let look = lookup
+        return await withCheckedContinuation { cont in DispatchQueue.global(qos: .userInitiated).async { cont.resume(returning: look(host)) } }
+    }
+
+    static func isPrivate(_ b: [UInt8], own: [Network]) -> Bool {
+        if own.contains(where: { $0.holds(b) }) { return true }
+        func v4(_ from: Int) -> [UInt8] { Array(b[from..<from + 4]) }
+        if b.count == 4 { return isPrivate(v4: b.reduce(0) { $0 << 8 | UInt32($1) }) }
+        guard b.count == 16 else { return true }
+        // an IPv4 address in IPv6 form (also ::1 and ::), through a translator (NAT64), and 6to4
+        if b[0..<10].allSatisfy({ $0 == 0 }), (b[10] == 0xFF && b[11] == 0xFF) || (b[10] == 0 && b[11] == 0) { return isPrivate(v4(12), own: own) }
+        if Array(b[0..<12]) == [0, 0x64, 0xFF, 0x9B, 0, 0, 0, 0, 0, 0, 0, 0] { return isPrivate(v4(12), own: own) }
+        if b[0] == 0x20, b[1] == 0x02 { return isPrivate(v4(2), own: own) }
+        return b[0] & 0xFE == 0xFC || (b[0] == 0xFE && b[1] & 0x80 == 0x80) || b[0] == 0xFF
     }
 
     /// A network this Mac is on now. At home IPv6 gives every device a public address, and in some offices IPv4 does too.
@@ -273,9 +285,9 @@ enum WebTools {
 
     /// Reads at most `most` bytes, and stops there: a page of many GB filled the memory. A page on the internet that
     /// sends on to this Mac or its network is not followed.
-    private static func start(_ req: URLRequest, most: Int, fromPrivate: Bool) async throws -> (Data, URLResponse) {
+    private static func start(_ req: URLRequest, most: Int, fromPrivate: Bool, session: URLSession = .shared) async throws -> (Data, URLResponse) {
         let guardian = RedirectGuard(open: fromPrivate)
-        let (bytes, resp) = try await URLSession.shared.bytes(for: req, delegate: guardian)
+        let (bytes, resp) = try await session.bytes(for: req, delegate: guardian)
         if guardian.stopped { throw PrivateAddress() }
         var data = Data()
         data.reserveCapacity(min(most, max(0, Int(clamping: resp.expectedContentLength))))
@@ -305,8 +317,21 @@ enum WebTools {
         var req = URLRequest(url: url)
         req.setValue(HTML.userAgent, forHTTPHeaderField: "User-Agent")
         req.timeoutInterval = 20
-        if await ChatClient.runWeb, await isPrivate(url) { throw PrivateAddress() }
-        let (data, resp) = try await start(req, most: 3 << 20, fromPrivate: isPrivate(url))
+        let data: Data, resp: URLResponse
+        if await ChatClient.runWeb {
+            if await isPrivate(url) { throw PrivateAddress() }
+            // and through the relay, which connects to the addresses it checked itself
+            let how = URLSessionConfiguration.ephemeral
+            how.proxyConfigurations = [try await GuestRelay.shared.proxy()]
+            let session = URLSession(configuration: how)
+            defer { session.finishTasksAndInvalidate() }
+            do { (data, resp) = try await start(req, most: 3 << 20, fromPrivate: false, session: session) } catch {
+                if GuestRelay.shared.didRefuse(url.host) { throw PrivateAddress() }
+                throw error
+            }
+        } else {
+            (data, resp) = try await start(req, most: 3 << 20, fromPrivate: isPrivate(url))
+        }
         let type = (resp as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type") ?? ""
         let raw = String(decoding: data.prefix(3 << 20), as: UTF8.self)
         if !type.contains("html") {

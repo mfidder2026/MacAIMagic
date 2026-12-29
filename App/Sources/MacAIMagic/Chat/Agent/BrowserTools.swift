@@ -209,12 +209,43 @@ final class BrowserTools: NSObject, AgentToolSet, WKNavigationDelegate {
         let config = WKWebViewConfiguration()
         // cookies of its own, kept between starts, apart from Safari
         config.websiteDataStore = forTests || guest ? .nonPersistent() : WKWebsiteDataStore(forIdentifier: UUID(uuidString: "6D41C0DE-0000-4000-8000-00000000B0B0")!)
+        if guest {
+            // what WebKit does not send through a proxy: video calls, sockets over UDP, and sound and film, which macOS
+            // fetches by itself. The model reads text, so none of it is missed.
+            config.userContentController.addUserScript(WKUserScript(source: Self.noWayAround, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+            if let closed { config.userContentController.add(closed) }
+            config.mediaTypesRequiringUserActionForPlayback = .all
+        }
         let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1100, height: 800), configuration: config)
         web.navigationDelegate = self
         web.customUserAgent = nil
         webView = web
         showWindow()
         return web
+    }
+
+    private static let noWayAround = """
+    for (const n of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport', 'MediaSource', 'ManagedMediaSource'])
+        try { Object.defineProperty(window, n, {value: undefined, writable: false, configurable: false}); } catch (e) {}
+    """
+    private var closed: WKContentRuleList?
+    /// Film and sound, and this Mac by its own names: macOS never sends those through a proxy, so the relay does not see
+    /// them. (WebKit writes 127.1 and 2130706433 as 127.0.0.1 before it looks here.)
+    static let closedRules: String = {
+        let hosts = [#"localhost\.?"#, #"[^/]*\.localhost\.?"#, #"[^/]*\.local\.?"#, #"127\.[0-9.]*"#, #"0\.[0-9.]*"#, #"\[::[^/]*"#]
+        let rules: [[String: Any]] = [["trigger": ["url-filter": ".*", "resource-type": ["media"]], "action": ["type": "block"]]]
+            + hosts.flatMap { h in [#"^[a-z]+://([^/]*@)?"# + h + "[:/]"].map { ["trigger": ["url-filter": $0], "action": ["type": "block"]] } }
+        return String(decoding: (try? JSONSerialization.data(withJSONObject: rules)) ?? Data(), as: UTF8.self)
+    }()
+
+    /// The guests' window goes out through the relay only; not ready: no page. Every time, because the relay may have
+    /// got another port.
+    private func closeOff() async throws {
+        let proxy = try await GuestRelay.shared.proxy()
+        if closed == nil {
+            closed = try await WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "MacAIMagicGuests", encodedContentRuleList: Self.closedRules)
+        }
+        ensureWebView().configuration.websiteDataStore.proxyConfigurations = [proxy]
     }
 
     private func showWindow() {
@@ -244,6 +275,7 @@ final class BrowserTools: NSObject, AgentToolSet, WKNavigationDelegate {
 
     /// Nil when the page loaded; else why not.
     private func open(_ url: URL) async -> String? {
+        if guest { do { try await closeOff() } catch { return error.localizedDescription } }
         let web = ensureWebView()
         loading?.resume(returning: "replaced by another page")
         if url.isFileURL { web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent()) } else { web.load(URLRequest(url: url)) }
@@ -323,7 +355,10 @@ final class BrowserTools: NSObject, AgentToolSet, WKNavigationDelegate {
         guard guest, let u = action.request.url, ["http", "https"].contains(u.scheme?.lowercased() ?? "") else {
             return guest && action.request.url?.scheme?.lowercased() == "file" ? .cancel : .allow
         }
-        return await WebTools.isPrivate(u) ? .cancel : .allow
+        guard await WebTools.isPrivate(u) else { return .allow }
+        // the page itself: say so at once, WebKit does not
+        if action.targetFrame?.isMainFrame != false, let c = loading { loading = nil; c.resume(returning: WebTools.PrivateAddress().localizedDescription) }
+        return .cancel
     }
 
     nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
