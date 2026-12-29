@@ -36,7 +36,7 @@ final class TakenOver1461Tests: XCTestCase {
     func testThePillSaysWhyInAFewWords() {
         XCTAssertEqual(EngineStatusPill.gist("Er is te weinig geheugen. Sluit andere apps."), "Er is te weinig geheugen")
         XCTAssertEqual(EngineStatusPill.gist("kort\ntweede regel"), "kort")
-        XCTAssertLessThanOrEqual(EngineStatusPill.gist(String(repeating: "lang ", count: 40)).count, 60)
+        XCTAssertLessThanOrEqual(EngineStatusPill.gist(String(repeating: "lang ", count: 40)).count, 42)
     }
 
     /// A small model can go on filling a list until its answer is cut off.

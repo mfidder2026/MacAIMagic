@@ -456,7 +456,7 @@ struct EngineStatusPill: View {
     static func gist(_ why: String) -> String {
         let line = why.split(separator: "\n").first.map(String.init) ?? why
         let first = line.range(of: ". ").map { String(line[..<$0.lowerBound]) } ?? line
-        return first.count > 60 ? first.prefix(58).trimmingCharacters(in: .whitespaces) + "…" : first
+        return first.count > 42 ? first.prefix(40).trimmingCharacters(in: .whitespaces) + "…" : first
     }
 }
 
