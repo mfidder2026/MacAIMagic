@@ -8,11 +8,11 @@ final class MeetingTests: XCTestCase {
     /// A microphone that gives what the test gives it.
     final class FakeInput: MeetingInput {
         var name = "Testmicrofoon"
-        var onSound: ((AVAudioPCMBuffer) -> Void)?
+        var onSound: ((AVAudioPCMBuffer, Double?) -> Void)?
         var onLost: (() -> Void)?
         var starts = 0
         var broken = false
-        func start(onSound: @escaping (AVAudioPCMBuffer) -> Void, onLost: @escaping () -> Void) throws {
+        func start(onSound: @escaping (AVAudioPCMBuffer, Double?) -> Void, onLost: @escaping () -> Void) throws {
             if broken { throw MicrophoneInput.NoMicrophone() }
             starts += 1
             self.onSound = onSound
@@ -107,12 +107,12 @@ final class MeetingTests: XCTestCase {
         XCTAssertEqual(r.state, .recording)
         XCTAssertNotNil(MeetingRecorder.active)
         XCTAssertTrue(s.interrupted.isEmpty, "the one being made is no leftover")
-        input.onSound?(Self.tone(2))
+        input.onSound?(Self.tone(2), nil)
         r.pause()
         XCTAssertNil(input.onSound, "the microphone is off in a pause")
         r.mark()
         r.resume()
-        input.onSound?(Self.tone(1))
+        input.onSound?(Self.tone(1), nil)
         r.rename("Overleg nieuwbouw")
         r.setInformed(true)
         let m = try XCTUnwrap(r.stop())
@@ -137,7 +137,7 @@ final class MeetingTests: XCTestCase {
         let s = store(), input = FakeInput(), r = recorder(s, input)
         await r.start()
         let id = try XCTUnwrap(r.meeting?.id)
-        input.onSound?(Self.tone(4))
+        input.onSound?(Self.tone(4), nil)
         r.mark()
         for _ in 0..<50 where r.meter.seconds < 4 { r.tick(); try await Task.sleep(for: .milliseconds(20)) }
         // the app is gone; a new start finds it
@@ -155,7 +155,7 @@ final class MeetingTests: XCTestCase {
     func testAMicrophoneThatGoesAway() async throws {
         let s = store(), input = FakeInput(), r = recorder(s, input)
         await r.start()
-        input.onSound?(Self.tone(1))
+        input.onSound?(Self.tone(1), nil)
         input.broken = true
         r.restart()
         XCTAssertNotNil(r.warning)
@@ -163,7 +163,7 @@ final class MeetingTests: XCTestCase {
         input.broken = false
         r.tick(now: Date() + 10)
         XCTAssertEqual(input.starts, 2)
-        input.onSound?(Self.tone(1))
+        input.onSound?(Self.tone(1), nil)
         XCTAssertEqual(try XCTUnwrap(r.stop()).duration, 2, accuracy: 0.01)
     }
 
@@ -172,7 +172,7 @@ final class MeetingTests: XCTestCase {
         var free: Int64 = 100_000_000_000
         let r = recorder(s, input, free: { free })
         await r.start()
-        input.onSound?(Self.tone(1))
+        input.onSound?(Self.tone(1), nil)
         free = 4_000_000_000
         for _ in 0..<101 { r.tick() }
         XCTAssertNotNil(r.warning, "said before it stops")
@@ -259,7 +259,7 @@ final class MeetingTests: XCTestCase {
     func testAPageThatCannotBeReadDoesNotLoseTheSound() async throws {
         let s = store(), input = FakeInput(), r = recorder(s, input)
         await r.start()
-        input.onSound?(Self.tone(2))
+        input.onSound?(Self.tone(2), nil)
         let id = try XCTUnwrap(r.stop()).id
         try Data("{kapot".utf8).write(to: s.file(id, "meeting.json"))
         let again = store()

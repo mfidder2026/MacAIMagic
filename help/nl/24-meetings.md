@@ -1,13 +1,13 @@
 ---
 title: Opnames
 icon: waveform.badge.mic
-keywords: gesprekkenbibliotheek opnemen opname gesprek vergadering microfoon geluid importeren m4a mp3 wav herstel pauze markeren transcript tekst sprekers spraakmodel verslag samenvatting besluiten acties zoeken export word pdf srt vraag
+keywords: gesprekkenbibliotheek opnemen opname gesprek vergadering microfoon geluid importeren m4a mp3 wav herstel pauze markeren transcript tekst sprekers spraakmodel verslag samenvatting besluiten acties zoeken export word pdf srt vraag online teams zoom webex facetime browser systeemaudio koptelefoon echo
 ---
 Bij **Opnames** neem je een gesprek op en vind je het later terug. Alles blijft op deze Mac.
 
 ## Een gesprek opnemen
 1. Vertel de anderen dat je opneemt. Bij sommige bedrijven mag dat niet.
-2. Klik op **Nieuwe opname**. De eerste keer vraagt macOS of de app de microfoon mag gebruiken.
+2. Klik op **Nieuwe opname** en kies **In de ruimte**. De eerste keer vraagt macOS of de app de microfoon mag gebruiken.
 3. Kijk of de balkjes bewegen als iemand praat. Bewegen ze nauwelijks, zet de microfoon dan dichterbij.
 4. Klik op **Stop** als het gesprek klaar is.
 
@@ -16,6 +16,24 @@ Bij **Opnames** neem je een gesprek op en vind je het later terug. Alles blijft 
 - Een rode stip in de zijbalk en in de menubalk laat zien dat er een opname loopt. Je mag het venster sluiten: de opname gaat door.
 
 > Klap de Mac niet dicht tijdens het gesprek. Dan stopt het geluid tot je hem weer openklapt. De app schrijft erbij wat er ontbreekt.
+
+## Een online gesprek opnemen
+Voor een gesprek in Teams, Zoom, Webex, FaceTime of een browser. Dit kan vanaf macOS 14.4.
+
+1. Vertel het de anderen: Teams en Zoom laten niet zien dat je opneemt.
+2. Klik op **Nieuwe opname** en kies **Online gesprek**. De eerste keer vraagt macOS of de app ook het geluid van andere apps mag opnemen.
+3. Kijk of beide rijen balkjes bewegen: boven je microfoon, onder de anderen.
+4. Klik op **Stop** als het gesprek klaar is.
+
+- Je ziet van welke app het geluid komt. Klik erop om een andere app te kiezen. Bij **alle apps** komen muziek en meldingen er ook in.
+- In het transcript ben jij **Ik**. De anderen worden uit elkaar gehouden. Je kunt alle namen aanpassen.
+- Zit je met meer mensen aan deze kant, zet dan **Meer mensen aan deze kant** aan voordat je het transcript maakt.
+- Gebruik liever een koptelefoon. Met luidsprekers hoort je microfoon de anderen ook. De app haalt die dubbele woorden weg, maar als jullie door elkaar praten blijft er soms een los woord staan.
+
+> Komt er geen geluid van de anderen binnen, dan zegt de app dat. Zet MacAIMagic aan in Systeeminstellingen → Privacy en beveiliging → **Opname van scherm en systeemaudio**. Je microfoon wordt intussen gewoon opgenomen.
+
+### Vragen of je wilt opnemen
+Zet rechtsboven bij de instellingen **Vraag bij een online gesprek of ik wil opnemen** aan. Gebruikt Teams, Zoom of een browser de microfoon, dan krijg je een stille melding met **Opnemen**, **Niet nu** en **Nooit voor deze app**. Lijkt het gesprek voorbij, dan vraagt de app of je wilt stoppen. De app begint en stopt nooit vanzelf.
 
 ## Een bestand importeren
 Klik op **Importeer** of sleep een geluidsbestand naar de lijst: m4a, mp3 of wav.

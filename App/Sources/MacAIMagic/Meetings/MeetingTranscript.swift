@@ -42,7 +42,7 @@ struct MeetingTranscript: Codable, Equatable, Sendable {
             switch self {
             case .said: return nil
             case .unheard(let u): return L("Niet verstaan, \(MeetingPlayer.clock(u.start)) tot \(MeetingPlayer.clock(u.end))")
-            case .missing(let g): return L("Op \(MeetingPlayer.clock(g.at)) ontbreekt \(MeetingPlayer.clock(g.seconds)): de Mac sliep of de microfoon was weg.")
+            case .missing(let g): return g.words
             }
         }
     }
@@ -87,34 +87,79 @@ struct MeetingTranscript: Codable, Equatable, Sendable {
         return ".?!…".contains(last)
     }
 
-    /// `alone`: there is one speaker, so nobody had to be told apart.
-    init(words: [HeardWord] = [], turns: [SpeakerTurn] = [], language: String = "nl", alone: Bool = true) {
-        self.language = language
-        var names: [String: String] = [:]
-        var last: HeardWord?
+    /// The user, on the microphone of an online conversation.
+    static let me = "ME"
+
+    /// One track in paragraphs. `who`: a name for whoever says a word. `others`: moments somebody on the other track begins;
+    /// a paragraph ends at the first end of a sentence after one, so what is said between stands between.
+    private static func paragraphs(_ words: [HeardWord], others: [Double] = [], who: (Double) -> String) -> [Segment] {
+        var out: [Segment] = [], last: HeardWord?, next = 0
         for w in words where !w.text.trimmingCharacters(in: .whitespaces).isEmpty {
-            let middle = (w.start + w.end) / 2, found = Self.speaker(at: middle, in: turns) ?? ""
-            let known = turns.isEmpty ? alone : turns.contains { middle > $0.start - Self.far && middle < $0.end + Self.far }
-            // numbered in the order they first speak
-            let who = known ? names[found] ?? "S\(names.count + 1)" : Self.nobody
-            if known { names[found] = who }
-            if !speakers.contains(where: { $0.id == who }) { speakers.append(Speaker(id: who)) }
-            let text = w.text.trimmingCharacters(in: .whitespaces)
-            if let i = segments.indices.last, let before = last, segments[i].speaker == who, w.start - before.end <= Self.pause,
-               !(before.end - segments[i].start >= Self.long && Self.endsSentence(before.text)) {
-                segments[i].text += " " + text
-                segments[i].end = max(w.end, segments[i].end)
+            let speaker = who((w.start + w.end) / 2), text = w.text.trimmingCharacters(in: .whitespaces)
+            if let i = out.indices.last, let before = last, out[i].speaker == speaker, w.start - before.end <= pause,
+               !(endsSentence(before.text) && (before.end - out[i].start >= long || next < others.count && others[next] <= w.start)) {
+                out[i].text += " " + text
+                out[i].end = max(w.end, out[i].end)
             } else {
-                segments.append(Segment(id: segments.count + 1, speaker: who, start: w.start, end: max(w.end, w.start), text: text))
+                out.append(Segment(id: out.count + 1, speaker: speaker, start: w.start, end: max(w.end, w.start), text: text))
+                while next < others.count, others[next] <= w.start { next += 1 }
             }
             last = w
         }
+        return out
+    }
+
+    /// Whoever talks then; "" when nobody was found near. `alone`: there is one speaker, so nobody had to be told apart.
+    private static func voice(_ turns: [SpeakerTurn], alone: Bool) -> (Double) -> String {
+        { x in
+            guard !turns.isEmpty else { return alone ? "1" : "" }
+            guard turns.contains(where: { x > $0.start - far && x < $0.end + far }) else { return "" }
+            return "v" + (speaker(at: x, in: turns) ?? "")
+        }
+    }
+
+    /// Numbered in the order they first speak.
+    private mutating func number(_ all: [Segment]) {
+        var names = ["": Self.nobody, Self.me: Self.me], count = 0
+        segments = all
+        for i in all.indices {
+            if names[all[i].speaker] == nil { count += 1; names[all[i].speaker] = "S\(count)" }
+            let id = names[all[i].speaker]!
+            segments[i].id = i + 1
+            segments[i].speaker = id
+            if !speakers.contains(where: { $0.id == id }) { speakers.append(Speaker(id: id)) }
+        }
+    }
+
+    init(words: [HeardWord] = [], turns: [SpeakerTurn] = [], language: String = "nl", alone: Bool = true) {
+        self.language = language
+        number(Self.paragraphs(words, who: Self.voice(turns, alone: alone)))
+    }
+
+    /// Two tracks: `mine` of the microphone (without echo) and `theirs`. `near`: who talks at the microphone, when that is
+    /// more than the user; `alone`: there is one other.
+    init(mine: [HeardWord], near: [SpeakerTurn]? = nil, theirs: [HeardWord], turns: [SpeakerTurn], language: String, alone: Bool) {
+        self.language = language
+        let here: (Double) -> String = near.map { let v = Self.voice($0, alone: false); return { x in v(x).isEmpty ? "" : "n" + v(x) } } ?? { _ in Self.me }
+        let there = Self.voice(turns, alone: alone)
+        let a = Self.paragraphs(mine, others: Self.paragraphs(theirs, who: there).map(\.start), who: here)
+        let b = Self.paragraphs(theirs, others: Self.paragraphs(mine, who: here).map(\.start), who: there)
+        var all: [(own: Bool, Segment)] = []
+        for (own, s) in (a.map { (true, $0) } + b.map { (false, $0) }).sorted(by: { $0.1.start < $1.1.start }) {
+            // cut for a word that went to another place after all
+            if let last = all.last, last.own == own, last.1.speaker == s.speaker, s.start - last.1.end <= Self.pause, last.1.end - last.1.start < Self.long {
+                all[all.count - 1].1.text += " " + s.text
+                all[all.count - 1].1.end = max(last.1.end, s.end)
+            } else { all.append((own, s)) }
+        }
+        number(all.map(\.1))
     }
 
     // MARK: reading it
 
     func name(_ speaker: String) -> String {
         if let n = speakers.first(where: { $0.id == speaker })?.name, !n.isEmpty { return n }
+        if speaker == Self.me { return L("Ik") }
         return speaker == Self.nobody ? L("Onbekende spreker") : L("Spreker \(speaker.dropFirst())")
     }
 

@@ -19,6 +19,7 @@ final class AppState: ObservableObject {
     /// The page Opnames: recordings, apart from the conversations with the model.
     let meetings: MeetingStore
     let recorder: MeetingRecorder
+    let callOffers: CallOffers
     let meetingWork: MeetingWork
     private(set) lazy var documentEngines = DocumentEngines(app: self, fast: givenFast)
     private let givenFast: EngineController?
@@ -84,7 +85,7 @@ final class AppState: ObservableObject {
 
     /// There is something that may run with the window closed.
     var hasBackgroundWork: Bool {
-        recorder.isActive || meetingWork.busy || tasks.tasks.contains(where: \.enabled) || Settings.shared.heartbeat || !taskRuns.isEmpty
+        recorder.isActive || meetingWork.busy || Settings.shared.meetingsOffer || tasks.tasks.contains(where: \.enabled) || Settings.shared.heartbeat || !taskRuns.isEmpty
             || (Settings.shared.featureTelegram && TelegramService.shared.token != nil)
     }
 
@@ -117,6 +118,7 @@ final class AppState: ObservableObject {
         let library = MeetingStore()
         meetings = library
         recorder = MeetingRecorder(store: library)
+        callOffers = CallOffers(recorder: recorder)
         meetingWork = MeetingWork(store: library)
         engine = given ?? EngineController()
         givenFast = fast
@@ -134,6 +136,8 @@ final class AppState: ObservableObject {
             guard let self, Settings.shared.meetingsAuto, MeetingSpeech.shared.state == .installed, self.canStart || self.engine.state.isRunning else { return }
             self.meetingWork.process(m.id)
         }
+        Notifier.shared.answered = { [weak self] a in Task { await self?.callOffers.answer(a) } }
+        if !AppLog.underTests { callOffers.apply() }
         meetingWork.writer = { [weak self] in
             guard let self else { throw CancellationError() }
             return try await self.meetingWriter()

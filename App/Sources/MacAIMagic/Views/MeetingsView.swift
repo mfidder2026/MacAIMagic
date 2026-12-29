@@ -31,6 +31,7 @@ struct MeetingsView: View {
     @EnvironmentObject var recorder: MeetingRecorder
     @EnvironmentObject var work: MeetingWork
     @ObservedObject private var settings = Settings.shared
+    @State private var offer: CallWatch.Offer?
     @State private var open: Meeting.ID?
     @State private var typed = ""
     @State private var found: [Meeting.ID: [MeetingStore.Find]] = [:]
@@ -64,6 +65,7 @@ struct MeetingsView: View {
         } message: { m in
             Text(L("'\(m.title)' verdwijnt helemaal: het geluid, de tekst en het verslag. Dit kun je niet ongedaan maken."))
         }
+        .onReceive(app.callOffers.$offer) { offer = $0 }
         .task {
             guard !settings.meetingsFileVaultSeen else { return }
             unencrypted = await Self.withoutFileVault()
@@ -80,6 +82,7 @@ struct MeetingsView: View {
                 note(L("FileVault staat uit op deze Mac. Wie de schijf in handen krijgt, kan je opnames dan lezen. Zet het aan in Systeeminstellingen → Privacy en beveiliging."),
                      icon: "lock.open.fill", color: Theme.amber) { unencrypted = false; settings.meetingsFileVaultSeen = true }
             }
+            if let offer { CallOfferCard(offer: offer) { a in Task { await app.callOffers.answer(a) } } }
             if recorder.isActive { RecordingCard(recorder: recorder, meter: recorder.meter) { stopped in open = stopped } }
             ForEach(store.interrupted) { m in interrupted(m) }
             list
@@ -91,11 +94,19 @@ struct MeetingsView: View {
         PageHeader(L("Opnames"), icon: "waveform.badge.mic", subtitle: L("Neem een gesprek op en vind het terug. Alles blijft op deze Mac.")) {
             Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3") }
                 .buttonStyle(.borderless).help(L("Instellingen van Opnames"))
-                .popover(isPresented: $showSettings) { MeetingSettings().environmentObject(store) }
+                .popover(isPresented: $showSettings) { MeetingSettings().environmentObject(store).environmentObject(app) }
             Button { choose() } label: { Label(L("Importeer…"), systemImage: "square.and.arrow.down") }
                 .disabled(bringingIn).help(L("Een opname uit een bestand: m4a, mp3 of wav"))
-            Button { Task { await recorder.start() } } label: { Label(L("Nieuwe opname"), systemImage: "record.circle") }
-                .buttonStyle(MainButton()).tint(.red)
+            Menu {
+                Button { Task { await recorder.start() } } label: { Label(L("In de ruimte"), systemImage: "person.2.wave.2") }
+                if CallOffers.possible {
+                    Button { Task { await recorder.start(online: true) } } label: { Label(L("Online gesprek"), systemImage: "video") }
+                } else {
+                    Button {} label: { Label(L("Online gesprek (vanaf macOS 14.4)"), systemImage: "video") }.disabled(true)
+                }
+            } label: { Label(L("Nieuwe opname"), systemImage: "record.circle") }
+                .menuStyle(.button).buttonStyle(.borderedProminent).tint(.red).fixedSize()
+                .help(L("In de ruimte: je microfoon. Online gesprek: je microfoon en het geluid van Teams, Zoom of een andere app."))
                 .disabled(recorder.isActive)
         }
     }
@@ -177,7 +188,7 @@ struct MeetingsView: View {
     private func row(_ m: Meeting) -> some View {
         Button { goTo = nil; open = m.id } label: {
             HStack(spacing: 12) {
-                Image(systemName: m.imported == true ? "square.and.arrow.down" : "waveform").foregroundStyle(Theme.accent).frame(width: 22)
+                Image(systemName: m.imported == true ? "square.and.arrow.down" : m.online == true ? "video" : "waveform").foregroundStyle(Theme.accent).frame(width: 22)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(m.title).lineLimit(1)
                     Text(m.date.formatted(date: .long, time: .shortened)).font(.caption).foregroundStyle(.secondary)
@@ -243,8 +254,13 @@ enum MeetingLook {
 }
 
 struct MeetingSettings: View {
+    @EnvironmentObject var app: AppState
     @EnvironmentObject var store: MeetingStore
     @ObservedObject private var settings = Settings.shared
+
+    private var never: String {
+        settings.meetingsNever.split(separator: "\n").map { id in CallApp.all.first { $0.id == id }?.name ?? String(id) }.joined(separator: ", ")
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -254,11 +270,61 @@ struct MeetingSettings: View {
             DetailToggle(L("Na het stoppen meteen verwerken"),
                          detail: L("Maakt na elke opname vanzelf het transcript en het verslag. Daarvoor start de app het gekozen taalmodel."),
                          isOn: Binding(get: { settings.meetingsAuto }, set: { settings.meetingsAuto = $0 }))
+            DetailToggle(L("Vraag bij een online gesprek of ik wil opnemen"),
+                         detail: L("Zodra Teams, Zoom, Webex, FaceTime of een browser de microfoon gebruikt, krijg je een stille melding. Opnemen begint nooit vanzelf. De app leest geen venstertitels en blijft in de menubalk staan."),
+                         isOn: Binding(get: { settings.meetingsOffer }, set: { on in
+                             settings.meetingsOffer = on
+                             if on { Notifier.shared.permit() }
+                             app.callOffers.apply()
+                         }))
+                .disabled(!CallOffers.possible)
+            if !settings.meetingsNever.isEmpty {
+                HStack {
+                    Text(L("Nooit voor: \(never)")).font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button(L("Wis")) { settings.meetingsNever = "" }.controlSize(.small)
+                }
+            }
             Divider()
             SpeechModelsRow()
         }
         .padding(18)
         .frame(width: 380)
+    }
+}
+
+/// The same question as the notification, on the page.
+struct CallOfferCard: View {
+    let offer: CallWatch.Offer
+    var answer: (CallOffers.Answer) -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            switch offer {
+            case .start(let a):
+                Image(systemName: "video.fill").font(.title2).foregroundStyle(Theme.accent)
+                words(L("\(a.name) gebruikt de microfoon"), L("Dit gesprek opnemen? Vertel het dan aan iedereen."))
+                Spacer(minLength: 8)
+                Button(L("Nooit voor deze app")) { answer(.never) }.buttonStyle(.borderless)
+                Button(L("Niet nu")) { answer(.no) }
+                Button(L("Opnemen")) { answer(.yes) }.buttonStyle(MainButton()).tint(.red)
+            case .stop(let a):
+                Image(systemName: "phone.down.fill").font(.title2).foregroundStyle(Theme.amber)
+                words(L("Is het gesprek in \(a.name) voorbij?"), L("De opname loopt nog."))
+                Spacer(minLength: 8)
+                Button(L("Ga door")) { answer(.no) }
+                Button(L("Stop de opname")) { answer(.yes) }.buttonStyle(MainButton()).tint(.red)
+            }
+        }
+        .padding(14)
+        .background(Theme.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func words(_ title: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.body.weight(.medium))
+            Text(detail).font(.caption).foregroundStyle(.secondary)
+        }
     }
 }
 
@@ -270,13 +336,49 @@ struct RecordingCard: View {
     @State private var title = ""
 
     private var paused: Bool { recorder.state == .paused }
+    private var online: Bool { recorder.meeting?.online == true }
+
+    /// Where the user allows the sound of other apps.
+    static let permission = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!
+
+    /// Whose sound the second track is, to change on the way.
+    private var othersMenu: some View {
+        Menu {
+            Button(L("Alle apps")) { recorder.take(nil) }
+            Divider()
+            ForEach(CallApp.open) { a in Button(a.name) { recorder.take(a) } }
+        } label: { Label(L("Geluid van \(recorder.othersFrom)"), systemImage: "speaker.wave.2") }
+            .menuStyle(.borderlessButton).fixedSize().help(L("Kies van welke app het geluid wordt opgenomen"))
+    }
+
+    @ViewBuilder private var trouble: some View {
+        switch recorder.trouble {
+        case .failed(let why):
+            Label(L("Het geluid van de anderen wordt niet opgenomen, je microfoon wel. \(why)"), systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
+        case .silent(let from):
+            HStack(alignment: .top) {
+                Label(L("Er komt nog geen geluid van \(from) binnen. Hoor je de anderen wel? Zet MacAIMagic dan aan in Systeeminstellingen → Privacy en beveiliging → Opname van scherm en systeemaudio."),
+                      systemImage: "speaker.slash.fill").foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Button(L("Open instellingen")) { NSWorkspace.shared.open(Self.permission) }
+            }
+        case nil: EmptyView()
+        }
+    }
 
     var body: some View {
         GlassCard(glow: paused ? Theme.amber : .red) {
             HStack(spacing: 14) {
                 RecordingMark(paused: paused)
                 Text(MeetingPlayer.clock(meter.seconds)).font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
-                LevelBars(level: meter.level).frame(height: 34)
+                if online {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 8) { Image(systemName: "mic").frame(width: 18); LevelBars(level: meter.level).frame(height: 14) }
+                        HStack(spacing: 8) { Image(systemName: "speaker.wave.2").frame(width: 18); LevelBars(level: meter.others).frame(height: 14) }
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
+                } else { LevelBars(level: meter.level).frame(height: 34) }
                 Spacer(minLength: 8)
                 Button { recorder.mark() } label: { Label(L("Markeer"), systemImage: "bookmark") }
                     .help(L("Onthoudt dit moment, zodat je het terugvindt"))
@@ -290,6 +392,7 @@ struct RecordingCard: View {
                 .onChange(of: title) { _, new in if new != recorder.meeting?.title { recorder.rename(new) } }
             HStack(spacing: 16) {
                 Label(recorder.microphone, systemImage: "mic")
+                if online { othersMenu }
                 if let n = recorder.meeting?.marks.count, n > 0 { Label(L("\(n) gemarkeerd"), systemImage: "bookmark.fill") }
                 if let n = recorder.meeting?.gaps.count, n > 0 { Label(L("\(n) keer onderbroken"), systemImage: "waveform.slash") }
             }
@@ -297,10 +400,16 @@ struct RecordingCard: View {
             if let warning = recorder.warning {
                 Label(warning, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Theme.amber)
             }
+            trouble
+            if online {
+                Label(L("Met een koptelefoon hoort je microfoon de anderen niet; dan klopt beter wie wat zei."), systemImage: "headphones")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Toggle(isOn: Binding(get: { recorder.meeting?.informed == true }, set: { recorder.setInformed($0) })) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L("Alle deelnemers weten dat ik opneem"))
-                    Text(L("Vertel het voordat je begint. Bij sommige bedrijven mag opnemen niet.")).font(.caption).foregroundStyle(.secondary)
+                    Text(online ? L("Zij zien in Teams of Zoom niet dat je opneemt: zeg het zelf, ook tegen wie later binnenkomt. Bij sommige bedrijven mag het niet.")
+                         : L("Vertel het voordat je begint. Bij sommige bedrijven mag opnemen niet.")).font(.caption).foregroundStyle(.secondary)
                 }
             }
         }

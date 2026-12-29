@@ -11,7 +11,12 @@ final class MeetingWork: ObservableObject {
         /// 0…1 within the step; nil while a model loads.
         var part: Double?
     }
-    struct Heard: Codable { var language: String; var words: [HeardWord] }
+    struct Heard: Codable {
+        var language: String
+        var words: [HeardWord]
+        /// Of the others, in an online conversation.
+        var others: [HeardWord]? = nil
+    }
 
     @Published private(set) var now: Now?
     @Published private(set) var queue: [Meeting.ID] = []
@@ -153,20 +158,39 @@ final class MeetingWork: ObservableObject {
 
     private func listen(_ id: Meeting.ID) async throws {
         guard let m = store[id], let sound = store.audio(id) else { return }
-        let language = m.language ?? AppLanguage.current.rawValue
+        let language = m.language ?? AppLanguage.current.rawValue, second = store.others(id), show = tell(id, .words)
         var heard = store.read(Heard.self, id, MeetingStore.wordsName)
         if heard?.language != language {
-            heard = Heard(language: language, words: try await ears.words(sound, language: language, progress: tell(id, .words)))
+            heard = Heard(language: language, words: try await ears.words(sound, language: language) { show(second == nil ? $0 : $0 / 2) })
             try Task.checkCancellation()
             try store.write(heard, id, MeetingStore.wordsName)
         }
-        let words = heard?.words ?? []
-        guard !words.isEmpty else { throw MeetingSpeech.Failure(errorDescription: L("Er is geen spraak gevonden in deze opname.")) }
+        if let second, heard?.others == nil {
+            heard?.others = try await ears.words(second, language: language) { show(0.5 + $0 / 2) }
+            try Task.checkCancellation()
+            try store.write(heard, id, MeetingStore.wordsName)
+        }
+        let words = heard?.words ?? [], theirs = second == nil ? [] : heard?.others ?? []
+        guard !words.isEmpty || !theirs.isEmpty else { throw MeetingSpeech.Failure(errorDescription: L("Er is geen spraak gevonden in deze opname.")) }
         now = Now(id: id, step: .speakers)
-        let turns = m.people == 1 ? [] : try await ears.turns(sound, speakers: m.people, progress: tell(id, .speakers))
+        var text: MeetingTranscript
+        if let second {
+            let turns = m.people == 1 || theirs.isEmpty ? [] : try await ears.turns(second, speakers: m.people, progress: tell(id, .speakers))
+            try Task.checkCancellation()
+            let mine = MeetingEcho.own(words, theirs)
+            let near = m.crowd == true && !mine.isEmpty ? try await ears.turns(sound, speakers: nil, progress: tell(id, .speakers)) : nil
+            text = MeetingTranscript(mine: mine, near: near, theirs: theirs, turns: turns, language: language, alone: m.people == 1)
+        } else {
+            let turns = m.people == 1 ? [] : try await ears.turns(sound, speakers: m.people, progress: tell(id, .speakers))
+            text = MeetingTranscript(words: words, turns: turns, language: language, alone: m.people == 1)
+        }
         try Task.checkCancellation()
-        var text = MeetingTranscript(words: words, turns: turns, language: language, alone: m.people == 1)
-        let missed = await Task.detached { MeetingAudio.unheard(MeetingAudio.levels(sound), words: words) }.value
+        let missed = await Task.detached {
+            // on one track only when the other says nothing there either: what the others play is no speech missed, and
+            // loudspeakers make the microphone hear it
+            let all = (words + theirs).sorted { $0.start < $1.start }
+            return MeetingAudio.unheard(MeetingAudio.both(MeetingAudio.levels(sound), second.map { MeetingAudio.levels($0) } ?? []), words: all)
+        }.value
         text.unheard = missed.isEmpty ? nil : missed
         try store.write(text, id, MeetingStore.transcriptName)
         store.update(id) { $0.stage = store.report(id) == nil ? .transcribed : .reported; $0.problem = nil }

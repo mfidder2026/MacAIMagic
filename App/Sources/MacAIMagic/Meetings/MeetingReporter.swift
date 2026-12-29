@@ -115,6 +115,9 @@ struct MeetingReporter: Sendable {
     private func about(_ m: Meeting, _ t: MeetingTranscript) -> String {
         var o = "Recorded on \(m.date.formatted(Date.FormatStyle(date: .complete, time: .shortened, locale: Locale(identifier: "en")))), \(Int(m.duration / 60)) minutes.\n"
         o += "Speakers: " + t.speakers.map { Self.clean(t.name($0.id)) }.joined(separator: ", ") + ".\n"
+        if let me = t.speakers.first(where: { $0.id == MeetingTranscript.me }) {
+            o += "\"\(Self.clean(t.name(me.id)))\" is the user, who made this recording of an online conversation; the others were on the other side.\n"
+        }
         if let terms = m.terms?.trimmingCharacters(in: .whitespacesAndNewlines), !terms.isEmpty { o += "Names and terms that may occur: \(Self.clean(terms)).\n" }
         if !m.marks.isEmpty {
             o += "The user marked these moments as important: " + m.marks.compactMap { t.segment(at: $0).map { "[\($0.id)]" } }.joined(separator: " ") + ".\n"

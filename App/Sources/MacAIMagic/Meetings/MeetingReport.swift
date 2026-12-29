@@ -333,7 +333,8 @@ struct MeetingReport: Codable, Equatable, Sendable {
 
     /// A speaker has a name now: "Spreker 2" in the texts becomes that name.
     mutating func rename(_ old: String, to new: String) {
-        guard old != new, let p = MeetingTranscript.pattern(old) else { return }
+        // "Ik" (nobody typed a name yet) is also just a word: only what names somebody changes, not the sentences
+        guard old != new, old != L("Ik"), let p = MeetingTranscript.pattern(old) else { return }
         func fix(_ s: inout String) {
             s = p.stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: NSRegularExpression.escapedTemplate(for: new))
         }

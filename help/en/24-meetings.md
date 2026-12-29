@@ -1,13 +1,13 @@
 ---
 title: Recordings
 icon: waveform.badge.mic
-keywords: library record recording conversation meeting microphone sound import m4a mp3 wav recover pause mark transcript text speakers speech model report summary decisions actions search export word pdf srt question
+keywords: library record recording conversation meeting microphone sound import m4a mp3 wav recover pause mark transcript text speakers speech model report summary decisions actions search export word pdf srt question online teams zoom webex facetime browser system audio headphones echo
 ---
 Under **Recordings** you record a conversation and find it back later. Everything stays on this Mac.
 
 ## Record a conversation
 1. Tell the others that you are recording. Some companies do not allow it.
-2. Click **New recording**. The first time, macOS asks whether the app may use the microphone.
+2. Click **New recording** and choose **In the room**. The first time, macOS asks whether the app may use the microphone.
 3. Check that the bars move when somebody speaks. If they hardly move, put the microphone closer.
 4. Click **Stop** when the conversation is over.
 
@@ -16,6 +16,24 @@ Under **Recordings** you record a conversation and find it back later. Everythin
 - A red dot in the sidebar and in the menu bar shows that a recording is running. You may close the window: the recording goes on.
 
 > Do not close the lid during the conversation. The sound then stops until you open it again. The app notes what is missing.
+
+## Record an online conversation
+For a conversation in Teams, Zoom, Webex, FaceTime or a browser. This needs macOS 14.4 or later.
+
+1. Tell the others: Teams and Zoom do not show that you record.
+2. Click **New recording** and choose **Online conversation**. The first time, macOS asks whether the app may also record the sound of other apps.
+3. Check that both rows of bars move: your microphone above, the others below.
+4. Click **Stop** when the conversation is over.
+
+- You see which app the sound comes from. Click it to choose another app. With **all apps**, music and notifications are recorded too.
+- In the transcript you are **Me**. The others are told apart. You can change every name.
+- When more people sit on your side, switch on **More people on this side** before you make the transcript.
+- Headphones are better. With loudspeakers your microphone hears the others too. The app removes those double words, but when people talk at once a loose word sometimes stays.
+
+> When no sound of the others comes in, the app says so. Switch on MacAIMagic in System Settings → Privacy & Security → **Screen & System Audio Recording**. Your microphone is recorded meanwhile.
+
+### Asking whether to record
+Switch on **Ask whether to record when an online conversation starts** in the settings at the top right. When Teams, Zoom or a browser uses the microphone, you get a silent notification with **Record**, **Not now** and **Never for this app**. When the conversation seems over, the app asks whether to stop. The app never starts or stops by itself.
 
 ## Import a file
 Click **Import** or drag a sound file onto the list: m4a, mp3 or wav.

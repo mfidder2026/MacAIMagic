@@ -9,6 +9,13 @@ struct Meeting: Codable, Identifiable, Hashable, Sendable {
         /// Where in the recording, in seconds, and how long nothing was heard.
         var at: Double
         var seconds: Double
+        /// Of an online recording: the sound of the others was gone, not the microphone.
+        var others: Bool? = nil
+
+        var words: String {
+            others == true ? L("Op \(MeetingPlayer.clock(at)) ontbreekt \(MeetingPlayer.clock(seconds)) van de anderen: hun geluid kwam niet binnen.")
+                : L("Op \(MeetingPlayer.clock(at)) ontbreekt \(MeetingPlayer.clock(seconds)): de Mac sliep of de microfoon was weg.")
+        }
     }
     enum Stage: String, Codable, Sendable { case recording, recorded, transcribed, reported }
 
@@ -23,11 +30,16 @@ struct Meeting: Codable, Identifiable, Hashable, Sendable {
     var microphone: String? = nil
     /// The sound came from a file, not from the microphone.
     var imported: Bool? = nil
+    /// An online conversation: the sound of the others is a second track (others.caf). `app`: whose sound; nil: every app's.
+    var online: Bool? = nil
+    var app: String? = nil
+    /// More people sit at the microphone: they are told apart too, and nobody is "Ik".
+    var crowd: Bool? = nil
     /// The user said that everybody knows of the recording.
     var informed: Bool? = nil
     /// The loudness over the whole recording (0…1), for the drawing of the sound.
     var peaks: [Float]? = nil
-    /// What is spoken, and by how many people, when the user said so.
+    /// What is spoken, and by how many people, when the user said so. (Online: how many others.)
     var language: String? = nil
     var people: Int? = nil
     /// Names and terms the report may need, as the user typed them.
@@ -85,7 +97,12 @@ final class MeetingStore: ObservableObject {
     func folder(_ id: Meeting.ID) -> URL { root.appendingPathComponent(id.uuidString, isDirectory: true) }
     func file(_ id: Meeting.ID, _ name: String) -> URL { folder(id).appendingPathComponent(name) }
 
-    static let recordingName = "recording.caf"
+    static let recordingName = "recording.caf", othersName = "others.caf"
+
+    /// The sound of the others in an online conversation, when there is any.
+    func others(_ id: Meeting.ID) -> URL? {
+        [Self.othersName, "others.m4a"].map { file(id, $0) }.first { FileManager.default.fileExists(atPath: $0.path) }
+    }
 
     /// The sound: the recording as it was made, or what was kept or brought in (audio.m4a, audio.mp3 …).
     func audio(_ id: Meeting.ID) -> URL? {
@@ -160,23 +177,26 @@ final class MeetingStore: ObservableObject {
     /// The recording becomes a small file (about 29 MB an hour, a twelfth) and the large one goes, once the small one is
     /// whole. Only after the text is made: that hears the original.
     func keepSmall(_ id: Meeting.ID) async {
-        let from = file(id, Self.recordingName), part = file(id, "audio.part.m4a"), to = file(id, "audio.m4a")
-        guard self[id] != nil, id != live, FileManager.default.fileExists(atPath: from.path) else { return }
-        let done = await Task.detached { () -> String? in
-            do {
-                try MeetingAudio.compress(from, to: part)
-                try? FileManager.default.removeItem(at: to)
-                try FileManager.default.moveItem(at: part, to: to)
-                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: to.path)
-                try FileManager.default.removeItem(at: from)
-                return nil
-            } catch {
-                try? FileManager.default.removeItem(at: part)
-                return error.localizedDescription
-            }
-        }.value
-        if let done { AppLog.error("gesprekken", "\(id): the small sound file was not made, the recording stays: \(done)") }
-        else { objectWillChange.send() }
+        for (large, small) in [(Self.recordingName, "audio"), (Self.othersName, "others")] {
+            let from = file(id, large), part = file(id, small + ".part.m4a"), to = file(id, small + ".m4a")
+            guard self[id] != nil, id != live else { return }
+            guard FileManager.default.fileExists(atPath: from.path) else { continue }
+            let done = await Task.detached { () -> String? in
+                do {
+                    try MeetingAudio.compress(from, to: part)
+                    try? FileManager.default.removeItem(at: to)
+                    try FileManager.default.moveItem(at: part, to: to)
+                    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: to.path)
+                    try FileManager.default.removeItem(at: from)
+                    return nil
+                } catch {
+                    try? FileManager.default.removeItem(at: part)
+                    return error.localizedDescription
+                }
+            }.value
+            if let done { AppLog.error("gesprekken", "\(id): the small sound file was not made, the recording stays: \(done)") }
+            else { objectWillChange.send() }
+        }
     }
 
     // MARK: changes
@@ -231,13 +251,25 @@ final class MeetingStore: ObservableObject {
     /// What was recorded up to the stop becomes a normal recording.
     func recover(_ id: Meeting.ID) async {
         guard let url = audio(id), id != live else { return }
-        let found = await Task.detached { (MeetingAudio.close(url), MeetingAudio.duration(url), MeetingAudio.peaks(url)) }.value
+        let second = others(id)
+        let found = await Task.detached { () -> (Double, [Float]) in
+            MeetingAudio.close(url)
+            var seconds = MeetingAudio.duration(url) ?? 0, peaks = MeetingAudio.peaks(url)
+            if let second {
+                MeetingAudio.close(second)
+                if MeetingAudio.silent(second) { try? FileManager.default.removeItem(at: second) } else {
+                    seconds = max(seconds, MeetingAudio.duration(second) ?? 0)
+                    peaks = MeetingAudio.both(peaks, MeetingAudio.peaks(second))
+                }
+            }
+            return (seconds, peaks)
+        }.value
         update(id) {
             $0.stage = .recorded
-            $0.duration = found.1 ?? 0
-            $0.peaks = found.2
+            $0.duration = found.0
+            $0.peaks = found.1
         }
-        AppLog.info("gesprekken", "\(id) recovered, \(Int(found.1 ?? 0)) s")
+        AppLog.info("gesprekken", "\(id) recovered, \(Int(found.0)) s")
     }
 
     // MARK: bringing a file in
