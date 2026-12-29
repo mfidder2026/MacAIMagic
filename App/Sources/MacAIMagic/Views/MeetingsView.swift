@@ -285,11 +285,31 @@ struct MeetingSettings: View {
                     Button(L("Wis")) { settings.meetingsNever = "" }.controlSize(.small)
                 }
             }
+            VStack(alignment: .leading, spacing: 4) {
+                Picker(L("Geluid bewaren"), selection: Binding(get: { settings.meetingsKeepSound }, set: keep)) {
+                    Text(L("Altijd")).tag(-1)
+                    ForEach(MeetingStore.soundDays, id: \.self) { Text($0 == 0 ? L("Tot de tekst klaar is") : L("\($0) dagen")).tag($0) }
+                }
+                .fixedSize()
+                Text(L("Daarna wist de app het geluid; de tekst en het verslag blijven. Een opname zonder tekst houdt altijd haar geluid."))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             Divider()
             SpeechModelsRow()
         }
         .padding(18)
         .frame(width: 380)
+    }
+
+    /// Sound that is too old already goes at once, so that is asked first.
+    private func keep(_ days: Int) {
+        let n = store.soundToDrop(days: days).count
+        if n > 0, !Confirm.ask(L("Geluid nu wissen?"), L("Aantal opnames waarvan het geluid al ouder is: \(n). Dat geluid wordt meteen gewist en is niet terug te halen. De teksten en verslagen blijven."), yes: L("Wis het geluid")) {
+            settings.objectWillChange.send()   // the menu shows what is still chosen
+            return
+        }
+        settings.meetingsKeepSound = days
+        store.dropOldSound(days: days, except: app.meetingWork.isBusy)
     }
 }
 

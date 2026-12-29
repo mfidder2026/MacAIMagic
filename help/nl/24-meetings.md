@@ -1,7 +1,7 @@
 ---
 title: Opnames
 icon: waveform.badge.mic
-keywords: gesprekkenbibliotheek opnemen opname gesprek vergadering microfoon geluid importeren m4a mp3 wav herstel pauze markeren transcript tekst sprekers spraakmodel verslag samenvatting besluiten acties zoeken export word pdf srt vraag online teams zoom webex facetime browser systeemaudio koptelefoon echo
+keywords: gesprekkenbibliotheek opnemen opname gesprek vergadering microfoon geluid importeren m4a mp3 wav herstel pauze markeren transcript tekst sprekers spraakmodel verslag samenvatting besluiten acties zoeken export word pdf srt bewaartijd wissen vraag online teams zoom webex facetime browser systeemaudio koptelefoon echo
 ---
 Bij **Opnames** neem je een gesprek op en vind je het later terug. Alles blijft op deze Mac.
 
@@ -92,6 +92,13 @@ Wil je het na elke opname vanzelf? Zet dan rechtsboven bij de instellingen **Na 
 
 ## De app stopte tijdens een opname
 Het geluid staat dan nog op de schijf. Open **Opnames** en klik op **Herstel**.
+
+## Hoe lang het geluid blijft
+De app bewaart het geluid altijd, tot je iets anders kiest. Klik rechtsboven op de instellingen en kies bij **Geluid bewaren** 90, 30 of 7 dagen, of tot de tekst klaar is. Daarna wist de app alleen het geluid, ook dat van de anderen in een online gesprek. De tekst en het verslag blijven.
+
+- Gewist geluid is niet terug te halen, en je kunt er geen nieuw transcript van maken.
+- Een opname zonder tekst houdt altijd haar geluid.
+- Staan je opnames ook in Time Machine, dan blijft het geluid in die reservekopie staan.
 
 ## Waar het staat
 Elke opname heeft een eigen map in de gegevensmap van de app. Het model kan er met zijn hulpmiddelen niet bij, en de telefoon, Telegram en de gedeelde chat ook niet. Time Machine slaat de opnames over, tenzij je dat met de knop rechtsboven aanzet.

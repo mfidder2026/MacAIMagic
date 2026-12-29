@@ -1729,5 +1729,10 @@
  "alleen je microfoon: van de anderen kwam geen geluid binnen": "seulement votre micro : aucun son des autres n’est arrivé",
  "macOS gaf het geluid van andere apps niet (%@, fout %@).": "macOS n’a pas donné le son des autres apps (%@, erreur %@).",
  "macOS vraagt of MacAIMagic het geluid van andere apps mag opnemen. Tot je daar antwoord geeft, staat alleen je microfoon in de opname.": "macOS demande si MacAIMagic peut enregistrer le son des autres apps. Tant que tu n'as pas répondu, seul ton micro est dans l'enregistrement.",
- "Waarom? Bekijk de logging": "Pourquoi ? Voir les journaux"
+ "Waarom? Bekijk de logging": "Pourquoi ? Voir les journaux",
+ "Het geluid is op %@ gewist, na de bewaartijd die je koos.": "Le son a été effacé le %@, après la durée de conservation que tu as choisie.",
+ "Daarna wist de app het geluid; de tekst en het verslag blijven. Een opname zonder tekst houdt altijd haar geluid.": "Ensuite, l'app efface le son ; le texte et le compte rendu restent. Un enregistrement sans texte garde toujours son son.",
+ "Geluid nu wissen?": "Effacer le son maintenant ?",
+ "Aantal opnames waarvan het geluid al ouder is: %@. Dat geluid wordt meteen gewist en is niet terug te halen. De teksten en verslagen blijven.": "Enregistrements dont le son est déjà plus ancien : %@. Ce son est effacé tout de suite et ne peut pas être récupéré. Les textes et comptes rendus restent.",
+ "Wis het geluid": "Effacer le son"
 }

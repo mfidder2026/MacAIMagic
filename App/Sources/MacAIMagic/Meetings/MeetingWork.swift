@@ -108,6 +108,7 @@ final class MeetingWork: ObservableObject {
             step = nil
             cancelled.remove(id)
             now = nil
+            store.dropOldSound(days: Settings.shared.meetingsKeepSound, except: isBusy)
             finished += 1
         }
         // the memory is for the language model, not for a model that is done

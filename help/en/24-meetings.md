@@ -1,7 +1,7 @@
 ---
 title: Recordings
 icon: waveform.badge.mic
-keywords: library record recording conversation meeting microphone sound import m4a mp3 wav recover pause mark transcript text speakers speech model report summary decisions actions search export word pdf srt question online teams zoom webex facetime browser system audio headphones echo
+keywords: library record recording conversation meeting microphone sound import m4a mp3 wav recover pause mark transcript text speakers speech model report summary decisions actions search export word pdf srt retention delete question online teams zoom webex facetime browser system audio headphones echo
 ---
 Under **Recordings** you record a conversation and find it back later. Everything stays on this Mac.
 
@@ -92,6 +92,13 @@ Want it by itself after every recording? Switch on **Process as soon as it stops
 
 ## The app stopped during a recording
 The sound is still on the disk. Open **Recordings** and click **Recover**.
+
+## How long the sound stays
+The app always keeps the sound, until you choose otherwise. Click the settings at the top right and choose 90, 30 or 7 days under **Keep the sound**, or until the text is ready. After that the app deletes only the sound, also that of the others in an online conversation. The text and the report stay.
+
+- Deleted sound cannot be brought back, and no new transcript can be made from it.
+- A recording without a text always keeps its sound.
+- If your recordings are in Time Machine too, the sound stays in that backup.
 
 ## Where it is kept
 Every recording has a folder of its own in the app's data folder. The model cannot reach it with its tools, and neither can the phone, Telegram or the shared chat. Time Machine skips the recordings, unless you switch that on with the button at the top right.

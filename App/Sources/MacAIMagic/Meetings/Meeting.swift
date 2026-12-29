@@ -46,6 +46,8 @@ struct Meeting: Codable, Identifiable, Hashable, Sendable {
     var terms: String? = nil
     /// What sort of conversation it was, when the user chose; else the model says.
     var kind: MeetingReport.Kind? = nil
+    /// The sound was deleted after the time the user chose; the text is still there.
+    var soundGone: Date? = nil
     /// Why the last step did not work.
     var problem: String? = nil
 }

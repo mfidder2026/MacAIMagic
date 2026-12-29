@@ -1,6 +1,6 @@
 import Foundation
 
-/// Searching what was said and written.
+/// Searching what was said and written, and how long the sound is kept.
 extension MeetingStore {
     /// A place in a recording that holds the words typed.
     struct Find: Hashable, Sendable {
@@ -54,5 +54,43 @@ extension MeetingStore {
             AppLog.error("gesprekken", "searching failed")
             return [:]
         }
+    }
+
+    // MARK: how long the sound is kept
+
+    /// The times the user can choose, in days; 0: until the text is there. Any other number deletes nothing.
+    static let soundDays = [90, 30, 7, 0]
+
+    /// Every file with sound of a recording: both tracks, and what was left of making them small.
+    private func sounds(_ id: Meeting.ID) -> [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: folder(id), includingPropertiesForKeys: nil)) ?? [])
+            .filter { ["audio", "recording", "others"].contains($0.lastPathComponent.prefix { $0 != "." }) }
+    }
+
+    /// The recordings whose sound has been kept long enough. Only with a text that can be read: until then the sound is
+    /// all there is. Counted from when it came into the library, so an old file that was brought in is not gone at once.
+    func soundToDrop(days: Int, now: Date = Date()) -> [Meeting.ID] {
+        guard Self.soundDays.contains(days) else { return [] }
+        return meetings.filter { m in
+            guard m.stage == .transcribed || m.stage == .reported, m.id != live else { return false }
+            let came = (try? folder(m.id).resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? now
+            guard now.timeIntervalSince(m.imported == true ? came : max(came, m.date)) >= Double(days) * 86_400 else { return false }
+            return !sounds(m.id).isEmpty && transcript(m.id)?.segments.isEmpty == false
+        }.map(\.id)
+    }
+
+    /// Deletes that sound; the text and the report stay. `except`: what is being worked on.
+    @discardableResult
+    func dropOldSound(days: Int, except: (Meeting.ID) -> Bool = { _ in false }, now: Date = Date()) -> Int {
+        var n = 0
+        for id in soundToDrop(days: days, now: now) where !except(id) {
+            for url in sounds(id) { try? FileManager.default.removeItem(at: url) }
+            // (what could not go is tried again the next time)
+            guard sounds(id).isEmpty else { AppLog.error("gesprekken", "\(id): the sound could not be deleted"); continue }
+            update(id) { $0.soundGone = now }
+            n += 1
+        }
+        if n > 0 { AppLog.info("gesprekken", "sound of \(n) recordings deleted, kept for \(days) days") }
+        return n
     }
 }

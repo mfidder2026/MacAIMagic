@@ -177,6 +177,8 @@ final class Settings: ObservableObject {
     @AppStorage("meetingsInBackup") var meetingsInBackup = false
     /// A recording that stops becomes a text and a report by itself; that starts the language model.
     @AppStorage("meetingsAuto") var meetingsAuto = false
+    /// How many days the sound stays once there is a text (MeetingStore.soundDays); -1: always.
+    @AppStorage("meetingsKeepSound") var meetingsKeepSound = -1
     /// Offer to record when Teams, Zoom or a browser starts to use the microphone, and the apps never to ask about (ids, one per line).
     @AppStorage("meetingsOffer") var meetingsOffer = false
     @AppStorage("meetingsNever") var meetingsNever = ""

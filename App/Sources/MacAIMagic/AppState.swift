@@ -36,6 +36,10 @@ final class AppState: ObservableObject {
     /// Tasks waiting for the model to load before their run starts.
     @Published var tasksStarting: Set<UUID> = []
     var taskTimer: Timer?
+    private var soundTimer: Timer?
+
+    /// The sound of recordings that is older than the user wants to keep it.
+    private func dropOldSound() { meetings.dropOldSound(days: Settings.shared.meetingsKeepSound, except: meetingWork.isBusy) }
     var taskActivity: NSObjectProtocol?
     /// What the last heartbeat found, for Instellingen → Taken.
     @Published var heartbeatStatus: String?
@@ -132,6 +136,9 @@ final class AppState: ObservableObject {
         // the menu bar item depends on the tasks
         tasksChanged = tasks.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         recorderChanged = recorder.$state.removeDuplicates().sink { [weak self] _ in self?.objectWillChange.send() }
+        dropOldSound()
+        // an app that stays open for weeks looks too
+        soundTimer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in Task { @MainActor in self?.dropOldSound() } }
         recorder.finished = { [weak self] m in
             guard let self, Settings.shared.meetingsAuto, MeetingSpeech.shared.state == .installed, self.canStart || self.engine.state.isRunning else { return }
             self.meetingWork.process(m.id)

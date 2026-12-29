@@ -1729,5 +1729,10 @@
  "alleen je microfoon: van de anderen kwam geen geluid binnen": "only your microphone: no sound of the others came in",
  "macOS gaf het geluid van andere apps niet (%@, fout %@).": "macOS did not give the sound of other apps (%@, error %@).",
  "macOS vraagt of MacAIMagic het geluid van andere apps mag opnemen. Tot je daar antwoord geeft, staat alleen je microfoon in de opname.": "macOS asks whether MacAIMagic may record the sound of other apps. Until you answer, only your microphone is in the recording.",
- "Waarom? Bekijk de logging": "Why? See the logs"
+ "Waarom? Bekijk de logging": "Why? See the logs",
+ "Het geluid is op %@ gewist, na de bewaartijd die je koos.": "The sound was deleted on %@, after the time you chose to keep it.",
+ "Daarna wist de app het geluid; de tekst en het verslag blijven. Een opname zonder tekst houdt altijd haar geluid.": "After that the app deletes the sound; the text and the report stay. A recording without a text always keeps its sound.",
+ "Geluid nu wissen?": "Delete sound now?",
+ "Aantal opnames waarvan het geluid al ouder is: %@. Dat geluid wordt meteen gewist en is niet terug te halen. De teksten en verslagen blijven.": "Recordings whose sound is already older: %@. That sound is deleted at once and cannot be brought back. The texts and reports stay.",
+ "Wis het geluid": "Delete the sound"
 }

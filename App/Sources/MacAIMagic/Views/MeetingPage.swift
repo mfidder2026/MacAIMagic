@@ -113,6 +113,10 @@ struct MeetingPage: View {
             VStack(alignment: .leading, spacing: 12) {
                 top
                 if store.audio(meeting.id) != nil { GlassCard { PlayerBar(player: player, meeting: meeting) } }
+                else if let gone = meeting.soundGone {
+                    Label(L("Het geluid is op \(gone.formatted(Date.FormatStyle(date: .long, time: .omitted, locale: Voice.locale))) gewist, na de bewaartijd die je koos."), systemImage: "speaker.slash")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
             }
             .padding(.horizontal, 28).padding(.top, 18).padding(.bottom, 12)
             HStack(alignment: .top, spacing: 18) {
@@ -156,6 +160,7 @@ struct MeetingPage: View {
             doc.jump.send(goTo)
         }
         .onDisappear { doc.stopAsking(); store.rename(meeting.id, to: title); player.close() }
+        .onChange(of: meeting.soundGone) { player.open(store.audio(meeting.id), with: store.others(meeting.id)) }
         .onChange(of: work.finished) { doc.load(); player.open(store.audio(meeting.id), with: store.others(meeting.id)) }
         .confirmationDialog(L("Opnieuw een transcript maken?"), isPresented: $again) {
             Button(L("Opnieuw maken"), role: .destructive) { work.transcribe(meeting.id, again: true) }
