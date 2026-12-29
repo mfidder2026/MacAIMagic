@@ -331,7 +331,7 @@ a transcript with speakers and a report. Everything happens on this Mac. Picture
 Tell everybody in the conversation that you record it. Teams and Zoom do not show it.
 Recordings stay until you delete them; without FileVault they are not encrypted on the disk.
 
-Tested with invented conversations in synthetic voices ([RESEARCH](docs/RESEARCH.md), sections 64, 65 and 68). Not tried yet:
+Tested with invented conversations in synthetic voices ([RESEARCH](docs/RESEARCH.md), sections 64, 65 and 69). Not tried yet:
 a recording with a real microphone, the sound of a real Teams or Zoom call, and a real conversation. Check names, numbers and agreements.
 
 ## Documents and images

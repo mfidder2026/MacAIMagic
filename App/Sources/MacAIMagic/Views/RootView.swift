@@ -133,7 +133,11 @@ struct Sidebar: View {
             .padding(.horizontal, 18)
             .padding(.bottom, 6)
             SearchField(text: $searching).padding(.horizontal, 14).padding(.bottom, 6)
-            if searching.trimmingCharacters(in: .whitespaces).isEmpty { list } else { SearchResults(typed: searching, pane: $pane) }
+            if searching.trimmingCharacters(in: .whitespaces).isEmpty {
+                list
+                // under the list, not over it: the card is see-through, and the conversations showed behind its figures
+                MiniDashboard { pane = .live }.padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 10)
+            } else { SearchResults(typed: searching, pane: $pane) }
         }
         .ignoresSafeArea(.container, edges: .top)
     }
@@ -240,9 +244,6 @@ struct Sidebar: View {
                  + (team > 0 ? " " + L("Ook de gesprekken van de \(team) agents van dit project gaan weg; de bestanden in de projectmap blijven.") : ""))
         }
         .listStyle(.sidebar)
-        .safeAreaInset(edge: .bottom) {
-            MiniDashboard { pane = .live }.padding(.horizontal, 10).padding(.bottom, 10)
-        }
     }
 
     /// One agent of a director, indented under it: its name, its task now, and whether it works.

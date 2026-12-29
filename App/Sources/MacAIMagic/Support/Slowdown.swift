@@ -80,6 +80,8 @@ struct SlowdownWatch {
     /// a game. Only while it works: an idle model that was pushed out stays out until it is used, and is all back
     /// within a second then (measured: 25 GB out after a test program had stopped, 114.3 of 115 GB resident 0.9 s into
     /// the next answer, which wrote 23.7 tokens/s).
+    /// Counted on top of `apart`: other programs keep GPU memory that is not resident too. With many of them open it was
+    /// 6.6 GB before any model was loaded, and the model beside it wrote 90-130 tokens/s (docs/RESEARCH.md section 68).
     static let gapBytes: UInt64 = 4_000_000_000
     /// A model that has just started: its memory comes in over the first seconds.
     static let settle: TimeInterval = 30
@@ -88,6 +90,17 @@ struct SlowdownWatch {
     static let release: TimeInterval = 10
     /// The charger is judged over this long: the Mac draws more while the model reads than while it writes.
     static let window: TimeInterval = 300
+
+    /// What is allocated and not resident without the model being pushed out: read as the engine starts, and
+    /// raised when the gap grew while the model still writes at its own speed.
+    private(set) var apart: UInt64
+    /// The fastest writing while nothing was pushed out.
+    private var best = 0.0
+
+    init(apart: UInt64 = 0) { self.apart = apart }
+
+    /// Allocated and not resident; the two counters are not read at the same instant.
+    static func gap(allocated: UInt64, inUse: UInt64) -> UInt64 { allocated > inUse ? allocated - inUse : 0 }
 
     private(set) var slowdown: Slowdown?
     private var runningSince: Date?
@@ -109,12 +122,12 @@ struct SlowdownWatch {
 
     /// Every 5 seconds, and at once when the model is pushed out: whoever began to use the GPU just then is named.
     func wantsClients(at now: Date, allocated: UInt64, inUse: UInt64) -> Bool {
-        now.timeIntervalSince(lastScan) >= 5 || (allocated > inUse + Self.gapBytes && !scannedInGap)
+        now.timeIntervalSince(lastScan) >= 5 || (Self.gap(allocated: allocated, inUse: inUse) > apart + Self.gapBytes && !scannedInGap)
     }
 
     /// One sample. `power` and `clients` are nil when not read this time; `clients` maps each process on the GPU to the
-    /// name to show, nil for a part of macOS.
-    mutating func update(now: Date, busy: Bool, allocated: UInt64, inUse: UInt64, power reading: PowerReading?, clients: [Int32: String?]?) {
+    /// name to show, nil for a part of macOS. `rate`: the tokens per second it writes; 0 while it reads, or when not known.
+    mutating func update(now: Date, busy: Bool, rate: Double = 0, allocated: UInt64, inUse: UInt64, power reading: PowerReading?, clients: [Int32: String?]?) {
         if runningSince == nil { runningSince = now }
         if let reading {
             power = reading
@@ -123,10 +136,22 @@ struct SlowdownWatch {
             drain.removeAll { now.timeIntervalSince($0.t) > Self.window }
         }
         let settled = now.timeIntervalSince(runningSince ?? now) >= Self.settle
-        if settled && busy && allocated > inUse + Self.gapBytes {
+        let gap = Self.gap(allocated: allocated, inUse: inUse)
+        let over = gap > apart + Self.gapBytes
+        if !over { best = max(best, rate) }
+        if settled && busy && over {
             if gapFirst == nil { gapFirst = now }
             gapLast = now
-            gapOut = Int((Double(allocated - inUse) / 1e9).rounded())
+            gapOut = Int((Double(gap - apart) / 1e9).rounded())
+            // pushed out, it writes a tenth of its speed or less: at half of it or more, this is other programs' memory.
+            // Only after `hold`: the rate is smoothed, and falls a second later than the memory.
+            if let first = gapFirst, now.timeIntervalSince(first) >= Self.hold, best > 0, rate >= best / 2 {
+                apart = gap
+                gapFirst = nil
+                gapLast = nil
+                by = []
+                scannedInGap = false
+            }
         } else if let last = gapLast, now.timeIntervalSince(last) >= Self.release {
             gapFirst = nil
             gapLast = nil

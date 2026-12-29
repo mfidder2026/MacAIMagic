@@ -785,6 +785,50 @@ final class SlowdownTests: XCTestCase {
         XCTAssertNil(w.slowdown)
     }
 
+    /// Many programs open: 6.6 GB of their GPU memory was not resident before the model was there, and it wrote at full
+    /// speed beside it (measured with Qwen3.8-Flash-Next). That is no warning; a real push-out on top of it still is, and
+    /// says only what came on top.
+    func testGPUMemoryThatOtherProgramsKeptBeforeTheModelIsNoWarning() {
+        var w = SlowdownWatch(apart: 6_600_000_000)
+        for s in stride(from: 0.0, through: 60, by: 0.5) {
+            XCTAssertFalse(s > 0 && s < 5 && w.wantsClients(at: start + s, allocated: 95 * gb, inUse: 88 * gb))
+            w.update(now: start + s, busy: true, rate: 100, allocated: 95 * gb, inUse: 88 * gb, power: nil, clients: [172: nil])
+            XCTAssertNil(w.slowdown, "\(s) s")
+        }
+        for (s, rate) in [(61.0, 60.0), (62, 20), (63, 4), (64, 1)] {
+            w.update(now: start + s, busy: true, rate: rate, allocated: 95 * gb, inUse: 50 * gb, power: nil, clients: nil)
+        }
+        XCTAssertEqual(w.slowdown, .pushedOut(out: 38, by: []))
+    }
+
+    /// Programs opened after the model: the gap grows, and the model still writes at its own speed. The same gap while
+    /// it writes slowly is a warning, which goes when it writes at its speed again.
+    func testMoreProgramsBesideAModelThatWritesAtFullSpeedAreNoWarning() {
+        func run(_ w: inout SlowdownWatch, _ from: Double, _ to: Double, rate: Double, inUse: UInt64) {
+            for s in stride(from: from, through: to, by: 0.5) {
+                w.update(now: start + s, busy: true, rate: rate, allocated: 100 * gb, inUse: inUse, power: nil, clients: nil)
+            }
+        }
+        var w = SlowdownWatch(apart: gb)
+        run(&w, 0, 40, rate: 100, inUse: 99 * gb)
+        run(&w, 40.5, 60, rate: 70, inUse: 92 * gb)
+        XCTAssertNil(w.slowdown)
+        XCTAssertEqual(w.apart, 8 * gb)
+        run(&w, 60.5, 80, rate: 0, inUse: 92 * gb)
+        XCTAssertNil(w.slowdown, "nor while it reads the next question")
+
+        var slow = SlowdownWatch(apart: gb)
+        run(&slow, 0, 40, rate: 100, inUse: 99 * gb)
+        run(&slow, 40.5, 60, rate: 10, inUse: 92 * gb)
+        XCTAssertEqual(slow.slowdown, .pushedOut(out: 7, by: []))
+        run(&slow, 60.5, 61, rate: 90, inUse: 92 * gb)
+        XCTAssertNil(slow.slowdown)
+        // never seen at its own speed: nothing to compare with, so it is said
+        var first = SlowdownWatch(apart: gb)
+        run(&first, 0, 40, rate: 10, inUse: 60 * gb)
+        XCTAssertEqual(first.slowdown?.kind, 0)
+    }
+
     /// The 60 W charger under 1214: the battery runs down although the Mac is on the charger. Judged over minutes, as
     /// reading draws more than writing; charging again ends it.
     func testAChargerThatCannotKeepUpIsNoticed() {
