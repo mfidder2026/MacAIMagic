@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """The smartest model of this Mac: the 50 harder questions of tools/hard_questions.py, each model with as much thinking as the app allows.
 
-1. The command lines the app starts the models with:
-     cd App && MACAIMAGIC_ARGS=<folder> swift test --filter testWriteEngineArguments
-2. tools/hard_compare.py check                                   the checks against their own examples; no model
-   tools/hard_compare.py run <that folder> <results> <seeds> <model ids>    seeds as 1,2; a seed for every model before the next seed
+   tools/hard_compare.py check                                   the checks against their own examples; no model
+   tools/hard_compare.py run <results> <seeds> <model ids>       seeds as 1,2; a seed for every model before the next seed
    tools/hard_compare.py score <results>                         checks the kept answers again
 
-Each answer is kept at once, so a run that stopped goes on where it was. It waits while the MacAIMagic app is open, and stops
-its engine when the app is opened, under 5 GB free, or when the battery falls under 35%."""
-import collections, concurrent.futures as cf, importlib.util, json, os, re, subprocess, sys, threading, time
+Give MACAIMAGIC_DATA a data folder of its own, with copies (cp -c) of the models and of Splash, so that the app's own is left alone. The app
+writes each model's command line right before its turn (testWriteEngineArguments; build the tests first), while no engine takes memory; a model
+that is not complete yet is asked later. Each answer is kept at once, so a run that stopped goes on where it was. It waits while the
+MacAIMagic app is open, and stops its engine when the app is opened, under 5 GB free, or when the battery falls under 35%."""
+import collections, concurrent.futures as cf, importlib.util, json, os, re, signal, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 what, rest = (sys.argv[1] if len(sys.argv) > 1 else "check"), sys.argv[2:]
@@ -23,10 +23,12 @@ def load(name, argv):
     return m
 
 
-OUT = {"run": rest[1:2], "score": rest[:1]}.get(what, [""])[0]
+OUT = rest[0] if rest else ""
 mc = load("model_compare", ["x", "", OUT])
 hq = load("hard_questions", ["x"])
 QUESTIONS = hq.answers(mc)
+DATA = os.environ.get("MACAIMAGIC_DATA") or mc.APP
+mc.APP = DATA
 KEY = {(c, k): check for c, k, _, check, _ in QUESTIONS}
 mc.THINK, PARALLEL, ROOM = 16_000, 3, 4_000
 
@@ -48,6 +50,26 @@ def body(cfg, seed):
     return b
 
 
+def arguments(name):
+    """The command line the app would start this model with now; None when its files are not all there."""
+    folder = f"{OUT}/arguments"
+    os.makedirs(folder, exist_ok=True)
+    f = f"{folder}/{name}.json"
+    if os.path.exists(f): os.remove(f)
+    subprocess.run(["swift", "test", "--skip-build", "--filter", "testWriteEngineArguments"], cwd=HERE + "/../App", capture_output=True,
+                   env={**os.environ, "MACAIMAGIC_ARGS": folder, "MACAIMAGIC_DATA": DATA})
+    return json.load(open(f)) if os.path.exists(f) else None
+
+
+def streams(cfg):
+    """What the app adds for a model larger than memory (EngineController)."""
+    on = "--moe-cache-mib" in cfg["command"]
+    for k, v in {"LLAMA_MOE_CACHE_FILE": f"{DATA}/models/{cfg['id']}/expert-cache.bin", "LLAMA_MOE_CACHE_MAX_BATCH": "8", "GGML_OP_OFFLOAD_MIN_BATCH": "9",
+                 "LLAMA_MMAP_PREFETCH": "0"}.items():
+        os.environ.pop(k, None)
+        if on: os.environ[k] = v
+
+
 def path(cfg, seed): return f"{OUT}/{cfg['id']}.hard{seed}.jsonl"
 
 
@@ -61,6 +83,7 @@ def part(cfg, seed):
     todo = [q for q in QUESTIONS if q[:2] not in done]
     if not todo: return True
     print(f"{time.strftime('%H:%M')} {cfg['id']} seed {seed}: {len(todo)} questions", flush=True)
+    streams(cfg)
     e, halt, lock = mc.Engine(cfg, PARALLEL), threading.Event(), threading.Lock()
 
     def guard():
@@ -149,14 +172,27 @@ EXAMPLES = [
 if __name__ == "__main__":
     if what == "check": check()
     if what == "score": show(); sys.exit()
-    folder, _, seeds, names = rest[0], rest[1], rest[2].split(","), rest[3:]
+    seeds, names = [int(x) for x in rest[1].split(",")], rest[2:]
     os.makedirs(OUT, exist_ok=True)
-    for seed in map(int, seeds):
-        for name in names:
-            cfg = json.load(open(f"{folder}/{name}.json"))
-            for _ in range(40):
-                while app_open() or battery() < 50: time.sleep(20)
-                if part(cfg, seed): break
-                time.sleep(20)
+    signal.signal(signal.SIGTERM, lambda *_: os._exit(1))
+    todo, failed = [(seed, n) for seed in seeds for n in names], collections.Counter()
+    while todo:
+        while app_open() or battery() < 50: time.sleep(20)
+        for job in todo:
+            cfg = arguments(job[1])
+            if cfg: break
+        else:
+            time.sleep(60)              # still downloading
+            continue
+        try:
+            if part(cfg, job[0]): todo.remove(job)
+            elif not app_open() and battery() >= 35: failed[job] += 1
+        except (RuntimeError, OSError) as err:
+            print(f"  FAILED: {err}", flush=True)
+            failed[job] += 1
+        if failed[job] == 3:
+            print(f"{time.strftime('%H:%M')} {job[1]}: given up after three tries", flush=True)
+            todo.remove(job)
+        time.sleep(10)
     show()
     print("DONE", flush=True)
