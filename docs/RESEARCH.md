@@ -2881,3 +2881,58 @@ Those two loose words are misheard echo. They stay on purpose: a word the others
 
 **Not measured:** a real call in Teams, Zoom, Webex, FaceTime or a browser, the permission of macOS, real rooms and loudspeakers, a headset that takes over on the
 way, noise, languages other than Dutch, a conversation of hours.
+
+## 71. MacSeek next to our engine on DeepSeek-V4.1-Flash-1214 (2026-12-29, M4 Max 128 GB)
+
+The owner asked to try MacSeek (github.com/arnavprabhu/MacSeek, MIT, commit `0704967`), an engine written for this one model on a 64 GB Mac. It keeps
+the experts used most in a cache on the GPU and reads the others from the SSD. Nothing of it is in the app. Both engines ran the catalog's
+`deepseek-v4.1-flash-1214-compact`, text only, 64K context, temperature 0, freshly started each time (`tools/macseek_compare.py`). Our engine got the
+app's arguments with 4 expert layers on the processor (section 45).
+
+Tokens per second, on the charger (round 2). In brackets round 1, on the battery; its third start asked for 88 GiB and got 77.1, what was free, so it
+stands in no column.
+
+| | own engine | MacSeek 45.4 GiB cache (its default) | MacSeek 69.9 GiB | MacSeek 91.9 GiB |
+|---|---|---|---|---|
+| story | 23.4 (22.6) | 17.8 (23.1) | 25.1 | 23.8 |
+| code | 23.6 (23.7) | 17.8 (20.8) | 24.6 | 28.1 |
+| changing code | **50.3** (50.9) | 25.7 (27.7) | 36.5 | 42.0 |
+| explanation | 23.1 (22.8) | 19.5 (19.2) | 22.4 | 29.6 |
+| thinking | 22.0 (22.4) | 20.7 (20.0) | 23.3 | 29.2 |
+| the story once more | 20.3 (20.6) | 22.0 (19.6) | 24.6 | 28.7 |
+| writing after ~35,775 tokens | 17.5 (18.8) | 20.7 (18.8) | – | 29.3 |
+| reading those tokens | 141 (142) | 179 (172) | – | 197 |
+| the same in seconds | 254 (252) | 200 (208) | – | 182 |
+| first word, 22 tokens, just started | 1.0 s (1.2) | 5.3 s (5.0) | 7.1 s | 7.4 s |
+| first word, 750 tokens | 4.6 s (4.9) | 11.7 s (9.8) | 10.1 s | 8.6 s |
+| first word, next question in the long conversation | 0.7 s (0.6) | 1.3 s (1.5) | – | 1.1 s |
+| start | 55 s (59) | 4.7 s (4.5) | 3.1 s | 3.4 s |
+| highest wired memory of the Mac | 118 GB (120) | 63 GB (64) | 89 GB | 113 GB |
+| lowest free memory | 6.9 GB (5.9) | 35.0 GB (34.6) | 21.9 GB | 10.2 GB |
+
+Memory pressure stayed normal; swap grew by 8 MB at most. The two larger caches were started once each. The charger was a 65 W one that did not
+keep up: the battery fell while measuring, and the round was run in two parts with a charging break, in the order 91.9, 91.9 without speculation, own,
+45.4, 69.9. Our engine was as fast on the battery as on the charger.
+
+**Without speculation** (91.9 GiB, one start): story 23.8, code 27.7, changing code 31.7, explanation 31.2, thinking 29.4. MacSeek only speculates at
+temperature 0. The app writes at a higher temperature by default, so these are the figures to expect there; our ngram-mod does work at any temperature.
+
+**The text is right.** Both found the hidden word every time, answered the sum with 46 and called the weather tool with the right town; the Dutch stories and
+explanations are fluent and do not repeat. Seven texts were compared letter for letter over MacSeek's three cache sizes, with and without speculation:
+all the same. The two engines' texts part after a few dozen words.
+
+**The M5 path.** All 52 of its tests pass here. MacSeek sees at its start that the M4's matrix layout is not the one it expects and takes its ordinary kernels, so
+`MACSEEK_MOEP_PATH` 1 and 0 gave the same text and the same reading speed (161.0 and 159.6 tok/s over 4,295 tokens). The wrong results that the fork
+DebuggingMySanity/macseek-m-series reports for an M2 Max were not seen.
+
+**What its maker says, not measured here:** on an M5 Pro with 64 GB 499 tok/s reading 16K tokens and 25-45 tok/s writing.
+
+**What the app would miss or have to add:** saving a conversation (the command line can, the server cannot); a sign of life while it reads (three minutes of
+silence here; a fix is an open pull request, number 99); any other model; a cluster. It has images, untested here. The project is two months old, has one main author and changed 318
+times in December, so every version would have to be tested again.
+
+**Conclusion.** On 128 GB with a large cache it writes and reads faster than our engine (about 20-30% on most tasks) in slightly less memory, but starts its answers
+later and changes code slower. The larger gain is probably on a 64 GB Mac, where this model does not fit for our engine: with 63 GB wired MacSeek wrote
+18-26 tok/s here. That is an expectation: a real 64 GB Mac was not tried, and on this Mac the files may partly have been in memory already.
+
+**Not measured:** images, a Mac with 64 GB, our engine with an expert cache of the same size, conversations over 36,000 tokens, a temperature above 0.
