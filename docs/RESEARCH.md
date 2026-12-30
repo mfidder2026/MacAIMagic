@@ -2992,3 +2992,36 @@ conflicts with the current version. Recounted from the maker's published answers
 it is worth measuring once Splash itself supports it.
 
 **Not measured:** images, Qwen3.6 with a looped adapter, long planning or repair tasks, a Mac with less memory.
+
+## 73. How smart are the catalog's models? (50 harder questions)
+
+`tools/hard_questions.py` holds 50 questions, almost all in Dutch, with answers that were computed or tested beforehand: reasoning 13, code 11
+(run against tests), office work 11, Dutch 9, knowledge 3, tools 3. `tools/hard_compare.py` asks them through the app's own command lines. M4 Max,
+128 GB, 2026-12-30: thinking effort high where a model has one, at most 16,000 thinking tokens, two or three questions at a time, **one run per
+model**. The score is the average per question; some questions give part of the points.
+
+| Model | Score | Wholly right | Reasoning | Code | Dutch | Office | Knowledge | Tools | Tokens per answer |
+|---|---|---|---|---|---|---|---|---|---|
+| Muse Glimmer 1.5 30B BF16 | 96.0% | 44 | 92 | 100 | 94 | 100 | 87 | 100 | 4,821 |
+| Muse Glimmer 1.5 30B Q4 | 94.7% | 45 | 92 | 100 | 96 | 91 | 90 | 100 | 5,004 |
+| Mistral 5 Nano | 93.1% | 44 | 92 | 82 | 97 | 100 | 93 | 100 | 4,237 |
+| Qwen3.8-27B Q8 | 90.0% | 41 | 92 | 73 | 93 | 100 | 87 | 100 | 7,840 |
+| Qwen3.8-Flash-Next Q4 | 87.8% | 43 | 85 | 82 | 89 | 91 | 97 | 100 | 8,733 |
+| Inkling-2-Mini Q4 | 85.1% | 39 | 85 | 73 | 86 | 100 | 93 | 67 | 7,016 |
+| Qwen4-35B-A3B Q4 | 80.5% | 36 | 92 | 64 | 71 | 82 | 97 | 100 | 5,089 |
+| Qwen4-35B-A3B IQ4_XS | 80.5% | 37 | 77 | 45 | 91 | 100 | 100 | 100 | 4,660 |
+| Qwen3.6-35B-A3B Q4 | 78.2% | 33 | 92 | 64 | 81 | 91 | 93 | 0 | 10,207 |
+| GLM-5.3-Flash Compact | 76.6% | 34 | 62 | 73 | 72 | 91 | 93 | 100 | 3,700 |
+| Qwen3.6-35B-A3B Heretic Q4 | 59.4% | 24 | 85 | 27 | 81 | 42 | 93 | 33 | 10,651 |
+| Qwen3-Coder-Next Q4 | 49.0% | 19 | 77 | 36 | 45 | 36 | 80 | 0 | 2,683 |
+| Ling-3.0-tiny Q4 | 39.4% | 15 | 54 | 9 | 49 | 33 | 57 | 67 | 10,208 |
+
+- With 50 questions and one run, a few points between two models can be chance: the first three cannot be told apart. Knowledge and tools have
+  three questions each, too few to compare models on.
+- Muse Q4 wired 24 GB and scored like the BF16 version, which wired 71 GB.
+- Qwen3.6 and Qwen3-Coder-Next made up an address when asked to mail someone, instead of asking for it.
+- GLM-5.3-Flash Compact wired 113 GB, beside which llama-server's store of finished prompts (`--cache-ram`, up to 8 GB) made the Mac swap 2.2 GB.
+  The measurement ran on without that store. The app starts its engine with the default; long conversations there were not looked into.
+
+**Not measured:** Ministral 3 8B, DeepSeek-1214 Compact, GLM-5.3-Flash Q4, DeepSeek Compact and Q4, Mistral 5 Flash. The owner ended the test.
+GLM Compact says nothing certain about GLM Q4, which is less compressed.
