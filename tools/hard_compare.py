@@ -33,16 +33,19 @@ KEY = {(c, k): check for c, k, _, check, _ in QUESTIONS}
 mc.THINK, PARALLEL, ROOM = 16_000, 3, 4_000
 
 
+def swapped():
+    return float(re.search(r"used = ([\d.]+)M", subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout)[1])
+
+
 def memory():
     """Wired, and what macOS can hand out: free pages and files it only keeps in case they are read again (also the active ones, which
     model_compare.py's count leaves out: with a download beside the measurement that was 7 GB). None left once the Mac swaps."""
     out = subprocess.run(["vm_stat"], capture_output=True, text=True).stdout
     get = lambda k: int(re.search(rf"{k}:\s+(\d+)", out)[1]) * 16384 / 1e9
-    swap = float(re.search(r"used = ([\d.]+)M", subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout)[1])
-    return get("Pages wired down"), 0 if swap > SWAP + 2000 else get("Pages free") + get("File-backed pages")
+    return get("Pages wired down"), 0 if swapped() > SWAP + 2000 else get("Pages free") + get("File-backed pages")
 
 
-SWAP = float(re.search(r"used = ([\d.]+)M", subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout)[1])
+SWAP = swapped()
 mc.vm = memory
 
 
@@ -102,11 +105,15 @@ def lighter(cfg, times):
 
 def part(cfg, seed):
     """Asks what is still open; True when nothing is left."""
+    global SWAP
+    SWAP = swapped()                    # what an earlier model pushed out stays there
     done = {(r["category"], r["key"]) for r in kept(path(cfg, seed))}
     todo = [q for q in QUESTIONS if q[:2] not in done]
     if not todo: return True
     print(f"{time.strftime('%H:%M')} {cfg['id']} seed {seed}: {len(todo)} questions", flush=True)
     streams(cfg)
+    if cfg["engine"] == "own" and "--cache-ram" not in cfg["command"]:
+        cfg["command"] += ["--cache-ram", "0"]      # else it keeps up to 8 GB of answered questions, which nobody asks again here
     e, halt, lock = mc.Engine(cfg, 2 if cfg["planGB"] > 95 else PARALLEL), threading.Event(), threading.Lock()
 
     def guard():
